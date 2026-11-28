@@ -124,7 +124,7 @@ jobs:
         run: |
           sudo apt-get update
           sudo apt-get install -y libpulse-dev libasound2-dev libgl1-mesa-dev libxkbcommon-dev libxkbcommon-x11-0 \
-            libxcb-cursor0 libdbus-1-dev libfuse2 rpm ruby ruby-dev build-essential nasm pkg-config lld
+            libxcb-cursor0 libdbus-1-dev libfuse2 rpm ruby ruby-dev build-essential nasm pkg-config lld zsync
           sudo gem install --no-document fpm
       - uses: jurplel/install-qt-action@v4
         with:
@@ -158,6 +158,7 @@ jobs:
           name: EasyBoard-Linux
           path: |
             dist/*.AppImage
+            dist/*.AppImage.zsync
             dist/*.tar.gz
             dist/*.deb
             dist/*.rpm

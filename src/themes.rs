@@ -105,8 +105,27 @@ fn read_xml(dir: &Path) -> Result<String, String> {
     fs::read_to_string(dir.join("theme.xml")).map_err(|e| format!("theme.xml: {e}"))
 }
 
+/// True when a theme folder has code of its own: QML or JavaScript files (QML files run JavaScript too).
+fn has_code(dir: &Path) -> bool {
+    fn walk(dir: &Path, depth: u32) -> bool {
+        let Ok(rd) = fs::read_dir(dir) else { return false };
+        rd.flatten().any(|e| {
+            let p = e.path();
+            if p.is_dir() {
+                depth < 8 && walk(&p, depth + 1)
+            } else {
+                p.extension()
+                    .map(|x| ["qml", "js", "mjs"].iter().any(|c| x.eq_ignore_ascii_case(c)))
+                    .unwrap_or(false)
+            }
+        })
+    }
+    walk(dir, 0)
+}
+
 /// Themes in the themes folder: [{id, name, author, description, version, builtin, window, accent,
-/// text, preview}], sorted by name.
+/// text, preview, js, jsReason}]: the built-in themes first, each group sorted by name. `js`: a theme
+/// you added that runs JavaScript; `jsReason`: why, in the author's words (<javascript reason="...">).
 pub fn list() -> Vec<Value> {
     let mut out = Vec::new();
     let Ok(rd) = fs::read_dir(themes_dir()) else { return out };
@@ -137,13 +156,20 @@ pub fn list() -> Vec<Value> {
             "description": root.attribute("description").unwrap_or(""),
             "version": root.attribute("version").unwrap_or(""),
             "builtin": is_builtin(&dir),
+            "js": !is_builtin(&dir) && has_code(&dir),
+            "jsReason": root
+                .children()
+                .find(|n| n.has_tag_name("javascript"))
+                .and_then(|n| n.attribute("reason"))
+                .map(str::trim)
+                .unwrap_or(""),
             "window": c("window"),
             "accent": c("accent"),
             "text": c("text"),
             "preview": preview,
         }));
     }
-    out.sort_by_key(|v| v["name"].as_str().unwrap_or("").to_lowercase());
+    out.sort_by_key(|v| (!v["builtin"].as_bool().unwrap_or(false), v["name"].as_str().unwrap_or("").to_lowercase()));
     out
 }
 
@@ -304,6 +330,13 @@ pub fn load(id: &str) -> Result<Value, String> {
             "activeColor": side_s("activeColor", ""),
             "hoverColor": side_s("hoverColor", ""),
             "iconColor": side_s("iconColor", ""),
+            // icon and label color on the open page's button (default: iconColor)
+            "activeIconColor": side_s("activeIconColor", ""),
+            // the page names' font: a family (installed, or loaded with fontFile), size and weight
+            "font": side_s("font", ""),
+            "fontFile": url_of(side.get("fontFile").and_then(|v| v.as_str())),
+            "fontSize": num(&side, "fontSize", 0.0).clamp(0.0, 40.0),
+            "fontWeight": num(&side, "fontWeight", 0.0).clamp(0.0, 1000.0),
             "hoverScale": num(&side, "hoverScale", 1.0).clamp(1.0, 1.5),
             "tooltips": side_s("tooltips", "true") != "false",
             // false: never page names next to the icons (the sidebar / dock stays collapsed)
@@ -336,8 +369,6 @@ pub fn load(id: &str) -> Result<Value, String> {
             "pressScale": num(&attrs("controls"), "pressScale", 1.0).clamp(0.8, 1.0),
             // menus fade and scale in when they open
             "menuAnimation": attrs("controls").get("menuAnimation").and_then(|v| v.as_str()) == Some("true"),
-            // tooltips on small icon buttons (App routing's + and ✕)
-            "tooltips": attrs("controls").get("tooltips").and_then(|v| v.as_str()) != Some("false"),
         },
         // <depth shadow="0.3" sheen="0.3"/>: soft shadows under tiles, boxes, buttons and the dock, and a
         // light sheen on top of them, for a raised, 3D look
@@ -382,11 +413,13 @@ pub fn load(id: &str) -> Result<Value, String> {
 
 /// Installs a theme from a zip file (theme.xml at the top, or inside one folder). A theme with the
 /// same folder name is replaced. Returns the theme's id.
-pub fn install_zip(path: &Path) -> Result<String, String> {
+fn open_zip(path: &Path) -> Result<zip::ZipArchive<fs::File>, String> {
     let file = fs::File::open(path).map_err(|e| format!("Could not open the zip file: {e}"))?;
-    let mut zip = zip::ZipArchive::new(file).map_err(|_| "That is not a zip file.".to_string())?;
+    zip::ZipArchive::new(file).map_err(|_| "That is not a zip file.".to_string())
+}
 
-    // where theme.xml is: "" (top level) or "folder/"
+/// Where theme.xml is in a theme zip: "" (top level) or "folder/".
+fn zip_prefix(zip: &mut zip::ZipArchive<fs::File>) -> Result<PathBuf, String> {
     let mut prefix = None;
     for i in 0..zip.len() {
         let f = zip.by_index(i).map_err(|e| e.to_string())?;
@@ -398,7 +431,43 @@ pub fn install_zip(path: &Path) -> Result<String, String> {
             }
         }
     }
-    let prefix = prefix.ok_or("The zip file has no theme.xml.")?;
+    prefix.ok_or_else(|| "The zip file has no theme.xml.".to_string())
+}
+
+/// What a theme zip is, read without installing it: {name, author, js, jsReason}. `js`: it has QML or
+/// JavaScript files (code that runs inside EasyBoard), so EasyBoard asks before installing it.
+pub fn inspect_zip(path: &Path) -> Result<Value, String> {
+    let mut zip = open_zip(path)?;
+    let prefix = zip_prefix(&mut zip)?;
+    let mut js = false;
+    for i in 0..zip.len() {
+        let f = zip.by_index(i).map_err(|e| e.to_string())?;
+        let Some(name) = f.enclosed_name() else { continue };
+        if name.starts_with(&prefix)
+            && name.extension().map(|x| ["qml", "js", "mjs"].iter().any(|c| x.eq_ignore_ascii_case(c))).unwrap_or(false)
+        {
+            js = true;
+        }
+    }
+    let mut text = String::new();
+    zip.by_name(&prefix.join("theme.xml").to_string_lossy().replace('\\', "/"))
+        .map_err(|_| "The zip file has no theme.xml.".to_string())?
+        .read_to_string(&mut text)
+        .map_err(|e| format!("theme.xml: {e}"))?;
+    let doc = roxmltree::Document::parse(text.trim_start_matches('\u{feff}')).map_err(|e| format!("theme.xml: {e}"))?;
+    let root = doc.root_element();
+    let fallback = prefix.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
+    Ok(json!({
+        "name": root.attribute("name").map(str::to_string).unwrap_or(fallback),
+        "author": root.attribute("author").unwrap_or(""),
+        "js": js,
+        "jsReason": root.children().find(|n| n.has_tag_name("javascript")).and_then(|n| n.attribute("reason")).map(str::trim).unwrap_or(""),
+    }))
+}
+
+pub fn install_zip(path: &Path) -> Result<String, String> {
+    let mut zip = open_zip(path)?;
+    let prefix = zip_prefix(&mut zip)?;
     let id = prefix
         .file_name()
         .map(|n| n.to_string_lossy().into_owned())

@@ -54,6 +54,8 @@ Item {
     function isAudioFile(p) { return /\.(mp3|wav|flac|ogg|oga|opus|m4a|aac|mp4|mkv|webm|aif|aiff|caf)$/i.test(p) }
     property bool fetchingImage: false
     function isWebLink(u) { return /^https?:\/\//i.test(u) }
+    // (a Timer can't reach the window itself: Window.window only works on visual items)
+    function showError(m) { if (Window.window) Window.window.toast(m) }
     // a picture dropped as a web link is downloaded in the background; one from disk is used as it is,
     // or converted first when it's in a format Qt can't show (WebP, AVIF, HEIC...)
     function fetchImage(u) {
@@ -73,7 +75,7 @@ Item {
             stop()
             panel.fetchingImage = false
             if (r.state === "done") { panel.newImagePath = r.path; panel.removeImage = false }
-            else if (r.state === "error" && Window.window) Window.window.toast(r.error)
+            else if (r.state === "error") panel.showError(r.error)
         }
     }
 
@@ -217,14 +219,8 @@ Item {
                             drag.accepted = ok
                         }
                         onDropped: function (drop) {
-                            if (drop.hasUrls)
-                                for (var i = 0; i < drop.urls.length; i++) {
-                                    var u = drop.urls[i].toString()
-                                    if (panel.isWebLink(u)) { panel.fetchImage(u); return }
-                                    var f = backend.urlToPath(u)
-                                    if (panel.isImageFile(f)) { panel.fetchImage(f); return }
-                                }
-                            if (drop.hasText && panel.isWebLink(drop.text.trim())) panel.fetchImage(drop.text.trim())
+                            var p = Window.window ? Window.window.droppedPicture(drop) : ""
+                            if (p !== "") panel.fetchImage(p)
                         }
                     }
 

@@ -22,6 +22,7 @@ extern "C" {
     fn easyboard_dialog_palette(open: bool);
     fn easyboard_system_accent(buf: *mut std::os::raw::c_char, cap: i32) -> i32;
     fn easyboard_app_icon(spec: *const std::os::raw::c_char, out_path: *const std::os::raw::c_char) -> bool;
+    fn easyboard_quit_app();
 }
 
 thread_local! {
@@ -48,6 +49,16 @@ fn app_icon_url(spec: &str) -> String {
     };
     APP_ICONS.with(|m| m.borrow_mut().insert(spec.to_string(), url.clone()));
     url
+}
+
+/// macOS: where the Terminal command goes, and the program it starts (escaped for a "..." string in sh).
+#[cfg(target_os = "macos")]
+const MAC_COMMAND: &str = "/usr/local/bin/easyboard";
+#[cfg(target_os = "macos")]
+fn mac_exe() -> Option<String> {
+    let exe = std::env::current_exe().ok()?;
+    let exe = fs::canonicalize(&exe).unwrap_or(exe);
+    Some(exe.to_string_lossy().replace('\\', "\\\\").replace('"', "\\\"").replace('$', "\\$").replace('`', "\\`"))
 }
 
 static DEVICES: std::sync::Mutex<Option<(String, String)>> = std::sync::Mutex::new(None);
@@ -135,6 +146,15 @@ pub mod qobject {
         #[qinvokable]
         #[cxx_name = "startHidden"]
         fn start_hidden(self: &Backend) -> bool;
+        /// macOS: a Dock icon only while the window is open (no-op elsewhere).
+        #[qinvokable]
+        #[cxx_name = "setDockIcon"]
+        fn set_dock_icon(self: &Backend, visible: bool);
+        /// macOS: makes `easyboard` work in Terminal (asks for an administrator password). Returns an
+        /// error message, "cancelled", or "".
+        #[qinvokable]
+        #[cxx_name = "installCommand"]
+        fn install_command(self: &Backend) -> QString;
         #[qinvokable]
         #[cxx_name = "windowReady"]
         fn window_ready(self: &Backend);
@@ -391,6 +411,10 @@ pub mod qobject {
         #[qinvokable]
         #[cxx_name = "installTheme"]
         fn install_theme(self: &Backend, path: &QString) -> QString;
+        /// A theme zip, read without installing it: JSON {name, author, js, jsReason, error}.
+        #[qinvokable]
+        #[cxx_name = "inspectTheme"]
+        fn inspect_theme(self: &Backend, path: &QString) -> QString;
         #[qinvokable]
         #[cxx_name = "removeTheme"]
         fn remove_theme(self: &Backend, id: &QString) -> QString;
@@ -567,6 +591,17 @@ impl qobject::Backend {
         QString::from(&serde_json::Value::from(crate::themes::list()).to_string())
     }
 
+    fn inspect_theme(&self, path: &QString) -> QString {
+        let v = match crate::themes::inspect_zip(std::path::Path::new(&s(path))) {
+            Ok(mut v) => {
+                v["error"] = serde_json::Value::from("");
+                v
+            }
+            Err(e) => serde_json::json!({ "error": e }),
+        };
+        QString::from(&v.to_string())
+    }
+
     fn theme_json(&self) -> QString {
         let id = core().cfg.lock().theme.clone();
         match crate::themes::load(&id) {
@@ -608,9 +643,9 @@ impl qobject::Backend {
                 let mut cfg = c.cfg.lock();
                 if cfg.theme == id {
                     cfg.theme.clear();
-                    let _ = cfg.save();
                     let _ = crate::themes::load("");
                 }
+                let _ = cfg.save();
                 QString::from("")
             }
             Err(e) => QString::from(&e),
@@ -681,6 +716,12 @@ impl qobject::Backend {
             "msg": msg,
             "playing": c.mixer.playing_ids(),
             "progress": c.mixer.playing_progress().into_iter().collect::<std::collections::HashMap<_, _>>(),
+            // how loud each playing sound is (0..1; the loudest copy when one plays several times)
+            "levels": c.mixer.playing_levels().into_iter().fold(std::collections::HashMap::new(), |mut m, (id, l)| {
+                let e = m.entry(id).or_insert(0f32);
+                *e = e.max((l * 100.0).round() / 100.0);
+                m
+            }),
             "loopAll": c.mixer.loop_all(),
             "sort": c.cfg.lock().sort_mode.clone(),
             "closeToTray": c.cfg.lock().close_to_tray,
@@ -770,9 +811,53 @@ impl qobject::Backend {
         UI_READY.store(true, Ordering::SeqCst);
     }
 
+    fn set_dock_icon(&self, visible: bool) {
+        #[cfg(target_os = "macos")]
+        {
+            extern "C" {
+                fn easyboard_set_dock_icon(visible: bool);
+            }
+            unsafe { easyboard_set_dock_icon(visible) };
+        }
+        #[cfg(not(target_os = "macos"))]
+        let _ = visible;
+    }
+
+    fn install_command(&self) -> QString {
+        #[cfg(target_os = "macos")]
+        {
+            let Some(exe) = mac_exe() else { return QString::from("EasyBoard could not find itself.") };
+            // A small script, as VS Code does for its "code" command (a symlink into the app can keep
+            // Qt from finding the app it belongs to). Written here first; only copying it into
+            // /usr/local/bin, which is in every Terminal's PATH but belongs to the system, needs the
+            // administrator password.
+            let tmp = std::env::temp_dir().join("easyboard-command");
+            let body = format!("#!/bin/sh\n# EasyBoard's Terminal command (installed by its first-run setup)\nexec \"{exe}\" \"$@\"\n");
+            if let Err(e) = fs::write(&tmp, body) {
+                return QString::from(&e.to_string());
+            }
+            let tmp = tmp.to_string_lossy().replace('\'', "'\\''");
+            let shell = format!("mkdir -p /usr/local/bin && cp '{tmp}' {MAC_COMMAND} && chmod 755 {MAC_COMMAND}");
+            let script = format!(
+                "do shell script \"{}\" with administrator privileges",
+                shell.replace('\\', "\\\\").replace('"', "\\\"")
+            );
+            return match std::process::Command::new("osascript").arg("-e").arg(&script).output() {
+                Ok(o) if o.status.success() => QString::from(""),
+                Ok(o) if String::from_utf8_lossy(&o.stderr).contains("-128") => QString::from("cancelled"),
+                Ok(o) => QString::from(&String::from_utf8_lossy(&o.stderr).trim().to_string()),
+                Err(e) => QString::from(&e.to_string()),
+            };
+        }
+        #[cfg(not(target_os = "macos"))]
+        QString::from("")
+    }
+
     fn start_hidden(&self) -> bool {
         let cfg = core().cfg.lock().clone();
-        (START_HIDDEN.load(Ordering::SeqCst) || cfg.start_minimized) && cfg.setup_done
+        // only with -n (which the autostart entry adds for "Start minimized on startup"): opened by
+        // hand, the window always shows
+        START_HIDDEN.load(Ordering::SeqCst) && cfg.setup_done
     }
 
     fn needs_virtual_device(&self) -> bool {
@@ -934,8 +1019,15 @@ impl qobject::Backend {
         // the theme is part of the name: switching themes must not show a cached icon
         let prefix = themed.map(|(t, _)| format!("{t}-")).unwrap_or_default();
         let path = icon_dir().join(format!("{prefix}{n}-{hex}.svg"));
-        if fs::read_to_string(&path).map(|c| c != svg).unwrap_or(true) {
-            let _ = fs::write(&path, svg);
+        // icons written during this run are remembered, so asking again costs no disk access
+        static WRITTEN: std::sync::Mutex<Option<std::collections::HashMap<PathBuf, String>>> = std::sync::Mutex::new(None);
+        let mut written = WRITTEN.lock().unwrap();
+        let written = written.get_or_insert_with(Default::default);
+        if written.get(&path) != Some(&svg) {
+            if fs::read_to_string(&path).map(|c| c != svg).unwrap_or(true) {
+                let _ = fs::write(&path, &svg);
+            }
+            written.insert(path.clone(), svg);
         }
         QString::from(&format!("file://{}", to_url_path(&path.to_string_lossy())))
     }
@@ -1161,8 +1253,18 @@ impl qobject::Backend {
     }
 
     fn quit(&self) {
+        static QUITTING: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+        if QUITTING.swap(true, Ordering::SeqCst) {
+            return;
+        }
         core().shutdown();
         let _ = fs::remove_dir_all(icon_dir());
-        std::process::exit(0);
+        // Qt ends its event loop and main() finishes; if that doesn't happen (something is stuck),
+        // the process ends anyway
+        unsafe { easyboard_quit_app() };
+        std::thread::spawn(|| {
+            std::thread::sleep(std::time::Duration::from_secs(5));
+            std::process::exit(0);
+        });
     }
 }

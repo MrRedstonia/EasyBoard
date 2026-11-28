@@ -9,8 +9,10 @@ use libpulse_binding::{def::BufferAttr, sample::{Format, Spec}, stream::Directio
 use libpulse_simple_binding::Simple;
 use parking_lot::Mutex;
 use std::{
-    process::Command,
-    sync::{atomic::{AtomicBool, Ordering}, Arc},
+    io::{BufRead, BufReader},
+    os::unix::process::CommandExt,
+    process::{Command, Stdio},
+    sync::{atomic::{AtomicBool, AtomicU64, Ordering}, Arc, Once},
     thread::{self, JoinHandle},
 };
 
@@ -373,5 +375,57 @@ pub fn record_loop(
             break;
         }
         b.extend(raw.as_chunks::<4>().0.iter().map(|c| f32::from_le_bytes([c[0], c[1], c[2], c[3]])));
+    }
+}
+
+// ------------------------------------------------------------ change events ----
+
+static CHANGES: AtomicU64 = AtomicU64::new(0);
+static WATCHING: AtomicBool = AtomicBool::new(false);
+static WATCHER: Once = Once::new();
+
+/// A counter that goes up whenever PulseAudio / PipeWire reports a change to playback streams,
+/// sources or sinks (one `pactl subscribe` running in the background), so mutes and new streams are
+/// noticed without asking pactl over and over. `None` while that isn't available: then poll.
+pub fn changes() -> Option<u64> {
+    WATCHER.call_once(|| {
+        let _ = thread::Builder::new().name("easyboard-pulse-events".into()).spawn(watch_changes);
+    });
+    WATCHING.load(Ordering::SeqCst).then(|| CHANGES.load(Ordering::SeqCst))
+}
+
+fn watch_changes() {
+    loop {
+        let mut cmd = Command::new("pactl");
+        cmd.arg("subscribe").stdin(Stdio::null()).stdout(Stdio::piped()).stderr(Stdio::null());
+        // it ends together with EasyBoard, also when EasyBoard is killed (this thread never ends)
+        unsafe {
+            cmd.pre_exec(|| {
+                libc::prctl(libc::PR_SET_PDEATHSIG, libc::SIGTERM);
+                Ok(())
+            });
+        }
+        let Ok(mut child) = cmd.spawn() else {
+            return; // no pactl: callers keep polling
+        };
+        WATCHING.store(true, Ordering::SeqCst);
+        CHANGES.fetch_add(1, Ordering::SeqCst);
+        if let Some(out) = child.stdout.take() {
+            for line in BufReader::new(out).lines() {
+                let Ok(line) = line else { break };
+                // ("client" events are programs connecting, EasyBoard's own pactl calls included)
+                if line.contains(" on sink-input ") || line.contains(" on source ") || line.contains(" on sink ")
+                    || line.contains(" on server")
+                {
+                    CHANGES.fetch_add(1, Ordering::SeqCst);
+                }
+            }
+        }
+        let _ = child.kill();
+        let _ = child.wait();
+        WATCHING.store(false, Ordering::SeqCst);
+        CHANGES.fetch_add(1, Ordering::SeqCst);
+        // the sound server restarted (or pactl failed): try again in a moment
+        thread::sleep(std::time::Duration::from_secs(2));
     }
 }

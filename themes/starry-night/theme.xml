@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!-- Starry Night: a deep night sky with twinkling stars and the odd shooting star. -->
 <theme name="Starry Night" author="EasyBoard" version="1.0"
-       description="A deep blue night sky with twinkling stars, a shooting star now and then, and warm golden accents.">
+       description="A starry night sky with shooting stars and golden accents.">
   <colors dark="true"
           accent="#f2c46d" highlightedText="#1a1405"
           window="#0b1028" background="#0b1028" text="#e8ecff"

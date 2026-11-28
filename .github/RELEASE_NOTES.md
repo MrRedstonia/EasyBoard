@@ -1,32 +1,34 @@
-## EasyBoard 0.3.0
+## EasyBoard 0.3.1
 
-The first public release of EasyBoard: a soundboard for Windows, macOS and Linux that plays your
-sounds through your microphone in Discord, OBS, games and any other app.
+### New
+- Right-click a sound for a menu: Edit, Rename and Delete.
+- Save in the Sound editor asks before overwriting the original file.
+- Theme cards show a short description, and built-in themes come first.
+- Theme zips with JavaScript ask before installing and show the author's reason; installed ones are marked JS.
+- The AppImage updates with tools like Gear Lever or AppImageUpdate, downloading only what changed.
+- Themes can set `activeIconColor`, keeping the sidebar's open page readable on any highlight.
+- Themes can set the sidebar font: `font`, `fontFile`, `fontSize` and `fontWeight`.
+- Theme QML can see what's playing and how loud: `soundPlaying`, `playing` and `soundLevel`.
+- Themes can add a `playingBadge`: an animation on a tile's picture while it plays, with its level.
+- THEMES.md lists every icon name and its button.
+- Windows: the installer can add EasyBoard to PATH, so `easyboard` works in a terminal.
+- macOS: the first-run setup can install the `easyboard` command for Terminal.
 
-### Soundboard
-- Sound tiles with names, pictures, colors and IDs. Sort, search and filter them by color.
-- Global hotkeys for every sound, plus hotkeys for looping all sounds and muting.
-- Loop single sounds or all of them at once.
-- Separate volumes for what you hear and what others hear, and your own microphone mixed in.
-- Runs in the tray, and can be controlled from the command line.
+### Changes
+- macOS: no Dock icon while EasyBoard only runs in the menu bar.
+- "Start minimized" is now "Start minimized on startup": opening EasyBoard yourself always shows the window.
+- Fewer tooltips: the ones that repeated a button's label are gone.
+- A theme's remove button (✕) is now in its preview's top-right corner.
 
-### Sound editor
-- Record, open, drop or paste audio, then cut, copy, paste, crop and add silence.
-- Effects: speed, pitch, volume, fades, reverse and a compressor, on the whole sound or just a part.
-- Undo and redo. Save as WAV, MP3, OGG, FLAC, Opus or M4A.
-
-### Sound library
-- Search and preview sounds from myinstants.com and download them for your board.
-
-### App routing
-- Send the sound of other apps (music, videos, games) through your microphone while you keep hearing it.
-
-### Themes
-- Built in: *Liquid Glass*, *Kitty*, *Starry Night* and *OLED*.
-- Make your own, or add one from a .zip file. See `THEMES.md` on GitHub for how.
-- Or use a picture of your own as the background, with blur, opacity and brightness.
-
-### What you need
-- **Windows 10 or 11** and VB-Cable (free, from vb-audio.com/Cable). App routing needs Windows 10 version 2004 or newer.
-- **macOS 12 or newer** and VB-Cable. App routing needs macOS 14.2 or newer.
-- **Linux** with PulseAudio or PipeWire. Nothing else to install.
+### Fixes
+- Linux: fixed drag & drop of pictures from certain websites and search engines.
+- A dropped picture that can't be used shows why again.
+- Windows and macOS: audio recovers after unplugging headphones, a headset or the microphone, and after
+  sleep. EasyBoard follows output switches and finds VB-Cable installed while it runs.
+- Linux: no more `pactl` running several times a second in the background.
+- Volume and background picture sliders no longer save the settings on every movement.
+- Changing a volume or hotkey no longer rebuilds every Soundboard tile.
+- Switches and Soundboard tiles no longer visibly slide into place when a page opens or the theme changes.
+- macOS: the app icon is the same size as other apps' icons.
+- macOS: commands like `easyboard -p 01` reach EasyBoard again after it was restarted.
+- EasyBoard closes more cleanly.

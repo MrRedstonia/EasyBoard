@@ -11,6 +11,7 @@ Item {
     property var sounds: []
     property var playing: []
     property var progressMap: ({})
+    property var levelMap: ({})   // sound id -> how loud it plays (0..1)
     property string sortMode: "manual"
     property bool showIds: true
     property var tileColors: []
@@ -171,7 +172,10 @@ Item {
         backend.setSortMode(composeMode(sortKeys[sortBox.currentIndex], reverseSwitch.checked))
     }
 
-    onVisibleChanged: if (!visible) colorPopup.close()
+    onVisibleChanged: { if (!visible) colorPopup.close(); settled = false; if (visible) settleTimer.restart() }
+    // true once the board has been in view for a moment: only then do layout changes glide
+    property bool settled: false
+    Timer { id: settleTimer; interval: 300; running: true; onTriggered: root.settled = true }
     onSortModeChanged: syncSortUi()
     onSoundsChanged: { rebuild(); pruneSelection() }
     Component.onCompleted: { syncSortUi(); loadHidden(); rebuild() }
@@ -435,6 +439,122 @@ Item {
 
     }
 
+    // ----- right-click menu of a tile: Edit, Rename, Delete, Cancel
+    property var menuSound: null
+    function openTileMenu(sound, x, y) {
+        menuSound = sound
+        tileMenu.x = Math.max(4, Math.min(x, root.width - tileMenu.width - 4))
+        tileMenu.y = Math.max(4, Math.min(y, root.height - tileMenu.implicitHeight - 4))
+        tileMenu.open()
+    }
+    function renameSound(sound, name) {
+        name = name.trim()
+        if (name === "" || name === sound.name) return
+        // everything else stays as it is (an empty hotkey or color would clear them)
+        var err = backend.updateSound(sound.id, name, sound.path, "", false, sound.volume, sound["loop"],
+                                      sound.hotkey || "", sound.color || "")
+        if (err !== "") root.addFailed(err)
+    }
+    // like the Colors and Sort menus: the theme's menu look, and a liquid drop opening (<controls menuAnimation>)
+    LiquidPopup {
+        id: tileMenu
+        animated: root.menuAnim
+        parent: root
+        width: 150
+        padding: 5
+        focus: true
+        closePolicy: Popup.CloseOnEscape | Popup.CloseOnPressOutside
+        background: Rectangle {
+            GlassBackdrop { anchors.fill: parent; z: -1; radius: parent.radius }
+            Shadow { z: -2 }
+            radius: Window.window && Window.window.controlRadius ? Math.min(Window.window.controlRadius(999, 12), 16) : 10
+            color: Window.window && Window.window.themeColor ? Window.window.themeColor("menu", Window.window.popupFill(palette.base)) : palette.base
+            border.width: Window.window && Window.window.edge ? Window.window.edge(1) : 1
+            Sheen { anchors.fill: parent; radius: parent.radius; amount: 0.3 }
+            border.color: Window.window && Window.window.themeColor ? Window.window.themeColor("border", root.ink(0.18)) : root.ink(0.18)
+        }
+        component MenuEntry: Rectangle {
+            id: entry
+            property alias text: lbl.text
+            property bool danger: false
+            signal triggered()
+            Layout.fillWidth: true
+            implicitHeight: 28
+            radius: 6
+            color: entryMouse.containsMouse ? (entry.danger ? Qt.rgba(0.9, 0.28, 0.3, 0.22) : root.ink(0.12)) : "transparent"
+            Text { style: Window.window && Window.window.textShadow ? Text.Outline : Text.Normal; styleColor: Window.window && Window.window.textShadowColor ? Window.window.textShadowColor : "transparent"; 
+                id: lbl
+                anchors.verticalCenter: parent.verticalCenter
+                anchors.left: parent.left
+                anchors.leftMargin: 9
+                font.pixelSize: 13
+                color: entry.danger ? "#e5484d" : palette.windowText
+            }
+            MouseArea {
+                id: entryMouse
+                anchors.fill: parent
+                hoverEnabled: true
+                onClicked: { tileMenu.close(); entry.triggered() }
+            }
+        }
+        contentItem: ColumnLayout {
+            spacing: 1
+            MenuEntry { text: qsTr("Edit"); onTriggered: if (root.menuSound) root.editRequested(root.menuSound) }
+            MenuEntry { text: qsTr("Rename"); onTriggered: if (root.menuSound) renamePopup.openFor(root.menuSound) }
+            MenuEntry { text: qsTr("Delete"); danger: true; onTriggered: if (root.menuSound) root.deleteRequested([root.menuSound.id]) }
+            Rectangle { Layout.fillWidth: true; Layout.preferredHeight: 1; Layout.topMargin: 2; Layout.bottomMargin: 2; color: root.ink(0.12) }
+            MenuEntry { text: qsTr("Cancel") }
+        }
+    }
+
+    // ----- "Rename": a small box with the name selected
+    Popup {
+        id: renamePopup
+        property var sound: null
+        function openFor(s) {
+            sound = s
+            renameField.text = s.name
+            open()
+            renameField.forceActiveFocus()
+            renameField.selectAll()
+        }
+        function apply() {
+            if (sound) root.renameSound(sound, renameField.text)
+            close()
+        }
+        parent: Overlay.overlay
+        anchors.centerIn: parent
+        modal: true
+        focus: true
+        width: 360
+        padding: 20
+        closePolicy: Popup.CloseOnEscape | Popup.CloseOnPressOutside
+        Overlay.modal: Rectangle { color: Qt.rgba(0, 0, 0, 0.5) }
+        enter: Transition { NumberAnimation { property: "opacity"; from: 0; to: 1; duration: 120 } }
+        background: Rectangle {
+            radius: 18
+            color: Window.window && Window.window.popupFill ? Window.window.popupFill(Qt.tint(Window.window.opaqueWindow, root.ink(0.05))) : Qt.tint(palette.window, root.ink(0.05))
+            border.width: 1
+            border.color: root.ink(0.16)
+        }
+        contentItem: ColumnLayout {
+            spacing: 14
+            Label { style: Window.window && Window.window.textShadow ? Text.Outline : Text.Normal; styleColor: Window.window && Window.window.textShadowColor ? Window.window.textShadowColor : "transparent"; text: qsTr("Rename sound"); font.pixelSize: 20; font.weight: Font.DemiBold }
+            EbField {
+                id: renameField
+                Layout.fillWidth: true
+                onAccepted: renamePopup.apply()
+            }
+            RowLayout {
+                Layout.fillWidth: true
+                spacing: 8
+                Item { Layout.fillWidth: true }
+                EbButton { text: qsTr("Cancel"); onClicked: renamePopup.close() }
+                EbButton { text: qsTr("Rename"); accent: true; enabled: renameField.text.trim() !== ""; onClicked: renamePopup.apply() }
+            }
+        }
+    }
+
     // ----- drop audio files anywhere on the board to add them (no picture)
     function isAudioFile(p) { return /\.(mp3|wav|flac|ogg|oga|opus|m4a|aac|mp4|mkv|webm|aif|aiff|caf)$/i.test(p) }
     property int dropCount: 0
@@ -520,8 +640,9 @@ Item {
         readonly property bool centered: !!(Window.window && Window.window.themed && Window.window.theme.tiles.align === "center")
         readonly property int columns: Math.max(1, Math.floor((gridClip.width - (centered ? 0 : 8)) / cellWidth))
         x: centered ? Math.max(0, Math.floor((gridClip.width - columns * cellWidth) / 2)) : 8
-        // centered columns glide to their new place (e.g. while the key editor slides open) instead of jumping
-        Behavior on x { enabled: grid.centered; NumberAnimation { duration: 220; easing.type: Easing.OutCubic } }
+        // centered columns glide to their new place (e.g. while the key editor slides open) instead of
+        // jumping; not while the board comes back into view (a theme was changed on another page)
+        Behavior on x { enabled: grid.centered && root.settled; NumberAnimation { duration: 220; easing.type: Easing.OutCubic } }
         y: 0
         width: centered ? columns * cellWidth : gridClip.width - 8
         height: gridClip.height
@@ -659,15 +780,23 @@ Item {
                 selectionActive: root.selCount > 0
                 isPlaying: root.playing.indexOf(model.sid) >= 0
                 progress: root.progressMap[model.sid] || 0
+                level: root.levelMap[model.sid] || 0
                 draggable: root.canReorder && model.kind === "sound"
                 dragParent: root
 
                 onSelectRequested: function (mods) { root.tileClicked(model.sid, mods) }
-                onEditRequested: root.editRequested({
-                    id: model.sid, name: model.sname, path: model.path, image: model.image,
-                    volume: model.volume, "loop": model.looping, hotkey: model.hotkey,
-                    color: model.tcolor
-                })
+                onEditRequested: root.editRequested(soundData())
+                onMenuRequested: function (x, y) {
+                    var p = tile.mapToItem(root, x, y)
+                    root.openTileMenu(soundData(), p.x, p.y)
+                }
+                function soundData() {
+                    return {
+                        id: model.sid, name: model.sname, path: model.path, image: model.image,
+                        volume: model.volume, "loop": model.looping, hotkey: model.hotkey,
+                        color: model.tcolor
+                    }
+                }
                 onDropped: {
                     // visualIndex counts the "+" tile, the saved order does not
                     if (dropArea.visualIndex >= 1)

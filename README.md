@@ -42,6 +42,8 @@ Pick the one that fits your distribution:
 | Arch | From the AUR: `easyboard-app-bin`, or `easyboard-app` to build it yourself |
 | Any other | `EasyBoard-<version>-x86_64.AppImage` (make it executable and run it), or `EasyBoard-<version>-linux-x86_64.tar.gz` (run `bin/easyboard`) |
 
+The AppImage can update itself with tools like [Gear Lever](https://flathub.org/apps/it.mijorus.gearlever) or AppImageUpdate.
+
 No virtual cable is needed. EasyBoard adds two inputs of its own:
 
 - **EasyBoard Sink**: only the soundboard.
@@ -49,9 +51,6 @@ No virtual cable is needed. EasyBoard adds two inputs of its own:
 
 Choose one of them as your microphone in Discord, OBS or any other app.
 Needs PulseAudio or PipeWire (with `pipewire-pulse`).
-
-> [!NOTE]
-> Global hotkeys don't work on Wayland. Bind a shortcut to `easyboard -p 01` in your desktop's settings instead.
 
 </details>
 

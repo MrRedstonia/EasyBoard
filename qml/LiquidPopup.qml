@@ -20,7 +20,9 @@ Popup {
     onBackgroundChanged: applyScales()
     onContentItemChanged: applyScales()
     Component.onCompleted: applyScales()
-    onAboutToShow: if (!animated) drop = 1
+    // Without the animation nothing fades it back in: a menu that last closed animated (a theme with
+    // menuAnimation was used before) would otherwise open invisible.
+    onAboutToShow: if (!animated) { drop = 1; opacity = 1 }
 
     // (a popup ignores a transition's `enabled`: without `animated` it gets no transition at all)
     enter: animated ? liquidEnter : null

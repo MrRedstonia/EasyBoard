@@ -115,6 +115,12 @@ extern "C" int easyboard_exec() {
     return QApplication::exec();
 }
 
+// Ends the event loop: easyboard_exec() returns and everything closes in order on the right threads
+// (ending the process from inside the event handling made Qt complain while tearing down).
+extern "C" void easyboard_quit_app() {
+    QMetaObject::invokeMethod(qApp, []() { QCoreApplication::quit(); }, Qt::QueuedConnection);
+}
+
 extern "C" void easyboard_set_window_icon(const char *path) {
     QGuiApplication::setWindowIcon(QIcon(QString::fromUtf8(path)));
 }
@@ -577,11 +583,11 @@ extern "C" bool easyboard_image_to_png(const char *src, const char *dst) {
 
 // "Launch on startup" on Windows: the Run key in the registry, written directly (starting reg.exe
 // for it could take several seconds).
-extern "C" bool easyboard_run_at_login(bool enabled, const char *exe) {
+extern "C" bool easyboard_run_at_login(bool enabled, const char *exe, bool minimized) {
 #ifdef Q_OS_WIN
     QSettings run(QStringLiteral("HKEY_CURRENT_USER\\Software\\Microsoft\\Windows\\CurrentVersion\\Run"), QSettings::NativeFormat);
     if (enabled)
-        run.setValue(QStringLiteral("EasyBoard"), QLatin1Char('"') + QDir::toNativeSeparators(QString::fromUtf8(exe)) + QLatin1Char('"'));
+        run.setValue(QStringLiteral("EasyBoard"), QLatin1Char('"') + QDir::toNativeSeparators(QString::fromUtf8(exe)) + (minimized ? QStringLiteral("\" -n") : QStringLiteral("\"")));
     else
         run.remove(QStringLiteral("EasyBoard"));
     run.sync();
@@ -589,6 +595,7 @@ extern "C" bool easyboard_run_at_login(bool enabled, const char *exe) {
 #else
     Q_UNUSED(enabled);
     Q_UNUSED(exe);
+    Q_UNUSED(minimized);
     return false;
 #endif
 }

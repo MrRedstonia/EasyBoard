@@ -146,6 +146,18 @@ ApplicationWindow {
         return theme.elements.filter(function (e) { return e.slot === slot }).map(function (e) { return e.url })
     }
     FontLoader { id: themeFont; source: win.themed && win.theme.font.url !== "" ? win.theme.font.url : "" }
+    // the sidebar / dock page names (<sidebar font fontFile fontSize fontWeight>)
+    FontLoader { id: sideFont; source: win.themed && win.theme.sidebar.fontFile !== "" ? win.theme.sidebar.fontFile : "" }
+    readonly property font sidebarFont: {
+        var f = { family: win.font.family, pixelSize: 14 }
+        if (themed) {
+            if (theme.sidebar.fontFile !== "" && sideFont.status === FontLoader.Ready) f.family = sideFont.name
+            else if (theme.sidebar.font !== "") f.family = theme.sidebar.font
+            if (theme.sidebar.fontSize > 0) f.pixelSize = theme.sidebar.fontSize
+            if (theme.sidebar.fontWeight > 0) f.weight = theme.sidebar.fontWeight
+        }
+        return Qt.font(f)
+    }
     // without a theme (or a theme without <font>) the system font stays exactly as it is
     font: {
         if (!themed) return Qt.application.font
@@ -242,9 +254,28 @@ ApplicationWindow {
         var h = backend.frameHeight()
         frameH = h > 0 ? h : (Qt.platform.pluginName.indexOf("wayland") >= 0 ? 28 : 0)
     }
-    onVisibleChanged: if (visible) frameTimer.restart()
+    // macOS: clicking the Dock icon while the window is hidden (closed to the menu bar) opens it again.
+    // Qt passes the Dock's "reopen" on as the app becoming active. Not in the first seconds: a start at
+    // login with "Start minimized on startup" makes the app active too.
+    property bool reopenReady: false
+    Timer { interval: 3000; running: true; onTriggered: win.reopenReady = true }
+    Connections {
+        target: Qt.application
+        enabled: Qt.platform.os === "osx"
+        function onStateChanged() {
+            if (Qt.application.state === Qt.ApplicationActive && !win.visible && win.reopenReady && win.setupDone) {
+                win.show(); win.raise(); win.requestActivate()
+            }
+        }
+    }
+    onVisibleChanged: {
+        if (visible) frameTimer.restart()
+        // macOS: a Dock icon only while the window is open (in the menu bar only, like other menu bar apps)
+        if (Qt.platform.os === "osx") backend.setDockIcon(visible)
+    }
     Timer { id: frameTimer; interval: 300; running: win.visible; onTriggered: win.measureFrame() }
     Component.onCompleted: {
+        if (Qt.platform.os === "osx" && !visible) backend.setDockIcon(false)   // started in the menu bar
         sidebarExpanded = JSON.parse(backend.settings()).sidebarExpanded === true
         loadTheme()
         backend.windowReady()
@@ -344,6 +375,16 @@ ApplicationWindow {
     property bool loopAll: false
     property string sortMode: "manual"
     property var progress: ({})
+    property var levels: ({})           // sound id -> how loud it plays right now (0..1)
+    property string lastLevels: ""
+    property string lastMuted: ""
+    // for theme QML (THEMES.md): is any sound playing, and how loud is the loudest one
+    readonly property bool soundPlaying: playing.length > 0
+    readonly property real soundLevel: {
+        var m = 0
+        for (var k in levels) m = Math.max(m, levels[k])
+        return m
+    }
     property bool closeToTray: true
     property string lastPlaying: ""
     property string lastProgress: ""
@@ -411,6 +452,33 @@ ApplicationWindow {
     }
     function ink(a) { return Qt.rgba(palette.windowText.r, palette.windowText.g, palette.windowText.b, a) }
 
+    // The picture in something dropped on EasyBoard: a picture file, a link to a picture, or the
+    // <img> inside dragged web content (image search results like DuckDuckGo's drag a link to the
+    // page the picture is from; the picture itself is only in the HTML). "" when there is none.
+    function droppedPicture(drop) {
+        var isWeb = function (u) { return /^https?:\/\//i.test(u) }
+        var isPic = function (p) { return /\.(png|jpe?g|webp|avif|heic|heif|bmp|gif|svg)$/i.test(p) }
+        var link = ""
+        if (drop.hasUrls)
+            for (var i = 0; i < drop.urls.length; i++) {
+                var u = drop.urls[i].toString()
+                if (isWeb(u)) { if (link === "") link = u; continue }
+                var f = backend.urlToPath(u)
+                if (isPic(f)) return f
+            }
+        if (link === "" && drop.hasText && isWeb(drop.text.trim())) link = drop.text.trim()
+        // a link straight to a picture file is usually the full-size one
+        if (link !== "" && isPic(link.replace(/[?#].*$/, ""))) return link
+        if (drop.hasHtml) {
+            var m = /<img\b[^>]*?\bsrc\s*=\s*["']([^"']+)["']/i.exec(drop.html)
+            if (m) {
+                var src = m[1].replace(/&amp;/g, "&")
+                if (isWeb(src)) return src
+            }
+        }
+        return link
+    }
+
     // Recolored copy of an SVG from assets/icons (currentColor -> the given color)
     // (icons asked for in the text color use the theme's <colors glyph> instead, when it has one)
     function iconFor(name, c) {
@@ -420,8 +488,14 @@ ApplicationWindow {
     }
     function glyphColor(fallback) { return themeColor("glyph", fallback) }
 
+    // The sound list, only when it really changed: assigning it rebuilds every tile on the board, and
+    // the revision also changes for things that aren't sounds (volumes, hotkeys, ...).
+    property string lastSounds: ""
     function reload() {
-        sounds = JSON.parse(backend.sounds())
+        var raw = backend.sounds()
+        if (raw === lastSounds) return
+        lastSounds = raw
+        sounds = JSON.parse(raw)
     }
 
     function toast(text) {
@@ -448,6 +522,8 @@ ApplicationWindow {
             if (pl !== win.lastPlaying) { win.lastPlaying = pl; win.playing = st.playing }
             var pg = JSON.stringify(st.progress)
             if (pg !== win.lastProgress) { win.lastProgress = pg; win.progress = st.progress }
+            var lv = JSON.stringify(st.levels)
+            if (lv !== win.lastLevels) { win.lastLevels = lv; win.levels = st.levels || {} }
             win.loopAll = st.loopAll
             win.sortMode = st.sort
             win.closeToTray = st.closeToTray
@@ -455,7 +531,9 @@ ApplicationWindow {
             var sa = backend.systemAccent()
             if (sa !== "" && sa !== win.systemAccent) win.systemAccent = sa
             win.trayFollow = st.trayFollow
-            win.muted = st.muted
+            // (a new array always counts as a change: only when it differs)
+            var mu = JSON.stringify(st.muted)
+            if (mu !== win.lastMuted) { win.lastMuted = mu; win.muted = st.muted }
             win.trayThemeDark = st.trayDark
             win.sysDark = st.sysDark
             win.themeFollow = st.themeFollow
@@ -500,12 +578,17 @@ ApplicationWindow {
                 trayMenu.loopAll = win.loopAll
                 var cp = backend.cursorPos().split(",")
                 trayMenu.openAt(parseInt(cp[0]), parseInt(cp[1]))
+            } else if (reason === Platform.SystemTrayIcon.Context && Qt.platform.os === "osx") {
+                nativeMenu.open()
             } else if (reason === Platform.SystemTrayIcon.Trigger) {
                 if (win.visible) win.hide()
                 else { win.show(); win.raise(); win.requestActivate() }
             }
         }
-        menu: Qt.platform.os === "windows" ? null : nativeMenu
+        // Linux: the desktop opens the menu on right-click itself. Windows and macOS get no menu here and
+        // open it themselves on a right-click (macOS would open a menu handed to it on every click), so
+        // a left click shows or hides the window everywhere.
+        menu: Qt.platform.os === "linux" ? nativeMenu : null
     }
     TrayMenu { id: trayMenu; mainWin: win; backend: win.backendRef }
     Platform.Menu {
@@ -607,6 +690,7 @@ ApplicationWindow {
                             iconSize: slot.info && slot.info.iconSize ? slot.info.iconSize : (win.themed ? win.theme.sidebar.iconSize : 26)
                             iconRotation: slot.modelData === "toggle" && win.sidebarOpen ? 180 : 0
                             tip: slot.info ? slot.info.tip : ""
+                            showTip: slot.modelData !== "toggle"
                             label: slot.modelData === "toggle" ? "" : tip
                             active: slot.info !== null && slot.info.page !== "" && win.page === slot.info.page
                             onClicked: { if (slot.modelData === "toggle") win.toggleSidebar(); else win.page = slot.info.page }
@@ -667,6 +751,7 @@ ApplicationWindow {
                     showIds: win.showIds
                     tileColors: win.tileColors
                     progressMap: win.progress
+                    levelMap: win.levels
                     onAddRequested: { win.page = "board"; editor.openNew() }
                     onDeleteRequested: function (ids) { win.askDelete(ids) }
                     onEditRequested: function (sound) { editor.openEdit(sound) }
@@ -1020,7 +1105,7 @@ ApplicationWindow {
                         width: wide ? 40 + labelWidth + 14 : 40
                         height: 40
                         readonly property real labelWidth: labelMetrics.advanceWidth
-                        TextMetrics { id: labelMetrics; font.pixelSize: 14; text: info.tip }
+                        TextMetrics { id: labelMetrics; font: win.sidebarFont; text: info.tip }
                         iconName: info.icon
                         glyph: info.glyph
                         iconSize: 22
@@ -1053,6 +1138,7 @@ ApplicationWindow {
                 iconSize: 18
                 iconRotation: win.sidebarOpen ? 180 : 0
                 tip: win.sidebarOpen ? qsTr("Hide page names") : qsTr("Show page names")
+                showTip: false
                 label: ""
                 onClicked: win.toggleSidebar()
             }
@@ -1150,11 +1236,14 @@ ApplicationWindow {
         property int iconSize: 26
         property real iconRotation: 0
         property string tip
+        property bool showTip: true     // false: `tip` is only for screen readers (the expand arrow)
         property string label: tip      // shown next to the icon when the sidebar is expanded
         property bool active: false
         property bool drawActive: true  // false: the open page's fill is drawn by someone else (the dock's sliding circle)
-        // the theme can set the icon color and the active / hover fills (<sidebar iconColor activeColor hoverColor>)
-        readonly property color inkColor: win.sideColor("iconColor", palette.windowText)
+        // the theme can set the icon color and the active / hover fills (<sidebar iconColor activeColor
+        // hoverColor>), and the open page's icon and label color (<sidebar activeIconColor>)
+        readonly property color inkColor: active && win.themed && win.theme.sidebar.activeIconColor !== ""
+                                          ? win.theme.sidebar.activeIconColor : win.sideColor("iconColor", palette.windowText)
         readonly property bool wide: win.sidebarOpen && label !== ""
         padding: 0
         hoverEnabled: true
@@ -1169,7 +1258,7 @@ ApplicationWindow {
         layer.smooth: true
         layer.mipmap: true
         layer.textureSize: Qt.size(width * 2, height * 2)
-        ToolTip.visible: hovered && !wide && !(win.themed && !win.theme.sidebar.tooltips)
+        ToolTip.visible: showTip && hovered && !wide && !(win.themed && !win.theme.sidebar.tooltips)
         ToolTip.text: tip
         ToolTip.delay: 400
         Accessible.name: tip
@@ -1216,7 +1305,7 @@ ApplicationWindow {
                 visible: sb.wide
                 text: sb.label
                 elide: Text.ElideRight
-                font.pixelSize: 14
+                font: win.sidebarFont
                 color: sb.inkColor
             }
         }

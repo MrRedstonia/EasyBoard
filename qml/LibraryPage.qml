@@ -247,9 +247,6 @@ Item {
                                     text: card.modelData.preview === "playing" ? qsTr("Stop")
                                         : card.modelData.preview === "loading" ? "" : qsTr("Play")
                                     onClicked: root.backend.libPreview(card.modelData.id, card.modelData.mp3)
-                                    ToolTip.visible: hovered
-                                    ToolTip.delay: 500
-                                    ToolTip.text: qsTr("Only you hear the preview")
                                     Spinner { shown: card.modelData.preview === "loading" }
                                 }
                                 EbButton {

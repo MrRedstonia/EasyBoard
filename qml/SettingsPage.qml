@@ -40,9 +40,6 @@ Item {
             cursorShape: Qt.PointingHandCursor
             onClicked: root.backend.toggleMute(["personal", "sink", "mic"][mb.which])
         }
-        ToolTip.visible: mbMouse.containsMouse
-        ToolTip.delay: 500
-        ToolTip.text: root.muted[mb.which] ? qsTr("Unmute") : qsTr("Mute")
     }
     readonly property var muted: Window.window ? Window.window.muted : [false, false, false]
     property bool checking: false
@@ -158,6 +155,8 @@ Item {
     property bool fetchingWallpaper: false
     function isImageFile(p) { return /\.(png|jpe?g|webp|avif|heic|heif|bmp|gif|svg)$/i.test(p) }
     function isWebLink(u) { return /^https?:\/\//i.test(u) }
+    // (a Timer can't reach the window itself: Window.window only works on visual items)
+    function showError(m) { if (Window.window) Window.window.toast(m) }
     function applyWallpaper() {
         if (loading || !backend) return
         backend.setWallpaperOptions(wpBox.checked, wpMode, wpBlur.value, wpOpacity.value, wpBright.value, wpShadow.checked)
@@ -187,7 +186,7 @@ Item {
             stop()
             root.fetchingWallpaper = false
             if (r.state === "done") root.useWallpaper(r.path)
-            else if (r.state === "error" && Window.window) Window.window.toast(r.error)
+            else if (r.state === "error") root.showError(r.error)
         }
     }
     EbFileDialog {
@@ -392,9 +391,11 @@ Item {
                 text: qsTr("Launch on startup")
                 onToggled: root.applyBehavior()
             }
+            // only the launch at startup starts minimized; opened by hand, the window always shows
             EbSwitch {
                 id: minimizedBox
-                text: qsTr("Start minimized")
+                text: qsTr("Start minimized on startup")
+                enabled: launchBox.checked
                 onToggled: root.applyBehavior()
             }
             EbSwitch {
@@ -533,14 +534,8 @@ Item {
                             drag.accepted = ok
                         }
                         onDropped: function (drop) {
-                            if (drop.hasUrls)
-                                for (var i = 0; i < drop.urls.length; i++) {
-                                    var u = drop.urls[i].toString()
-                                    if (root.isWebLink(u)) { root.fetchWallpaper(u); return }
-                                    var f = root.backend.urlToPath(u)
-                                    if (root.isImageFile(f)) { root.fetchWallpaper(f); return }
-                                }
-                            if (drop.hasText && root.isWebLink(drop.text.trim())) root.fetchWallpaper(drop.text.trim())
+                            var p = Window.window ? Window.window.droppedPicture(drop) : ""
+                            if (p !== "") root.fetchWallpaper(p)
                         }
                     }
                     Row {

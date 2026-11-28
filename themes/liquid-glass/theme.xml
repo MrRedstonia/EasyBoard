@@ -3,7 +3,7 @@
      is bent and brightened like light through the rim of a lens. No white borders. Panels blur and magnify the moving colors behind them, with a
      glossy rim and a bright inner edge. -->
 <theme name="Liquid Glass" author="EasyBoard" version="3.0"
-       description="Clear frosted glass with a floating dock: panels blur and bend the soft shapes drifting behind them, with glossy rims and a gentle shine.">
+       description="Frosted glass with a floating dock and soft drifting shapes.">
   <colors dark="false"
           accent="#ffffff" highlightedText="#141416"
           window="#e9ebef" background="#e4e6ea" text="#141416"
@@ -26,7 +26,7 @@
   <layout radius="26" search="center" boardButtons="dock" pageWidth="full" pageAlign="center"/>
   <!-- round, raised glass for every control: frosted glass underneath, they grow under the mouse and sink
        when pressed, and menus fade and grow in. Soft shadows, light on top, rims that pick up the colors behind. -->
-  <controls radius="999" glass="true" hoverScale="1.04" pressScale="0.96" menuAnimation="true" tooltips="false"/>
+  <controls radius="999" glass="true" hoverScale="1.04" pressScale="0.96" menuAnimation="true"/>
   <depth shadow="0.2" sheen="0" waveShadow="0.75"/>
 
   <!-- every tile the same clear glass; no pencil, they just grow a little under the mouse -->

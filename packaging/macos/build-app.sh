@@ -52,12 +52,13 @@ mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
 cp dist/easyboard-bin "$APP/Contents/MacOS/easyboard"
 cp LICENSE THIRD-PARTY.md "$APP/Contents/Resources/"
 
-# icon: AppIcon.icns from assets/app_icon.png
+# icon: AppIcon.icns from assets/app_icon_macos.png: the same picture with the transparent border Apple's
+# icons have (the artwork fills 80%), as the running app shows in the Dock (cpp/shim.cpp)
 ICONSET="$(mktemp -d)/AppIcon.iconset"
 mkdir -p "$ICONSET"
 for s in 16 32 128 256 512; do
-  sips -z $s $s assets/app_icon.png --out "$ICONSET/icon_${s}x${s}.png" >/dev/null
-  sips -z $((s*2)) $((s*2)) assets/app_icon.png --out "$ICONSET/icon_${s}x${s}@2x.png" >/dev/null
+  sips -z $s $s assets/app_icon_macos.png --out "$ICONSET/icon_${s}x${s}.png" >/dev/null
+  sips -z $((s*2)) $((s*2)) assets/app_icon_macos.png --out "$ICONSET/icon_${s}x${s}@2x.png" >/dev/null
 done
 iconutil -c icns "$ICONSET" -o "$APP/Contents/Resources/AppIcon.icns"
 

@@ -51,7 +51,6 @@ Item {
     component GlyphButton: Rectangle {
         id: gb
         property string glyph: ""
-        property string tip: ""
         property bool danger: false
         signal clicked()
         implicitWidth: 32
@@ -77,9 +76,6 @@ Item {
             cursorShape: Qt.PointingHandCursor
             onClicked: gb.clicked()
         }
-        ToolTip.visible: gb.tip !== "" && gbMouse.containsMouse && !(Window.window && Window.window.themed && !Window.window.theme.controls.tooltips)
-        ToolTip.delay: 500
-        ToolTip.text: gb.tip
     }
 
     // Same placement as the Sound editor / Sound library / Settings pages: 32 px in, title 28 px down.
@@ -129,7 +125,6 @@ Item {
                     GlyphButton {
                         id: addButton
                         glyph: "+"
-                        tip: qsTr("Add an app")
                         visible: root.supported
                         onClicked: {
                             if (pop.opened) { pop.close(); return }
@@ -275,14 +270,10 @@ Item {
                                     checked: rrow.modelData.enabled
                                     spacing: 0
                                     onToggled: { root.backend.setAppRouteEnabled(rrow.modelData.key, checked); root.reload() }
-                                    ToolTip.visible: hovered
-                                    ToolTip.delay: 500
-                                    ToolTip.text: checked ? qsTr("Routed: click to stop sending this app") : qsTr("Off: click to send this app again")
                                 }
                                 GlyphButton {
                                     glyph: "✕"
                                     danger: true
-                                    tip: qsTr("Remove")
                                     onClicked: { root.backend.removeAppRoute(rrow.modelData.key); root.reload() }
                                 }
                             }

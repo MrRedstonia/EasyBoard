@@ -15,6 +15,7 @@ Item {
     property bool looping: false
     property bool isPlaying: false
     property real progress: 0
+    property real level: 0              // how loud it plays right now (0..1), for a theme's playingBadge
     property bool draggable: true
     property Item dragParent: null
     property int visualIndex: 0
@@ -27,6 +28,7 @@ Item {
     signal playRequested()
     signal selectRequested(int modifiers)
     signal editRequested()
+    signal menuRequested(real x, real y)   // right-click, at this point of the tile
     signal dropped()
 
     function ink(a) { return Qt.rgba(palette.windowText.r, palette.windowText.g, palette.windowText.b, a) }
@@ -131,6 +133,21 @@ Item {
                     sourceSize: Qt.size(pic.glyphSize * 2, pic.glyphSize * 2)
                     fillMode: Image.PreserveAspectFit
                     opacity: pic.glyphOpacity
+                }
+
+                // a theme's animation over the picture while the sound plays: <replace part="playingBadge">
+                readonly property string badgePart: Window.window && Window.window.part ? Window.window.part("playingBadge") : ""
+                Loader {
+                    id: badgeLoader
+                    anchors.fill: parent
+                    active: tile.isPlaying && pic.badgePart !== ""
+                    source: pic.badgePart
+                    Binding { target: badgeLoader.item; property: "playing"; value: tile.isPlaying; when: badgeLoader.status === Loader.Ready && ("playing" in badgeLoader.item) }
+                    Binding { target: badgeLoader.item; property: "level"; value: tile.level; when: badgeLoader.status === Loader.Ready && ("level" in badgeLoader.item) }
+                    Binding { target: badgeLoader.item; property: "progress"; value: Math.max(0, Math.min(1, tile.progress)); when: badgeLoader.status === Loader.Ready && ("progress" in badgeLoader.item) }
+                    Binding { target: badgeLoader.item; property: "color"; value: tile.style.progress; when: badgeLoader.status === Loader.Ready && ("color" in badgeLoader.item) }
+                    Binding { target: badgeLoader.item; property: "hasPicture"; value: rimg.ready; when: badgeLoader.status === Loader.Ready && ("hasPicture" in badgeLoader.item) }
+                    Binding { target: badgeLoader.item; property: "radius"; value: pic.radius; when: badgeLoader.status === Loader.Ready && ("radius" in badgeLoader.item) }
                 }
 
                 // ID chip (top-left; a theme can draw its own: <replace part="soundId">)
@@ -307,7 +324,7 @@ Item {
         drag.target: tile.draggable ? tile : null
         drag.threshold: 8
         onClicked: function (ev) {
-            if (ev.button === Qt.RightButton) tile.editRequested()
+            if (ev.button === Qt.RightButton) tile.menuRequested(ev.x, ev.y)
             else if (!tile.moved) tile.selectRequested(ev.modifiers)
         }
         onReleased: {

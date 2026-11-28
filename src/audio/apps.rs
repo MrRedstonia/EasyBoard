@@ -11,7 +11,7 @@ use parking_lot::Mutex;
 use std::{
     collections::{HashMap, HashSet, VecDeque},
     sync::{atomic::{AtomicBool, Ordering}, Arc},
-    time::Duration,
+    time::{Duration, Instant},
 };
 
 #[cfg(target_os = "linux")]
@@ -32,6 +32,7 @@ pub struct AudioApp {
 }
 
 /// One capturable piece of an app's audio (Linux: a sink input; Windows/macOS: a process).
+#[derive(Clone)]
 pub(crate) struct Target {
     pub id: u64,
     pub app: AudioApp,
@@ -75,9 +76,25 @@ pub fn set_routes(keys: Vec<String>) {
 
 fn router() {
     let mut running: HashMap<u64, platform::Capture> = HashMap::new();
+    // The list of streams is only fetched again when the sound server reported a change (Linux), the
+    // routed apps changed, or 10 seconds passed; where there are no change events, every time.
+    let mut cached: Vec<Target> = Vec::new();
+    let mut seen: (Option<u64>, Vec<String>) = (None, Vec::new());
+    let mut fetched = Instant::now() - Duration::from_secs(60);
     loop {
-        let wanted: HashSet<String> = WANTED.lock().iter().cloned().collect();
-        let targets = if wanted.is_empty() { Vec::new() } else { platform::targets() };
+        let wanted_list = WANTED.lock().clone();
+        let wanted: HashSet<String> = wanted_list.iter().cloned().collect();
+        let targets = if wanted.is_empty() {
+            Vec::new()
+        } else {
+            let now = (super::changes(), wanted_list);
+            if now.0.is_none() || now != seen || fetched.elapsed() > Duration::from_secs(10) {
+                cached = platform::targets();
+                fetched = Instant::now();
+                seen = now;
+            }
+            cached.clone()
+        };
         let keep: HashSet<u64> = targets.iter().filter(|t| wanted.contains(&t.app.key)).map(|t| t.id).collect();
 
         // stop captures of apps that were removed / disabled or whose stream ended

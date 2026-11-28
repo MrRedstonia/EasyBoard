@@ -9,6 +9,8 @@ import QtQuick.Layouts
 // change speed / pitch / volume (dB) / fades / reverse / compressor (only on the selection when there is one).
 Item {
     id: root
+    // menus open like a drop of liquid (<controls menuAnimation="true">); read here, Transitions can't see the window
+    readonly property bool menuAnim: !!(Window.window && Window.window.menuAnimation)
     property var backend
     property var progressMap: ({})
 
@@ -545,10 +547,11 @@ Item {
         return false
     }
     function extOf(p) { var m = /\.([^.\/\\]+)$/.exec(p); return m ? m[1].toLowerCase() : "" }
-    // "Save" with another format selected changes the file's format: ask first
+    // "Save" overwrites the file (and with another format selected, changes its format): ask first
     function trySave() {
-        if (filePath !== "" && extOf(filePath) !== formatExts[formatBox.currentIndex]) formatPopup.open()
-        else save("")
+        if (filePath === "") save("")   // nothing to overwrite: asks where to save
+        else if (extOf(filePath) !== formatExts[formatBox.currentIndex]) formatPopup.open()
+        else overwritePopup.open()
     }
     function samePath(a, b) { return a.replace(/\\/g, "/") === b.replace(/\\/g, "/") }
     // Where "Save as Copy" starts: next to the original, but never inside the app's sounds folder
@@ -637,6 +640,45 @@ Item {
         }
     }
 
+    // "Overwrite the file?" before Save replaces the original
+    Popup {
+        id: overwritePopup
+        parent: Overlay.overlay
+        anchors.centerIn: parent
+        modal: true
+        focus: true
+        width: 480
+        padding: 22
+        closePolicy: Popup.CloseOnEscape
+        Overlay.modal: Rectangle { color: Qt.rgba(0, 0, 0, 0.5) }
+        enter: Transition { NumberAnimation { property: "opacity"; from: 0; to: 1; duration: 120 } }
+        background: Rectangle {
+            radius: 18
+            color: Window.window && Window.window.popupFill ? Window.window.popupFill(Qt.tint(Window.window.opaqueWindow, root.ink(0.05))) : Qt.tint(palette.window, root.ink(0.05))
+            border.width: 1
+            border.color: root.ink(0.16)
+        }
+        contentItem: ColumnLayout {
+            spacing: 14
+            Label { style: Window.window && Window.window.textShadow ? Text.Outline : Text.Normal; styleColor: Window.window && Window.window.textShadowColor ? Window.window.textShadowColor : "transparent"; text: qsTr("Overwrite the file?"); font.pixelSize: 20; font.weight: Font.DemiBold }
+            Label { style: Window.window && Window.window.textShadow ? Text.Outline : Text.Normal; styleColor: Window.window && Window.window.textShadowColor ? Window.window.textShadowColor : "transparent"; 
+                Layout.fillWidth: true
+                wrapMode: Text.Wrap
+                opacity: 0.7
+                text: qsTr("Saving replaces %1 with your edited version, and the original can't be brought back. Every sound that uses this file will play the new version.").arg(root.fileName)
+            }
+            RowLayout {
+                Layout.fillWidth: true
+                Layout.topMargin: 6
+                spacing: 8
+                EbButton { text: qsTr("Cancel"); onClicked: overwritePopup.close() }
+                Item { Layout.fillWidth: true }
+                EbButton { text: qsTr("Save as Copy"); onClicked: { overwritePopup.close(); root.askCopy() } }
+                EbButton { text: qsTr("Overwrite"); accent: true; onClicked: { overwritePopup.close(); root.save("") } }
+            }
+        }
+    }
+
     // "Save the changes?" when another file is opened over unsaved work
     Popup {
         id: leavePopup
@@ -694,7 +736,7 @@ Item {
     }
 
     // ---- keyboard: Delete / Backspace remove the selection, Ctrl+Z / Ctrl+Y, Ctrl+C / X / V
-    readonly property bool keysActive: visible && !pausePopup.opened && !leavePopup.opened
+    readonly property bool keysActive: visible && !pausePopup.opened && !leavePopup.opened && !overwritePopup.opened && !formatPopup.opened
     // a text field has the keyboard: Ctrl+A / C / X / V / Z, Delete and Space belong to it
     readonly property bool typing: !!Window.activeFocusItem && Window.activeFocusItem.cursorPosition !== undefined
     readonly property bool editKeys: keysActive && !typing
@@ -1303,18 +1345,22 @@ Item {
                     }
                 }
 
-                // right-click menu
-                Popup {
+                // right-click menu: the theme's menu look, and a liquid drop opening (<controls menuAnimation>)
+                LiquidPopup {
                     id: ctxMenu
+                    animated: root.menuAnim
                     focus: true
                     width: 190
                     padding: 6
                     closePolicy: Popup.CloseOnEscape | Popup.CloseOnPressOutside
                     background: Rectangle {
-                        radius: 12
-                        color: Window.window && Window.window.popupFill ? Window.window.popupFill(Qt.tint(Window.window.opaqueWindow, root.ink(0.08))) : Qt.tint(palette.window, root.ink(0.08))
-                        border.width: 1
-                        border.color: root.ink(0.18)
+                        GlassBackdrop { anchors.fill: parent; z: -1; radius: parent.radius }
+                        Shadow { z: -2 }
+                        radius: Window.window && Window.window.controlRadius ? Math.min(Window.window.controlRadius(999, 12), 16) : 12
+                        color: Window.window && Window.window.themeColor ? Window.window.themeColor("menu", Window.window.popupFill(palette.base)) : palette.base
+                        border.width: Window.window && Window.window.edge ? Window.window.edge(1) : 1
+                        Sheen { anchors.fill: parent; radius: parent.radius; amount: 0.3 }
+                        border.color: Window.window && Window.window.themeColor ? Window.window.themeColor("border", root.ink(0.18)) : root.ink(0.18)
                     }
                     component Entry: Rectangle {
                         id: entry
@@ -1383,8 +1429,6 @@ Item {
                     enabled: root.hasFile && !root.recording
                     accent: root.reverseOn
                     onClicked: root.reverseOn = !root.reverseOn
-                    ToolTip.visible: hovered && enabled; ToolTip.delay: 500
-                    ToolTip.text: root.hasSel ? qsTr("Play the selected part backwards") : qsTr("Play backwards")
                 }
                 EbButton {
                     text: qsTr("Compressor")
@@ -1492,7 +1536,6 @@ Item {
                         root.loopOn = !root.loopOn
                         if (root.previewing) root.liveUpdate()   // carry on from here, looping or not
                     }
-                    ToolTip.visible: hovered && enabled; ToolTip.delay: 500; ToolTip.text: qsTr("Repeat the preview until you stop it")
                 }
                 Item { Layout.fillWidth: true }
                 EbCombo {
@@ -1500,9 +1543,6 @@ Item {
                     Layout.preferredWidth: 100
                     model: root.formatLabels
                     enabled: root.hasFile
-                    ToolTip.visible: hovered && enabled
-                    ToolTip.delay: 500
-                    ToolTip.text: qsTr("Format")
                 }
                 EbButton { text: qsTr("Save as Copy"); enabled: root.hasFile && !root.recording && root.filePath !== ""; onClicked: root.askCopy() }
                 EbButton { text: qsTr("Save"); accent: true; enabled: root.hasFile && !root.recording; onClicked: root.trySave() }

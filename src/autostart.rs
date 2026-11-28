@@ -1,4 +1,6 @@
-//! "Launch on startup" for each platform. Best effort: failures are reported to the UI.
+//! "Launch on startup" for each platform. Best effort: failures are reported to the UI. With "Start
+//! minimized on startup" the entry starts EasyBoard with `-n` (in the tray), so only that launch starts
+//! minimized: opened by hand, the window always shows.
 
 #[cfg(any(target_os = "linux", target_os = "macos"))]
 use std::fs;
@@ -9,7 +11,7 @@ fn exe() -> Result<PathBuf, String> {
 }
 
 #[cfg(target_os = "linux")]
-pub fn set(enabled: bool) -> Result<(), String> {
+pub fn set(enabled: bool, minimized: bool) -> Result<(), String> {
     let dir = directories::BaseDirs::new()
         .map(|d| d.config_dir().join("autostart"))
         .ok_or("no config directory")?;
@@ -21,19 +23,20 @@ pub fn set(enabled: bool) -> Result<(), String> {
     fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
     let text = format!(
         "[Desktop Entry]\nType=Application\nName=EasyBoard\nComment=Soundboard with a virtual microphone input\n\
-         Exec=\"{}\"\nIcon=easyboard\nTerminal=false\nX-GNOME-Autostart-enabled=true\n",
-        exe()?.display()
+         Exec=\"{}\"{}\nIcon=easyboard\nTerminal=false\nX-GNOME-Autostart-enabled=true\n",
+        exe()?.display(),
+        if minimized { " -n" } else { "" }
     );
     fs::write(file, text).map_err(|e| e.to_string())
 }
 
 #[cfg(target_os = "windows")]
-pub fn set(enabled: bool) -> Result<(), String> {
+pub fn set(enabled: bool, minimized: bool) -> Result<(), String> {
     extern "C" {
-        fn easyboard_run_at_login(enabled: bool, exe: *const std::os::raw::c_char) -> bool;
+        fn easyboard_run_at_login(enabled: bool, exe: *const std::os::raw::c_char, minimized: bool) -> bool;
     }
     let exe = std::ffi::CString::new(exe()?.to_string_lossy().as_bytes()).map_err(|e| e.to_string())?;
-    if unsafe { easyboard_run_at_login(enabled, exe.as_ptr()) } {
+    if unsafe { easyboard_run_at_login(enabled, exe.as_ptr(), minimized) } {
         Ok(())
     } else {
         Err("could not write to the registry".into())
@@ -41,7 +44,7 @@ pub fn set(enabled: bool) -> Result<(), String> {
 }
 
 #[cfg(target_os = "macos")]
-pub fn set(enabled: bool) -> Result<(), String> {
+pub fn set(enabled: bool, minimized: bool) -> Result<(), String> {
     let dir = directories::BaseDirs::new()
         .map(|d| d.home_dir().join("Library/LaunchAgents"))
         .ok_or("no home directory")?;
@@ -69,12 +72,26 @@ pub fn set(enabled: bool) -> Result<(), String> {
     }
     launchctl("enable");
     fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
+    // Through LaunchServices (`open`), as when you open EasyBoard yourself: launchd running the
+    // program inside the app directly can be refused by macOS for an app that isn't notarized.
+    let exe = exe()?;
+    let xml = |p: &std::path::Path| p.display().to_string().replace('&', "&amp;").replace('<', "&lt;").replace('>', "&gt;");
+    let args = match exe.ancestors().find(|p| p.extension().map_or(false, |e| e == "app")) {
+        Some(app) => format!(
+            "<string>/usr/bin/open</string>{}<string>-a</string><string>{}</string>{}",
+            // -g: not brought to the front (a minimized start stays in the menu bar)
+            if minimized { "<string>-g</string>" } else { "" },
+            xml(app),
+            if minimized { "<string>--args</string><string>-n</string>" } else { "" }
+        ),
+        None => format!("<string>{}</string>{}", xml(&exe), if minimized { "<string>-n</string>" } else { "" }),
+    };
     let text = format!(
         "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<plist version=\"1.0\"><dict>\n\
          <key>Label</key><string>com.mrredstonia.easyboard</string>\n\
-         <key>ProgramArguments</key><array><string>{}</string></array>\n\
+         <key>ProgramArguments</key><array>{}</array>\n\
          <key>RunAtLoad</key><true/>\n</dict></plist>\n",
-        exe()?.display()
+        args
     );
     fs::write(file, text).map_err(|e| e.to_string())
 }

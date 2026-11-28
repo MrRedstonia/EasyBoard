@@ -4,6 +4,7 @@ import QtQuick.Controls
 // Themed on/off switch with a text label.
 Switch {
     id: control
+    readonly property bool inUse: hovered || pressed || visualFocus
 
     function ink(a) { return Qt.rgba(palette.windowText.r, palette.windowText.g, palette.windowText.b, a) }
 
@@ -20,7 +21,9 @@ Switch {
         radius: 12
         color: control.checked ? (palette.highlight.hslLightness > 0.85 ? control.ink(0.38) : palette.highlight)
              : Window.window && Window.window.solid ? Window.window.solid(control.ink(0.20)) : control.ink(0.20)
-        Behavior on color { ColorAnimation { duration: 120 } }
+        // only animated while you use the switch: a value the app sets (a page opening for the first
+        // time, a theme change) just appears, instead of visibly sliding over
+        Behavior on color { enabled: control.inUse; ColorAnimation { duration: 120 } }
 
         Rectangle {
             x: control.checked ? parent.width - width - 3 : 3
@@ -32,7 +35,7 @@ Switch {
             // on a very light accent (a white theme accent) the knob needs an edge to be seen
             border.width: palette.highlight.hslLightness > 0.85 ? 1 : 0
             border.color: control.ink(0.25)
-            Behavior on x { NumberAnimation { duration: 120 } }
+            Behavior on x { enabled: control.inUse; NumberAnimation { duration: 120 } }
         }
     }
 

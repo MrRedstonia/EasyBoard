@@ -17,7 +17,7 @@ use std::{
         atomic::{AtomicBool, AtomicU64, Ordering},
         Arc, OnceLock,
     },
-    time::{SystemTime, UNIX_EPOCH},
+    time::{Duration, Instant, SystemTime, UNIX_EPOCH},
 };
 
 // Decoded sounds kept ready to play (f32 stereo: about 23 MB per minute of audio); the least recently
@@ -71,6 +71,9 @@ pub struct Core {
     pub mixer: Arc<Mixer>,
     outputs: Mutex<Option<Outputs>>,
     cache: Mutex<Cache>,
+    /// A config save waiting for the sliders to stop (`save_soon`): when it's due, and whether the
+    /// thread that does it is running.
+    save_due: Mutex<(Option<Instant>, bool)>,
     /// Bumped whenever sounds / hotkeys / loop flags change.
     pub revision: AtomicU64,
     /// Bumped when another process asks us to show the window.
@@ -96,6 +99,7 @@ impl Core {
             mixer: Mixer::new(),
             outputs: Mutex::new(None),
             cache: Mutex::new(Cache::default()),
+            save_due: Mutex::new((None, false)),
             revision: AtomicU64::new(1),
             show_counter: AtomicU64::new(0),
             quit_requested: AtomicBool::new(false),
@@ -174,6 +178,7 @@ impl Core {
     }
 
     pub fn shutdown(&self) {
+        self.flush_save();
         self.mixer.stop_all();
         if let Some(mut o) = self.outputs.lock().take() {
             o.stop();
@@ -438,7 +443,8 @@ impl Core {
         cfg.wallpaper_blur = blur.clamp(0.0, 1.0);
         cfg.wallpaper_opacity = opacity.clamp(0.0, 1.0);
         cfg.wallpaper_brightness = brightness.clamp(0.0, 2.0);
-        let _ = cfg.save();
+        drop(cfg);
+        self.save_soon();   // (the picture's sliders call this while they're dragged)
     }
 
     /// The background picture for the UI: {url ("" = none / off), mode, blur, opacity, brightness}.
@@ -530,7 +536,8 @@ impl Core {
     pub fn set_behavior(&self, launch: bool, minimized: bool, close_to_tray: bool) {
         let launch_changed = {
             let mut cfg = self.cfg.lock();
-            let changed = cfg.launch_on_startup != launch;
+            // the entry also carries "start minimized" (-n), so it changes with either toggle
+            let changed = cfg.launch_on_startup != launch || (launch && cfg.start_minimized != minimized);
             cfg.launch_on_startup = launch;
             cfg.start_minimized = minimized;
             cfg.close_to_tray = close_to_tray;
@@ -540,7 +547,7 @@ impl Core {
         if launch_changed {
             // in the background: the system can take a moment, and the toggle must not wait for it
             std::thread::spawn(move || {
-                if let Err(e) = crate::autostart::set(launch) {
+                if let Err(e) = crate::autostart::set(launch, minimized) {
                     core().report(format!("Launch on startup: {e}"));
                 }
             });
@@ -658,7 +665,12 @@ impl Core {
             cfg.virtual_device = virtual_device.to_string();
             cfg.volume_local = volume_local.clamp(0.0, 1.5);
             cfg.volume_virtual = volume_virtual.clamp(0.0, 1.5);
-            let _ = cfg.save();
+            if restart {
+                let _ = cfg.save();
+            }
+        }
+        if !restart {
+            self.save_soon();   // (the volume sliders call this while they're dragged)
         }
         if restart {
             self.start_audio();
@@ -696,12 +708,23 @@ impl Core {
     /// Keeps `sys_muted` in sync with changes made outside EasyBoard (e.g. in Pavucontrol).
     pub fn start_mute_watcher(self: &Arc<Self>) {
         let core = self.clone();
-        std::thread::spawn(move || loop {
-            std::thread::sleep(std::time::Duration::from_millis(700));
-            if let Some(m) = audio::get_mutes() {
-                *core.sys_muted.lock() = m;
+        std::thread::spawn(move || {
+            // only when the sound server reported a change (and every 30 seconds to be safe), where
+            // it reports changes; otherwise every time
+            let mut seen = None;
+            let mut checked = Instant::now() - Duration::from_secs(60);
+            loop {
+                std::thread::sleep(Duration::from_millis(700));
+                let now = audio::changes();
+                if now.is_none() || now != seen || checked.elapsed() > Duration::from_secs(30) {
+                    seen = now;
+                    checked = Instant::now();
+                    if let Some(m) = audio::get_mutes() {
+                        *core.sys_muted.lock() = m;
+                    }
+                }
+                core.sync_app_gain();
             }
-            core.sync_app_gain();
         });
     }
 
@@ -864,14 +887,50 @@ impl Core {
     pub fn set_mic_volume(&self, v: f32) {
         let v = v.clamp(0.0, 1.5);
         {
-            let mut cfg = self.cfg.lock();
-            cfg.volume_mic = v;
-            let _ = cfg.save();
+            self.cfg.lock().volume_mic = v;
         }
+        self.save_soon();
         self.apply_gains(true);
     }
 
     // ---------------------------------------------------------- helpers ----
+
+    /// Saves the config a moment after the last change. Sliders change it many times a second while
+    /// they're dragged; writing the file each time would be wasted work.
+    fn save_soon(&self) {
+        let mut d = self.save_due.lock();
+        d.0 = Some(Instant::now() + Duration::from_millis(400));
+        if d.1 {
+            return;
+        }
+        d.1 = true;
+        std::thread::spawn(|| {
+            let c = core();
+            loop {
+                std::thread::sleep(Duration::from_millis(100));
+                let mut d = c.save_due.lock();
+                match d.0 {
+                    Some(t) if Instant::now() < t => continue,
+                    Some(_) => {
+                        d.0 = None;
+                        drop(d);
+                        let _ = c.cfg.lock().save();
+                    }
+                    None => {
+                        d.1 = false;
+                        return;
+                    }
+                }
+            }
+        });
+    }
+
+    /// Saves a waiting change now (on quit).
+    fn flush_save(&self) {
+        if self.save_due.lock().0.take().is_some() {
+            let _ = self.cfg.lock().save();
+        }
+    }
 
     pub fn sounds_json(&self) -> String {
         let (mut sounds, mode) = {

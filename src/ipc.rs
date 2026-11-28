@@ -44,17 +44,10 @@ pub fn instance_running() -> bool {
 /// Starts the server thread. Returns an error if another instance owns the name.
 pub fn serve(core: Arc<Core>) -> io::Result<()> {
     let name = socket_name()?;
-    // A stale socket file can exist on platforms using file paths.
-    #[cfg(unix)]
-    if !GenericNamespaced::is_supported() && !instance_running() {
-        let _ = std::fs::remove_file(
-            std::env::temp_dir().join(format!(
-                "easyboard-{}.sock",
-                std::env::var("USER").unwrap_or_default()
-            )),
-        );
-    }
-    let listener = ListenerOptions::new().name(name).create_sync()?;
+    // On macOS the name is a file, which stays behind when EasyBoard ends: replace it when no other
+    // EasyBoard answers on it (otherwise every start after the first failed with "address in use").
+    let leftover = !instance_running();
+    let listener = ListenerOptions::new().name(name).try_overwrite(leftover).create_sync()?;
 
     thread::Builder::new().name("easyboard-ipc".into()).spawn(move || {
         for conn in listener.incoming().filter_map(Result::ok) {

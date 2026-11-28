@@ -679,7 +679,7 @@ checksum = "c2db04e74f0a9a93103b50e90b96024c9b2bdca8bce6a632ec71b88736d3d359"
 
 [[package]]
 name = "easyboard"
-version = "0.3.0"
+version = "0.3.1"
 dependencies = [
  "cc",
  "clap",
@@ -693,6 +693,7 @@ dependencies = [
  "env_logger",
  "global-hotkey",
  "interprocess",
+ "libc",
  "libpulse-binding",
  "libpulse-simple-binding",
  "log",

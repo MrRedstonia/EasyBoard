@@ -17,9 +17,9 @@ use cpal::{
 use parking_lot::Mutex;
 use std::{
     collections::VecDeque,
-    sync::{atomic::{AtomicBool, Ordering}, Arc},
+    sync::{atomic::{AtomicBool, AtomicU64, Ordering}, Arc, OnceLock},
     thread::{self, JoinHandle},
-    time::Duration,
+    time::{Duration, Instant},
 };
 
 /// The device App routing creates on macOS (named in cpp/apptap_mac.mm) to capture an app. It is
@@ -75,6 +75,11 @@ pub fn get_mutes() -> Option<[bool; 3]> {
     None
 }
 
+/// No change events here (see pulse.rs): callers poll.
+pub fn changes() -> Option<u64> {
+    None
+}
+
 static MIC_GAIN: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(0x3f80_0000); // 1.0
 
 /// Windows/macOS: the microphone is mixed in-app, so its level is applied here.
@@ -100,18 +105,18 @@ pub fn start_outputs(mixer: Arc<Mixer>, cfg: &Config, stop: Arc<AtomicBool>) -> 
 
     let local = {
         let (mixer, stop) = (mixer.clone(), stop.clone());
-        thread::spawn(move || {
-            let dev = cpal::default_host().default_output_device();
-            run_output(mixer, OUT_LOCAL, dev, None, stop);
-        })
+        thread::spawn(move || run_output(mixer, OUT_LOCAL, None, None, stop))
     };
 
     let virt = {
         let (mixer, stop, mic) = (mixer.clone(), stop.clone(), mic.clone());
         let dev_name = cfg.virtual_device.clone();
         thread::spawn(move || {
-            let dev = if dev_name.is_empty() { None } else { find_output(&dev_name) };
-            run_output(mixer, OUT_VIRTUAL, dev, Some(mic), stop);
+            if dev_name.is_empty() {
+                log::warn!("output {OUT_VIRTUAL}: no virtual cable chosen");
+                return;
+            }
+            run_output(mixer, OUT_VIRTUAL, Some(dev_name), Some(mic), stop)
         })
     };
 
@@ -126,40 +131,125 @@ pub fn start_outputs(mixer: Arc<Mixer>, cfg: &Config, stop: Arc<AtomicBool>) -> 
 
 // ---------------------------------------------------------------- output ----
 
+// A stream that stops working (headphones unplugged, a Bluetooth headset gone, the PC woke from
+// sleep) only reports an error, or simply stops calling back. Each stream reports here that it is
+// alive; when it fails, it is closed and its device opened again, retrying every 2 seconds while the
+// device is missing (that also picks up a virtual cable installed after EasyBoard started).
+
+/// Milliseconds since EasyBoard started (for the streams' heartbeats).
+fn now_ms() -> u64 {
+    static START: OnceLock<Instant> = OnceLock::new();
+    START.get_or_init(Instant::now).elapsed().as_millis() as u64
+}
+
+/// What a stream reports: when its callback last ran, and whether it reported an error.
+struct Health {
+    beat: AtomicU64,
+    failed: AtomicBool,
+}
+
+impl Health {
+    fn new() -> Arc<Self> {
+        Arc::new(Self { beat: AtomicU64::new(now_ms()), failed: AtomicBool::new(false) })
+    }
+    fn alive(&self) {
+        self.beat.store(now_ms(), Ordering::Relaxed);
+    }
+    fn fail(&self) {
+        self.failed.store(true, Ordering::SeqCst);
+    }
+}
+
+/// Sleeps up to `d`, returning early when `stop` is set.
+fn wait(stop: &AtomicBool, d: Duration) {
+    let end = Instant::now() + d;
+    while !stop.load(Ordering::SeqCst) && Instant::now() < end {
+        thread::sleep(Duration::from_millis(100));
+    }
+}
+
+/// Runs until `stop` is set or the stream needs reopening: it reported an error, stopped calling
+/// back for 2 seconds, or `moved()` says it should play somewhere else now.
+fn watch(health: &Health, stop: &AtomicBool, mut moved: impl FnMut() -> bool) {
+    let mut checked = Instant::now();
+    while !stop.load(Ordering::SeqCst) {
+        thread::sleep(Duration::from_millis(100));
+        if health.failed.load(Ordering::SeqCst) {
+            log::warn!("audio stream failed: reopening");
+            return;
+        }
+        if now_ms().saturating_sub(health.beat.load(Ordering::Relaxed)) > 2000 {
+            log::warn!("audio stream stopped: reopening");
+            return;
+        }
+        if checked.elapsed() >= Duration::from_secs(2) {
+            checked = Instant::now();
+            if moved() {
+                return;
+            }
+        }
+    }
+}
+
+/// Plays output `out`: to the system's default output (`device` = None; it follows when that
+/// changes) or to the named device (the virtual cable).
 fn run_output(
     mixer: Arc<Mixer>,
     out: usize,
-    device: Option<Device>,
+    device: Option<String>,
     mic: Option<Arc<MicBuffer>>,
     stop: Arc<AtomicBool>,
 ) {
-    let Some(device) = device else {
-        log::warn!("output {out}: no device available");
-        return;
-    };
-    let Ok(supported) = device.default_output_config() else { return };
-    let format = supported.sample_format();
-    let config: StreamConfig = supported.config();
+    let default_name = || cpal::default_host().default_output_device().and_then(|d| d.name().ok());
+    let mut warned = false;
+    while !stop.load(Ordering::SeqCst) {
+        let dev = match &device {
+            None => cpal::default_host().default_output_device(),
+            Some(name) => find_output(name),
+        };
+        match dev {
+            None => {
+                if !warned {
+                    log::warn!("output {out}: no device available, waiting for one");
+                    warned = true;
+                }
+            }
+            Some(dev) => {
+                let name = dev.name().ok();
+                let health = Health::new();
+                if let Some(stream) = open_output(&dev, mixer.clone(), out, mic.clone(), health.clone()) {
+                    warned = false;
+                    mixer.set_output_active(out, true);
+                    watch(&health, &stop, || {
+                        // what you hear follows the system's default output
+                        device.is_none() && name.is_some() && default_name().map_or(false, |d| Some(d) != name)
+                    });
+                    // (inactive: sounds finish on the other output instead of waiting for this one)
+                    mixer.set_output_active(out, false);
+                    drop(stream);
+                }
+            }
+        }
+        if !stop.load(Ordering::SeqCst) {
+            wait(&stop, Duration::from_secs(2));
+        }
+    }
+}
 
-    let stream = match format {
-        SampleFormat::F32 => build::<f32>(&device, &config, mixer.clone(), out, mic),
-        SampleFormat::I16 => build::<i16>(&device, &config, mixer.clone(), out, mic),
-        SampleFormat::U16 => build::<u16>(&device, &config, mixer.clone(), out, mic),
+fn open_output(dev: &Device, mixer: Arc<Mixer>, out: usize, mic: Option<Arc<MicBuffer>>, health: Arc<Health>) -> Option<Stream> {
+    let supported = dev.default_output_config().ok()?;
+    let config: StreamConfig = supported.config();
+    let stream = match supported.sample_format() {
+        SampleFormat::F32 => build::<f32>(dev, &config, mixer, out, mic, health),
+        SampleFormat::I16 => build::<i16>(dev, &config, mixer, out, mic, health),
+        SampleFormat::U16 => build::<u16>(dev, &config, mixer, out, mic, health),
         other => {
             log::error!("unsupported sample format {other:?}");
-            return;
+            None
         }
-    };
-    let Some(stream) = stream else { return };
-    if stream.play().is_err() {
-        return;
-    }
-    mixer.set_output_active(out, true);
-    while !stop.load(Ordering::SeqCst) {
-        thread::sleep(Duration::from_millis(100));
-    }
-    mixer.set_output_active(out, false);
-    drop(stream);
+    }?;
+    stream.play().ok()?;
+    Some(stream)
 }
 
 fn build<T>(
@@ -168,10 +258,12 @@ fn build<T>(
     mixer: Arc<Mixer>,
     out: usize,
     mic: Option<Arc<MicBuffer>>,
+    health: Arc<Health>,
 ) -> Option<Stream>
 where
     T: SizedSample + FromSample<f32>,
 {
+    let failed = health.clone();
     let channels = config.channels as usize;
     let rate = config.sample_rate.0;
     let mut scratch: Vec<f32> = Vec::new();
@@ -180,6 +272,7 @@ where
         .build_output_stream(
             config,
             move |data: &mut [T], _| {
+                health.alive();
                 let frames = data.len() / channels;
                 scratch.resize(frames * 2, 0.0);
                 mixer.render(out, &mut scratch, rate);
@@ -201,7 +294,10 @@ where
                     }
                 }
             },
-            |e| log::error!("audio stream error: {e}"),
+            move |e| {
+                log::error!("audio stream error: {e}");
+                failed.fail();
+            },
             None,
         )
         .ok()
@@ -259,36 +355,51 @@ impl MicBuffer {
     }
 }
 
+/// Mixes the microphone into the virtual cable; reopens it like the outputs (unplugged, replugged).
 fn run_mic(name: String, mic: Arc<MicBuffer>, stop: Arc<AtomicBool>) {
-    let Some(device) = find_input(&name) else {
-        log::warn!("microphone '{name}' not found");
-        return;
-    };
-    let Ok(supported) = device.default_input_config() else { return };
-    let format = supported.sample_format();
-    let config: StreamConfig = supported.config();
-
-    let stream = match format {
-        SampleFormat::F32 => build_in::<f32>(&device, &config, mic),
-        SampleFormat::I16 => build_in::<i16>(&device, &config, mic),
-        SampleFormat::U16 => build_in::<u16>(&device, &config, mic),
-        _ => None,
-    };
-    let Some(stream) = stream else { return };
-    if stream.play().is_err() {
-        return;
-    }
+    let mut warned = false;
     while !stop.load(Ordering::SeqCst) {
-        thread::sleep(Duration::from_millis(100));
+        match find_input(&name) {
+            None => {
+                if !warned {
+                    log::warn!("microphone '{name}' not found, waiting for it");
+                    warned = true;
+                }
+            }
+            Some(device) => {
+                let health = Health::new();
+                if let Some(stream) = open_input(&device, mic.clone(), health.clone()) {
+                    warned = false;
+                    watch(&health, &stop, || false);
+                    drop(stream);
+                }
+            }
+        }
+        if !stop.load(Ordering::SeqCst) {
+            wait(&stop, Duration::from_secs(2));
+        }
     }
-    drop(stream);
 }
 
-fn build_in<T>(device: &Device, config: &StreamConfig, mic: Arc<MicBuffer>) -> Option<Stream>
+fn open_input(device: &Device, mic: Arc<MicBuffer>, health: Arc<Health>) -> Option<Stream> {
+    let supported = device.default_input_config().ok()?;
+    let config: StreamConfig = supported.config();
+    let stream = match supported.sample_format() {
+        SampleFormat::F32 => build_in::<f32>(device, &config, mic, health),
+        SampleFormat::I16 => build_in::<i16>(device, &config, mic, health),
+        SampleFormat::U16 => build_in::<u16>(device, &config, mic, health),
+        _ => None,
+    }?;
+    stream.play().ok()?;
+    Some(stream)
+}
+
+fn build_in<T>(device: &Device, config: &StreamConfig, mic: Arc<MicBuffer>, health: Arc<Health>) -> Option<Stream>
 where
     T: SizedSample,
     f32: FromSample<T>,
 {
+    let failed = health.clone();
     let channels = config.channels as usize;
     let rate = config.sample_rate.0;
     let mut tmp: Vec<f32> = Vec::new();
@@ -296,6 +407,7 @@ where
         .build_input_stream(
             config,
             move |data: &[T], _| {
+                health.alive();
                 tmp.clear();
                 for frame in data.chunks_exact(channels) {
                     let l = f32::from_sample_(frame[0]);
@@ -305,7 +417,10 @@ where
                 }
                 mic.push(&tmp, rate);
             },
-            |e| log::error!("microphone stream error: {e}"),
+            move |e| {
+                log::error!("microphone stream error: {e}");
+                failed.fail();
+            },
             None,
         )
         .ok()

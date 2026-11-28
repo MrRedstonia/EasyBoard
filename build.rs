@@ -23,6 +23,7 @@ fn main() {
         cc::Build::new()
             .cpp(true)
             .file("cpp/apptap_mac.mm")
+            .file("cpp/mac_app.mm")
             .flag("-fobjc-arc")
             .flag("-std=c++17")
             .compile("easyboard_apptap");
@@ -37,6 +38,7 @@ fn main() {
         }
     }
     println!("cargo:rerun-if-changed=cpp/apptap_mac.mm");
+    println!("cargo:rerun-if-changed=cpp/mac_app.mm");
     println!("cargo:rerun-if-changed=cpp/apptap_win.cpp");
 
     CxxQtBuilder::new()

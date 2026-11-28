@@ -121,6 +121,17 @@ Item {
                         ? qsTr("EasyBoard will use VB-Cable. In Discord, OBS and other apps (or as your system default input), pick \"CABLE Output (VB-Audio Virtual Cable)\" as the microphone.")
                         : qsTr("EasyBoard will use VB-Cable. In your apps, pick \"VB-Cable\" as the microphone."))
             }
+
+            // macOS: a dragged-in app can't put a command into Terminal's PATH itself, so it's done here
+            // (Windows' installer and the Linux packages do it themselves)
+            EbSwitch {
+                id: commandBox
+                visible: Qt.platform.os === "osx"
+                Layout.alignment: Qt.AlignHCenter
+                Layout.topMargin: 6
+                checked: true
+                text: qsTr("Install the easyboard command for Terminal")
+            }
         }
 
         Item { Layout.fillHeight: true }
@@ -150,7 +161,14 @@ Item {
             onClicked: {
                 backend.finishSetup(inputBox.currentIndex > 0 ? inputBox.currentValue : "", true,
                                     root.needsVirtual ? (root.autoVirtual !== "" ? root.autoVirtual : virtualBox.currentText) : "")
+                var installCommand = Qt.platform.os === "osx" && commandBox.checked
+                var win = Window.window
                 root.finished()
+                // macOS asks for the password; first let the setup page go away
+                if (installCommand) Qt.callLater(function () {
+                    var err = backend.installCommand()
+                    if (win && err !== "" && err !== "cancelled") win.toast(qsTr("The easyboard command couldn't be installed: %1").arg(err))
+                })
             }
         }
     }

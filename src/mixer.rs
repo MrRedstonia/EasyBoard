@@ -20,6 +20,8 @@ struct Voice {
     looping: bool,
     pos: [f64; 2],
     done: [bool; 2],
+    /// How loud the voice is right now, per output (0..1): a peak that falls off smoothly.
+    level: [f32; 2],
 }
 
 pub struct Mixer {
@@ -63,6 +65,7 @@ impl Mixer {
             looping,
             pos: [0.0; 2],
             done: [false; 2],
+            level: [0.0; 2],
         });
     }
 
@@ -75,6 +78,7 @@ impl Mixer {
             looping: false,
             pos: [0.0; 2],
             done: [false, true],
+            level: [0.0; 2],
         });
     }
 
@@ -89,6 +93,7 @@ impl Mixer {
             looping,
             pos: [at; 2],
             done: [false, true],
+            level: [0.0; 2],
         });
     }
 
@@ -124,6 +129,12 @@ impl Mixer {
             .collect()
     }
 
+    /// (sound id, 0.0..=1.0 level) for every playing voice, from the same output as `playing_progress`.
+    pub fn playing_levels(&self) -> Vec<(String, f32)> {
+        let out = if self.active[OUT_LOCAL].load(Ordering::SeqCst) { OUT_LOCAL } else { OUT_VIRTUAL };
+        self.voices.lock().iter().map(|v| (v.sound_id.clone(), v.level[out].min(1.0))).collect()
+    }
+
     pub fn playing_ids(&self) -> Vec<String> {
         let mut ids: Vec<String> = self.voices.lock().iter().map(|v| v.sound_id.clone()).collect();
         ids.sort();
@@ -147,6 +158,8 @@ impl Mixer {
             let step = v.data.rate as f64 / out_rate as f64;
             let gain = v.gain * master;
             let s = &v.data.samples;
+            // the voice's own loudness (its volume, not the output's), for the UI
+            let mut peak = 0f32;
 
             for frame in buf.as_chunks_mut::<2>().0 {
                 let mut i = v.pos[out] as usize;
@@ -161,10 +174,16 @@ impl Mixer {
                 }
                 let frac = (v.pos[out] - i as f64) as f32;
                 let j = if i + 1 < frames { i + 1 } else if looping { 0 } else { i };
-                frame[0] += (s[i * 2] + (s[j * 2] - s[i * 2]) * frac) * gain;
-                frame[1] += (s[i * 2 + 1] + (s[j * 2 + 1] - s[i * 2 + 1]) * frac) * gain;
+                let l = s[i * 2] + (s[j * 2] - s[i * 2]) * frac;
+                let r = s[i * 2 + 1] + (s[j * 2 + 1] - s[i * 2 + 1]) * frac;
+                peak = peak.max(l.abs().max(r.abs()) * v.gain);
+                frame[0] += l * gain;
+                frame[1] += r * gain;
                 v.pos[out] += step;
             }
+            // falls off over about a fifth of a second, so it reads as a level, not as noise
+            let fall = (-(buf.len() as f32 / 2.0) / out_rate as f32 / 0.2).exp();
+            v.level[out] = peak.max(v.level[out] * fall);
         }
 
         // A voice is finished once every *active* output has played it out.

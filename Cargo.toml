@@ -1,6 +1,6 @@
 [package]
 name = "easyboard"
-version = "0.3.0"
+version = "0.3.1"
 edition = "2021"
 authors = ["MrRedstonia <contact@mrredstonia.com>"]
 description = "EasyBoard - a cross-platform soundboard with a virtual microphone input"
@@ -36,6 +36,8 @@ zip = { version = "2", default-features = false, features = ["deflate"] }
 
 [target.'cfg(target_os = "linux")'.dependencies]
 libpulse-binding = "2"
+# PR_SET_PDEATHSIG: helper processes (pactl subscribe) end together with EasyBoard
+libc = "0.2"
 libpulse-simple-binding = "2"
 
 [target.'cfg(not(target_os = "linux"))'.dependencies]

@@ -22,11 +22,15 @@ The Themes page links to the folder ("themes folder" in the text at the top).
 with the accent color" and "Use a picture as the background": the theme decides those. Pick **Default**
 on the Themes page to go back to EasyBoard's own look.
 
-**Built-in themes** (Kitty, Liquid Glass, Starry Night) carry a `.builtin` file. EasyBoard rewrites them
+**Built-in themes** (Kitty, Liquid Glass, OLED, Starry Night) carry a `.builtin` file. EasyBoard rewrites them
 when it is updated. To change one, copy its folder under a new name and edit the copy (or delete the
 `.builtin` file, so EasyBoard leaves that folder alone from then on).
 
-> Only install themes from people you trust: a theme's QML files run JavaScript inside EasyBoard.
+> [!WARNING]
+> A theme with QML or JavaScript files runs its own code inside EasyBoard, and that code can do anything
+> EasyBoard can: read and change your files, see everything in EasyBoard and connect to the internet.
+> Only use such themes from people you trust. EasyBoard asks before installing one from a zip file and
+> marks it with **JS** on the Themes page (see [`<javascript>`](#javascript--say-why-your-theme-runs-code)).
 
 ---
 
@@ -34,7 +38,7 @@ when it is updated. To change one, copy its folder under a new name and edit the
 
 ```xml
 <?xml version="1.0" encoding="UTF-8"?>
-<theme name="Ocean" author="Your name" version="1.0" description="Shown when you hover the theme."
+<theme name="Ocean" author="Your name" version="1.0" description="Calm blue waves, with a little foam."
        thumbnail="thumbnail.png">
 
   <!-- dark="true" for a dark theme (text, borders and shading follow it) -->
@@ -65,9 +69,9 @@ File paths are relative to the theme folder and can't point outside it.
 | Attribute     | Meaning |
 |---------------|---------|
 | `name`        | Name on the Themes page. |
-| `author`      | Shown under the name. |
+| `author`      | Shown under the description: `author="EasyBoard"` shows as "by EasyBoard". Leave it out to show no author. |
 | `version`     | Your own version number. |
-| `description` | Shown when you hover the theme. |
+| `description` | A short description, shown under the name. The card shows two lines at most and ends longer ones with "…", so keep it to about 60 characters. |
 | `thumbnail`   | A picture for the theme's card on the Themes page (about 480×240, shown with rounded corners). Without it, a small sketch of the app is drawn from the theme's colors. `preview` works too. |
 
 ### `<colors>`
@@ -146,8 +150,13 @@ Glass costs a little GPU time per surface; it's made to be cheap, but keep anima
 | `expandedWidth` | Width when expanded, 120 to 400 (default 190). |
 | `radius`        | Corner radius of the sidebar buttons, 0 to 20. |
 | `iconSize`      | Icon size, 12 to 36 (default 26). |
-| `iconColor`     | Color of the sidebar / dock icons (default: the text color). |
+| `iconColor`     | Color of the sidebar / dock icons and page names (default: the text color). |
 | `activeColor`   | Fill behind the open page's button (default: the accent). |
+| `activeIconColor` | Color of the open page's icon and name, so they stay readable on `activeColor` (default: `iconColor`). |
+| `font`          | Font of the page names: the name of an installed font, or of the one `fontFile` loads (default: the app's font). |
+| `fontFile`      | A font file in the theme folder for the page names (`.ttf` / `.otf`). |
+| `fontSize`      | Size of the page names in pixels (default 14). |
+| `fontWeight`    | Weight of the page names, 100 (thin) to 900 (black); 400 is normal, 700 bold. |
 | `hoverColor`    | Fill under the mouse. |
 | `hoverScale`    | 1 to 1.5: buttons grow this much under the mouse (default 1). |
 | `tooltips`      | `false`: no tooltips on the sidebar / dock buttons. |
@@ -170,7 +179,6 @@ Glass costs a little GPU time per surface; it's made to be cheap, but keep anima
 | `glass`   | `true`: frosted glass (`<glass>`) under every button, drop-down and field too, not only the big surfaces. |
 | `hoverScale` | 1 to 1.2: controls grow this much under the mouse. |
 | `pressScale` | 0.8 to 1: controls sink to this size while pressed. |
-| `tooltips` | `false`: no tooltips on small icon buttons (App routing's `+` and `✕`). |
 | `menuAnimation` | `true`: menus open like a drop of liquid (they fall open from the top, stretch a touch past their size and spring back, while fading in) and fade out. |
 
 ### `<depth>` – a raised, 3D look
@@ -248,6 +256,7 @@ EasyBoard gives your file the values in the last column (declare them as propert
 | `soundId`          | The ID pill on the Soundboard's tiles (set its own `implicitWidth` / `implicitHeight`) | `property string text` |
 | `tileGlyph`        | The glyph on sounds without a picture | `property color color`, `property bool playing` |
 | `tileProgress`     | The playing progress bar under a tile | `property real progress`, `property color color` |
+| `playingBadge`     | Nothing: it is drawn over a tile's picture square while its sound plays (on tiles with and without a picture), and removed when it stops | `property bool playing`, `property real level` (how loud the sound is right now, 0 to 1), `property real progress` (0 to 1), `property color color`, `property bool hasPicture`, `property real radius` (the picture's corner radius) |
 | `tooltip`          | Every tooltip in the app (set its own `implicitWidth` / `implicitHeight`; it draws the whole tooltip, text included) | `property string text` |
 
 ```qml
@@ -260,6 +269,28 @@ Row {
     Repeater {
         model: 12
         Rectangle { width: 5; height: 5; radius: 2.5; color: (index + 1) / 12 <= progress ? parent.color : "#33ffffff" }
+    }
+}
+```
+
+```qml
+// playingBadge: three bars in the corner that jump with the sound
+import QtQuick
+Item {
+    property real level: 0
+    property color color: "white"
+    Row {
+        anchors.right: parent.right; anchors.bottom: parent.bottom; anchors.margins: 8
+        spacing: 3
+        Repeater {
+            model: 3
+            Rectangle {
+                anchors.bottom: parent.bottom
+                width: 5; radius: 2.5; color: parent.parent.color
+                height: 4 + 22 * level * [0.7, 1, 0.5][index]
+                Behavior on height { NumberAnimation { duration: 100 } }
+            }
+        }
     }
 }
 ```
@@ -326,6 +357,10 @@ Inside your QML:
 * `Window.window.theme` is your theme as EasyBoard read it (`.colors`, `.background`, `.dir`, …).
 * `Window.window.isDark`, `Window.window.animSpeed`, `Window.window.page` (`"board"`, `"studio"`,
   `"library"`, `"routing"`, `"themes"`, `"settings"`) and `palette` (the theme's colors) are available.
+* Playing sounds: `Window.window.soundPlaying` is `true` while any sound plays, `Window.window.playing` lists
+  the IDs of the playing sounds (`["00", "03"]`), and `Window.window.soundLevel` is how loud the loudest one
+  is right now (0 to 1). They update about 10 times a second: for smooth movement, animate towards them
+  (`Behavior on height { NumberAnimation { duration: 100 } }`).
 * JavaScript can sit in the QML file, or in a `.js` file you import: `import "helpers.js" as Helpers`.
 
 Example – a slowly pulsing glow in the corner:
@@ -346,6 +381,23 @@ Item {
     }
 }
 ```
+
+### `<javascript>` – say why your theme runs code
+A theme with any `.qml`, `.js` or `.mjs` file runs code, so before installing it from a zip file,
+EasyBoard shows a warning and asks; once installed, its card shows **JS** and hovering that shows the
+warning again. Say what your code does, so people can decide:
+
+```xml
+<javascript reason="Draws the falling rain in the background and the bars that jump on playing tiles."/>
+```
+
+Without a reason, the warning says in red that the author didn't explain it, which makes most people
+cancel. Keep the reason honest and specific: what is drawn or animated, and that nothing else happens.
+Installing a new version of a theme asks again, since its code may have changed.
+
+Prefer settings over code: everything `theme.xml` can do (colors, fonts, pictures, glass, layout,
+hiding parts, icons) needs no JavaScript, so people can install it without trusting you. Only use QML
+for what really needs it, like animations or things that react to the sounds.
 
 ## Sharing a theme
 Zip the theme's folder (so the zip contains `My Theme/theme.xml`, `My Theme/...`) and share the zip.

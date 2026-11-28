@@ -66,6 +66,12 @@ pub fn get_mutes() -> Option<[bool; 3]> {
     platform::get_mutes()
 }
 
+/// A number that changes whenever the system's audio streams, sources or sinks change (Linux), so
+/// callers only look again when something happened. `None`: no such events, poll instead.
+pub fn changes() -> Option<u64> {
+    platform::changes()
+}
+
 /// At most five minutes of stereo samples per recording.
 pub(crate) const MAX_RECORD_SAMPLES: usize = 48_000 * 2 * 300;
 

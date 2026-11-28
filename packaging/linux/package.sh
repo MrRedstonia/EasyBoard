@@ -1,6 +1,6 @@
 #!/bin/bash
 # Packages the already built Linux binary (target/release/easyboard) as:
-#   dist/EasyBoard-<version>-x86_64.AppImage
+#   dist/EasyBoard-<version>-x86_64.AppImage (+ .zsync, for updating it in place)
 #   dist/EasyBoard-<version>-linux-x86_64.tar.gz
 #   dist/easyboard_<version>_amd64.deb
 #   dist/easyboard-<version>.x86_64.rpm
@@ -48,9 +48,20 @@ cp "$FFMPEG" "$APPDIR/usr/bin/ffmpeg"
 chmod +x "$APPDIR/usr/bin/ffmpeg"
 cp LICENSE THIRD-PARTY.md "$APPDIR/usr/"
 
-# --- AppImage
+# --- AppImage, with update information: tools like Gear Lever and AppImageUpdate update it from the
+# latest GitHub release and download only what changed (the .zsync file next to it lists the pieces;
+# it needs zsyncmake, from the zsync package). The final name is given right away, since the .zsync
+# file records it.
+export LDAI_UPDATE_INFORMATION="gh-releases-zsync|MrRedstonia|EasyBoard|latest|EasyBoard-*-x86_64.AppImage.zsync"
+export LDAI_OUTPUT="EasyBoard-$VERSION-x86_64.AppImage"
 "$WORK/linuxdeploy" --appdir "$APPDIR" --output appimage
-mv EasyBoard*.AppImage "dist/EasyBoard-$VERSION-x86_64.AppImage"
+mv "$LDAI_OUTPUT" dist/
+if [ -f "$LDAI_OUTPUT.zsync" ]; then
+  mv "$LDAI_OUTPUT.zsync" dist/
+else
+  echo "WARNING: no .zsync file was made, so the AppImage can't be updated in place (install zsync)"
+  [ -n "${CI:-}" ] && exit 1   # on GitHub it has to be there
+fi
 
 # --- tar.gz (run bin/easyboard)
 TAR="EasyBoard-$VERSION-linux-x86_64"
