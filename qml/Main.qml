@@ -476,6 +476,9 @@ ApplicationWindow {
                 if (isWeb(src)) return src
             }
         }
+        // macOS: no <img> to go by, so take the picture's own data from the drag, if it has any
+        var dragged = backend.draggedPicture()
+        if (dragged !== "") return dragged
         return link
     }
 

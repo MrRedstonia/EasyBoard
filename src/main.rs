@@ -158,16 +158,6 @@ fn main() {
     }
 
     ui::backend::START_HIDDEN.store(cli.no_gui, Ordering::SeqCst);
-    // The autostart entry is written again at every start: entries from before 0.3.1 don't have -n for
-    // "Start minimized on startup", and EasyBoard may have moved since it was made.
-    let (launch, minimized) = { let c = core.cfg.lock(); (c.launch_on_startup, c.start_minimized) };
-    if launch {
-        std::thread::spawn(move || {
-            if let Err(e) = autostart::set(true, minimized) {
-                log::warn!("launch on startup: {e}");
-            }
-        });
-    }
     core.start_audio();
     notes::refresh();
     themes::install_builtins();
@@ -210,6 +200,18 @@ fn main() {
             (c.theme_follow, c.theme_dark)
         };
         easyboard_set_theme(follow, dark);
+    }
+    // The autostart entry is written again at every start: entries from before 0.3.1 don't have -n for
+    // "Start minimized on startup", and EasyBoard may have moved since it was made.
+    // Only after the QApplication exists: on Windows this uses Qt, and the first thread to touch Qt
+    // becomes its main thread (done earlier, EasyBoard never opened with "Launch on startup" on).
+    let (launch, minimized) = { let c = core.cfg.lock(); (c.launch_on_startup, c.start_minimized) };
+    if launch {
+        std::thread::spawn(move || {
+            if let Err(e) = autostart::set(true, minimized) {
+                log::warn!("launch on startup: {e}");
+            }
+        });
     }
     // Window icon (also used by the taskbar).
     // Loaded from the bytes compiled into the binary, so it never depends on a file path.

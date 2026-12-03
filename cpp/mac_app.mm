@@ -1,8 +1,29 @@
 // macOS app behavior: EasyBoard has a Dock icon only while its window is open. While it only runs in
 // the menu bar (closed to the tray, or started minimized), it switches to an "accessory" app: no Dock
-// icon and no menu bar of its own, like other menu bar apps. Used by src/ui/backend.rs.
+// icon and no menu bar of its own, like other menu bar apps. Also reads pictures out of drags.
+// Used by src/ui/backend.rs.
 #import <AppKit/AppKit.h>
 #include <cstdio>
+
+// The picture inside the last drag onto the window, written to `path` as a PNG. Some browsers drag
+// a picture that is also a link as just the link (to a web page) plus the picture's own data, which
+// Qt doesn't pass on. Called while the drop is handled (qml/Main.qml, droppedPicture).
+extern "C" bool easyboard_dragged_picture(const char *path) {
+    @autoreleasepool {
+        NSPasteboard *board = [NSPasteboard pasteboardWithName:NSPasteboardNameDrag];
+        NSString *type = [board availableTypeFromArray:@[ NSPasteboardTypePNG, @"public.jpeg", @"com.compuserve.gif",
+                                                          @"org.webmproject.webp", NSPasteboardTypeTIFF ]];
+        NSData *data = type ? [board dataForType:type] : nil;
+        NSBitmapImageRep *picture = data ? [NSBitmapImageRep imageRepWithData:data] : nil;
+        NSData *png = picture ? [picture representationUsingType:NSBitmapImageFileTypePNG properties:@{}] : nil;
+        if (!png) {
+            // for bug reports: what the drag did contain
+            fprintf(stderr, "dragged picture: none in %s\n", [[[board types] componentsJoinedByString:@", "] UTF8String] ?: "(nothing)");
+            return false;
+        }
+        return [png writeToFile:[NSString stringWithUTF8String:path] atomically:YES];
+    }
+}
 
 extern "C" void easyboard_set_dock_icon(bool visible) {
     // after the event that hid or showed the window is done (switching in the middle of it can be

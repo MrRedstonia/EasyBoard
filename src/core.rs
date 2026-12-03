@@ -381,6 +381,20 @@ impl Core {
         Ok(())
     }
 
+    /// Gives several sounds the same tile color (`None` = default), saving once.
+    pub fn set_color(&self, ids: &[&str], color: Option<String>) -> Result<(), String> {
+        let mut cfg = self.cfg.lock();
+        for id in ids {
+            if let Some(s) = cfg.find_mut(id) {
+                s.color = color.clone();
+            }
+        }
+        cfg.save().map_err(|e| e.to_string())?;
+        drop(cfg);
+        self.bump();
+        Ok(())
+    }
+
     /// Moves a sound to `to` (index in the manual order). Ids never change.
     pub fn move_sound(&self, id: &str, to: usize) -> Result<(), String> {
         let mut cfg = self.cfg.lock();

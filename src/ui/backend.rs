@@ -150,6 +150,11 @@ pub mod qobject {
         #[qinvokable]
         #[cxx_name = "setDockIcon"]
         fn set_dock_icon(self: &Backend, visible: bool);
+        /// macOS: the picture inside what was just dragged onto the window, saved as a file ("" =
+        /// none, and always on other systems).
+        #[qinvokable]
+        #[cxx_name = "draggedPicture"]
+        fn dragged_picture(self: &Backend) -> QString;
         /// macOS: makes `easyboard` work in Terminal (asks for an administrator password). Returns an
         /// error message, "cancelled", or "".
         #[qinvokable]
@@ -198,6 +203,10 @@ pub mod qobject {
             hotkey: &QString,
             color: &QString,
         ) -> QString;
+        /// Colors several sounds at once (`ids`: one per line; "" = default). Returns an error or "".
+        #[qinvokable]
+        #[cxx_name = "setSoundColor"]
+        fn set_sound_color(self: &Backend, ids: &QString, color: &QString) -> QString;
         #[qinvokable]
         #[cxx_name = "updateSound"]
         fn update_sound(
@@ -823,6 +832,29 @@ impl qobject::Backend {
         let _ = visible;
     }
 
+    fn dragged_picture(&self) -> QString {
+        #[cfg(target_os = "macos")]
+        {
+            extern "C" {
+                fn easyboard_dragged_picture(path: *const std::os::raw::c_char) -> bool;
+            }
+            let dir = std::env::temp_dir().join("easyboard-dropped");
+            let stamp = std::time::SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH)
+                .map(|d| d.as_nanos())
+                .unwrap_or(0);
+            let file = dir.join(format!("dragged-{stamp}.png"));
+            if std::fs::create_dir_all(&dir).is_ok() {
+                if let Ok(c) = std::ffi::CString::new(file.to_string_lossy().as_bytes()) {
+                    if unsafe { easyboard_dragged_picture(c.as_ptr()) } {
+                        return QString::from(&*file.to_string_lossy());
+                    }
+                }
+            }
+        }
+        QString::from("")
+    }
+
     fn install_command(&self) -> QString {
         #[cfg(target_os = "macos")]
         {
@@ -949,6 +981,15 @@ impl qobject::Backend {
             opt(hotkey),
             opt(color),
         ) {
+            Ok(()) => QString::from(""),
+            Err(e) => QString::from(&e),
+        }
+    }
+
+    fn set_sound_color(&self, ids: &QString, color: &QString) -> QString {
+        let ids = s(ids);
+        let ids: Vec<&str> = ids.lines().collect();
+        match core().set_color(&ids, opt(color)) {
             Ok(()) => QString::from(""),
             Err(e) => QString::from(&e),
         }

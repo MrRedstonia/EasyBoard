@@ -1,0 +1,24 @@
+name: Feature request
+description: Suggest an idea for EasyBoard
+labels: [enhancement]
+body:
+  - type: textarea
+    id: idea
+    attributes:
+      label: What would you like EasyBoard to do?
+    validations:
+      required: true
+  - type: textarea
+    id: why
+    attributes:
+      label: Why would it help?
+      description: What are you trying to do that is hard or impossible now?
+  - type: dropdown
+    id: os
+    attributes:
+      label: Which systems is it for?
+      multiple: true
+      options:
+        - Windows
+        - macOS
+        - Linux

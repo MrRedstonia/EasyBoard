@@ -123,6 +123,21 @@ Item {
         }
         backend.trigger(sid)
     }
+    function colorSelection(color) {
+        var err = backend.setSoundColor(selectedIds().join("\n"), color)
+        if (err !== "") root.addFailed(err)
+    }
+    // the color every selected sound has ("" = default), or null when they differ
+    function selectionColor() {
+        var found = null
+        for (var i = 0; i < sounds.length; i++) {
+            if (!selected[sounds[i].id]) continue
+            var c = (sounds[i].color || "").toLowerCase()
+            if (found === null) found = c
+            else if (found !== c) return null
+        }
+        return found
+    }
     function pruneSelection() {
         var m = {}
         var any = false
@@ -672,6 +687,7 @@ Item {
     Rectangle {
         id: bulkBar
         visible: root.selCount > 0
+        onVisibleChanged: if (!visible) bulkColorPopup.close()
         anchors.horizontalCenter: gridBg.horizontalCenter
         anchors.bottom: parent.bottom
         anchors.bottomMargin: 12
@@ -694,6 +710,80 @@ Item {
             }
             EbButton { text: qsTr("Select all"); onClicked: root.selectAll() }
             EbButton { text: qsTr("Clear"); onClicked: root.clearSelection() }
+            EbButton {
+                id: bulkColorBtn
+                // like the editor's color choice, which a theme can leave out
+                visible: !Window.window || Window.window.shown("editor.color")
+                text: qsTr("Color") + "  \u25B4"
+                onClicked: bulkColorPopup.opened ? bulkColorPopup.close() : bulkColorPopup.open()
+
+                LiquidPopup {
+                    id: bulkColorPopup
+                    animated: root.menuAnim
+                    parent: bulkColorBtn
+                    y: -implicitHeight - 10                    // the bar is at the bottom: open upward
+                    x: Math.round((bulkColorBtn.width - width) / 2)
+                    width: 160
+                    padding: 6
+                    margins: 4
+                    focus: true
+                    closePolicy: Popup.CloseOnEscape | Popup.CloseOnPressOutsideParent
+                    background: Rectangle {
+                        GlassBackdrop { anchors.fill: parent; z: -1; radius: parent.radius }
+                        Shadow { z: -2 }
+                        radius: Window.window && Window.window.controlRadius ? Math.min(Window.window.controlRadius(999, 12), 20) : 12
+                        color: Window.window && Window.window.themeColor ? Window.window.themeColor("menu", Window.window.popupFill(palette.base)) : palette.base
+                        border.width: Window.window && Window.window.edge ? Window.window.edge(1) : 1
+                        Sheen { anchors.fill: parent; radius: parent.radius; amount: 0.3 }
+                        border.color: Window.window && Window.window.themeColor ? Window.window.themeColor("border", root.ink(0.18)) : root.ink(0.18)
+                    }
+                    contentItem: ColumnLayout {
+                        spacing: 0
+                        Repeater {
+                            model: root.tileColors
+                            Rectangle {
+                                id: pick
+                                required property int index
+                                required property string modelData
+                                Layout.fillWidth: true
+                                implicitHeight: 28
+                                radius: 7
+                                color: pickMouse.containsMouse ? root.ink(0.10) : "transparent"
+                                Accessible.role: Accessible.MenuItem
+                                Accessible.name: root.colorNames[index] || modelData
+                                Accessible.onPressAction: root.colorSelection(modelData)
+                                Rectangle {
+                                    x: 5; y: Math.round((parent.height - height) / 2)
+                                    width: 16; height: 16; radius: 8
+                                    readonly property string shown: Window.window && Window.window.tileSwatch ? Window.window.tileSwatch(pick.modelData) : pick.modelData
+                                    color: shown === "" ? root.ink(0.12) : shown
+                                    border.width: 1; border.color: root.ink(0.25)
+                                }
+                                Text { style: Window.window && Window.window.textShadow ? Text.Outline : Text.Normal; styleColor: Window.window && Window.window.textShadowColor ? Window.window.textShadowColor : "transparent"; 
+                                    x: 28; anchors.verticalCenter: parent.verticalCenter
+                                    text: root.colorNames[pick.index] || pick.modelData
+                                    color: palette.windowText
+                                    font.pixelSize: 12
+                                }
+                                Text { style: Window.window && Window.window.textShadow ? Text.Outline : Text.Normal; styleColor: Window.window && Window.window.textShadowColor ? Window.window.textShadowColor : "transparent"; 
+                                    anchors.right: parent.right; anchors.rightMargin: 8
+                                    anchors.verticalCenter: parent.verticalCenter
+                                    visible: bulkColorPopup.visible && root.sounds && root.selCount > 0 && root.selectionColor() === pick.modelData.toLowerCase()
+                                    text: "\u2713"
+                                    color: palette.highlight
+                                    font.pixelSize: 13
+                                }
+                                MouseArea {
+                                    id: pickMouse
+                                    anchors.fill: parent
+                                    hoverEnabled: true
+                                    onClicked: { root.colorSelection(pick.modelData); bulkColorPopup.close() }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
             EbButton { text: qsTr("Delete"); danger: true; onClicked: root.deleteRequested(root.selectedIds()) }
         }
     }

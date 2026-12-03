@@ -1,0 +1,66 @@
+name: Bug report
+description: Something in EasyBoard doesn't work as it should
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: Thanks for reporting! The more detail you give, the faster it can be fixed.
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened?
+      description: What did you do, what did you expect, and what happened instead? Screenshots help.
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      placeholder: |
+        1. Open ...
+        2. Click ...
+        3. See the problem
+  - type: input
+    id: version
+    attributes:
+      label: EasyBoard version
+      description: Shown in Settings > About.
+      placeholder: "0.3.1"
+    validations:
+      required: true
+  - type: dropdown
+    id: os
+    attributes:
+      label: Operating system
+      options:
+        - Windows
+        - macOS
+        - Linux
+    validations:
+      required: true
+  - type: input
+    id: details
+    attributes:
+      label: OS version, and for Linux how you installed it
+      placeholder: "Windows 11 23H2 / macOS 15.2 / Arch (AUR), AppImage, .deb ..."
+  - type: dropdown
+    id: area
+    attributes:
+      label: Which part is it about?
+      options:
+        - Soundboard
+        - Sound editor
+        - Library
+        - App routing
+        - Virtual microphone / audio output
+        - Hotkeys
+        - Themes
+        - Installer / updates
+        - Command line
+        - Something else
+  - type: textarea
+    id: logs
+    attributes:
+      label: Output from a terminal (optional)
+      description: Start EasyBoard from a terminal with `easyboard` and paste what it prints.
+      render: shell

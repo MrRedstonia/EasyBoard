@@ -2,7 +2,7 @@
 ; Normally run through build-installer.ps1, which stages the files in ..\..\dist\EasyBoard first.
 
 #ifndef AppVersion
-  #define AppVersion "0.3.1"
+  #define AppVersion "0.3.2"
 #endif
 
 [Setup]

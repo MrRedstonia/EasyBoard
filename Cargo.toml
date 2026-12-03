@@ -1,6 +1,6 @@
 [package]
 name = "easyboard"
-version = "0.3.1"
+version = "0.3.2"
 edition = "2021"
 authors = ["MrRedstonia <contact@mrredstonia.com>"]
 description = "EasyBoard - a cross-platform soundboard with a virtual microphone input"
