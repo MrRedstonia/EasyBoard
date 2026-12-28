@@ -1,7 +1,7 @@
 //! Release notes shown in Settings > About: only the notes of the version that is running.
 //! They ship with the app (.github/RELEASE_NOTES.md, which always describes this version). At
 //! startup the GitHub release of exactly this version is fetched too, so notes corrected on GitHub
-//! after the release still arrive; that copy is kept in the config folder. Other versions' notes are
+//! after the release still arrive; that copy is kept in the data folder. Other versions' notes are
 //! never shown, and without that release (not published yet, or offline) the shipped notes stay.
 
 use parking_lot::Mutex;
@@ -14,7 +14,7 @@ static FETCHING: Mutex<bool> = Mutex::new(false);
 
 /// The fetched notes, one file per version, so a copy of another version's notes is never used.
 fn cache_path() -> std::path::PathBuf {
-    crate::config::config_dir().join(format!("release_notes-{VERSION}.md"))
+    crate::config::data_dir().join(format!("release_notes-{VERSION}.md"))
 }
 
 /// Markdown of this version's release notes.
@@ -35,7 +35,7 @@ pub fn refresh() {
         *f = true;
     }
     std::thread::spawn(|| {
-        let dir = crate::config::config_dir();
+        let dir = crate::config::data_dir();
         // copies from older EasyBoard versions (all releases in one file, or another version's notes)
         if let Ok(entries) = std::fs::read_dir(&dir) {
             for e in entries.flatten() {

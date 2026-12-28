@@ -1,6 +1,8 @@
 #!/bin/bash
 # Builds the minimal LGPL ffmpeg that EasyBoard ships (see THIRD-PARTY.md): only what saving sounds
-# as MP3, OGG, FLAC, Opus, M4A and WAV needs, with LAME, libogg, libvorbis and libopus built in.
+# as MP3, OGG, FLAC, Opus, M4A and WAV needs, with LAME, libogg, libvorbis and libopus built in, and what
+# taking the sound out of video files (MP4, MKV, WebM, MOV, AVI, ...) needs: the demuxers and ffmpeg's own
+# audio decoders (the video itself is never decoded).
 # Everything is built from source, so nothing GPL ends up in it.
 #
 # Runs on Linux, macOS and Windows (in an MSYS2 MINGW64 shell). Needs a C compiler, make, nasm,
@@ -90,9 +92,10 @@ cd "$WORK/ffmpeg-$FFMPEG_VERSION"
   --extra-cflags="-I$PREFIX/include" --extra-ldflags="-L$PREFIX/lib" \
   --disable-everything --disable-autodetect --disable-network --enable-small \
   --disable-doc --disable-ffplay --disable-ffprobe --disable-debug \
-  --enable-protocol=file,pipe --enable-demuxer=wav --enable-decoder=pcm_s16le,pcm_s24le,pcm_f32le \
+  --enable-protocol=file,pipe --enable-demuxer=wav,mov,matroska,avi,mpegts,mpegps,flv,asf,ogg,mp3,aac,flac,ac3,eac3 \
+  --enable-decoder=pcm_s16le,pcm_s24le,pcm_s32le,pcm_f32le,pcm_u8,pcm_alaw,pcm_mulaw,aac,aac_latm,mp3float,mp3,opus,vorbis,flac,ac3,eac3,wmav1,wmav2,adpcm_ima_qt,alac \
   --enable-encoder=libmp3lame,libvorbis,libopus,flac,aac,pcm_s16le \
-  --enable-muxer=mp3,ogg,opus,flac,ipod,adts,wav --enable-parser=aac,flac,opus,vorbis \
+  --enable-muxer=mp3,ogg,opus,flac,ipod,adts,wav --enable-parser=aac,aac_latm,flac,opus,vorbis,mpegaudio,ac3 \
   --enable-filter=aresample,aformat,anull,atrim \
   --enable-libmp3lame --enable-libvorbis --enable-libopus \
   "${FF_ARGS[@]+"${FF_ARGS[@]}"}"

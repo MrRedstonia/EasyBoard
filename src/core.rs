@@ -4,7 +4,7 @@
 use crate::{
     audio::{self, Outputs},
     config::{self, AppRoute, Config, Sound},
-    decode::{decode_file, Decoded},
+    decode::{self, decode_file, Decoded},
     fx,
     mixer::{Mixer, OUT_LOCAL, OUT_VIRTUAL},
 };
@@ -22,6 +22,9 @@ use std::{
 
 // Decoded sounds kept ready to play (f32 stereo: about 23 MB per minute of audio); the least recently
 // played ones are dropped beyond this and decoded again when needed.
+mod editor;
+mod settings;
+
 const CACHE_LIMIT_BYTES: usize = 64 * 1024 * 1024;
 
 static CORE: OnceLock<Arc<Core>> = OnceLock::new();
@@ -78,6 +81,8 @@ pub struct Core {
     pub revision: AtomicU64,
     /// Bumped when another process asks us to show the window.
     pub show_counter: AtomicU64,
+    /// Theme files (.ebtheme / .zip) opened with EasyBoard (double click, command line) waiting for the window to offer them.
+    pending_themes: Mutex<Vec<String>>,
     pub quit_requested: AtomicBool,
     /// Bumped when the background picture is replaced.
     wallpaper_rev: AtomicU64,
@@ -92,6 +97,27 @@ pub struct Core {
 }
 
 impl Core {
+    /// A theme file was opened with EasyBoard: the window offers to install it.
+    pub fn queue_theme_file(&self, path: &str) -> Result<String, String> {
+        let p = std::path::Path::new(path);
+        let ok = p.extension().and_then(|e| e.to_str()).is_some_and(|e| e.eq_ignore_ascii_case("ebtheme") || e.eq_ignore_ascii_case("zip"));
+        if !ok {
+            return Err(format!("'{path}' is not a theme file (.ebtheme or .zip)"));
+        }
+        if !p.is_file() {
+            return Err(format!("cannot find '{path}'"));
+        }
+        self.pending_themes.lock().push(path.to_string());
+        self.show_counter.fetch_add(1, Ordering::SeqCst);
+        Ok("theme file received".into())
+    }
+
+    /// The next theme file waiting to be offered (empty when none).
+    pub fn take_theme_file(&self) -> String {
+        let mut q = self.pending_themes.lock();
+        if q.is_empty() { String::new() } else { q.remove(0) }
+    }
+
     fn new() -> Self {
         Self {
             cfg: Mutex::new(Config::load()),
@@ -102,6 +128,7 @@ impl Core {
             save_due: Mutex::new((None, false)),
             revision: AtomicU64::new(1),
             show_counter: AtomicU64::new(0),
+            pending_themes: Mutex::new(Vec::new()),
             quit_requested: AtomicBool::new(false),
             wallpaper_rev: AtomicU64::new(0),
             last_message: Mutex::new(String::new()),
@@ -186,19 +213,25 @@ impl Core {
         audio::shutdown_virtual();
     }
 
-    fn load(&self, path: &str) -> Result<Arc<Decoded>, String> {
+    /// A sound that is already decoded and unchanged since.
+    fn cached(&self, path: &str) -> Option<Arc<Decoded>> {
         let modified = std::fs::metadata(path).and_then(|m| m.modified()).ok();
-        {
-            let mut c = self.cache.lock();
-            c.tick += 1;
-            let tick = c.tick;
-            if let Some(e) = c.map.get_mut(path) {
-                if e.modified == modified {
-                    e.used = tick;
-                    return Ok(e.data.clone());
-                }
-            }
+        let mut c = self.cache.lock();
+        c.tick += 1;
+        let tick = c.tick;
+        let e = c.map.get_mut(path)?;
+        if e.modified != modified {
+            return None;
         }
+        e.used = tick;
+        Some(e.data.clone())
+    }
+
+    fn load(&self, path: &str) -> Result<Arc<Decoded>, String> {
+        if let Some(d) = self.cached(path) {
+            return Ok(d);
+        }
+        let modified = std::fs::metadata(path).and_then(|m| m.modified()).ok();
         let data = Arc::new(decode_file(Path::new(path))?);
         let mut c = self.cache.lock();
         if let Some(old) = c.map.remove(path) {
@@ -237,12 +270,27 @@ impl Core {
             self.mixer.stop(&sound.id);
             return Ok(format!("stopped {} ({})", sound.id, sound.name));
         }
-        let data = self.load(&sound.path).map_err(|e| {
+        let fail = |e: String| {
             let msg = format!("{}: {e}", sound.name);
             self.report(msg.clone());
             msg
-        })?;
-        self.mixer.play(&sound.id, data, sound.volume, sound.looping);
+        };
+        // a long sound that is not decoded yet is decoded while it plays (see stream.rs)
+        let long = if self.cached(&sound.path).is_some() {
+            None
+        } else {
+            decode::probe_duration(Path::new(&sound.path)).filter(|d| *d > crate::stream::STREAM_MIN_SECS)
+        };
+        match long {
+            Some(secs) => {
+                let st = crate::stream::StreamBuf::open(Path::new(&sound.path), secs).map_err(fail)?;
+                self.mixer.play_stream(&sound.id, st, sound.volume, sound.looping);
+            }
+            None => {
+                let data = self.load(&sound.path).map_err(fail)?;
+                self.mixer.play(&sound.id, data, sound.volume, sound.looping);
+            }
+        }
         Ok(format!("playing {} ({})", sound.id, sound.name))
     }
 
@@ -314,6 +362,9 @@ impl Core {
         if !Path::new(path).is_file() {
             return Err(format!("audio file not found: {path}"));
         }
+        if crate::fx::is_video(Path::new(path)) {
+            return Err("Videos are opened in the Sound editor: take the sound out there, then add it to the board.".into());
+        }
         let image = match new_image {
             Some(p) => Some(config::import_image(Path::new(p)).map_err(|e| e.to_string())?),
             None => None,
@@ -352,6 +403,9 @@ impl Core {
     ) -> Result<(), String> {
         if !Path::new(path).is_file() {
             return Err(format!("audio file not found: {path}"));
+        }
+        if crate::fx::is_video(Path::new(path)) {
+            return Err("Videos are opened in the Sound editor: take the sound out there, then add it to the board.".into());
         }
         let imported = match new_image {
             Some(p) => Some(config::import_image(Path::new(p)).map_err(|e| e.to_string())?),
@@ -638,273 +692,15 @@ impl Core {
         if let Some(img) = &s.image {
             config::delete_image(img);
         }
+        // the sound taken out of a video goes too, when no other sound uses it
+        if Path::new(&s.path).starts_with(config::video_audio_dir()) && !cfg.sounds.iter().any(|o| o.path == s.path) {
+            let _ = std::fs::remove_file(&s.path);
+        }
         cfg.save().map_err(|e| e.to_string())?;
         drop(cfg);
         self.mixer.stop(&s.id);
         self.bump();
         Ok(())
-    }
-
-    // --------------------------------------------------------- settings ----
-
-    pub fn finish_setup(&self, input: &str, mix_mic: bool, virtual_device: &str) {
-        {
-            let mut cfg = self.cfg.lock();
-            cfg.input_device = input.to_string();
-            cfg.mix_mic = mix_mic;
-            cfg.virtual_device = virtual_device.to_string();
-            cfg.setup_done = true;
-            let _ = cfg.save();
-        }
-        self.start_audio();
-        self.bump();
-    }
-
-    pub fn apply_settings(
-        &self,
-        input: &str,
-        mix_mic: bool,
-        virtual_device: &str,
-        volume_local: f32,
-        volume_virtual: f32,
-    ) {
-        let restart;
-        {
-            let mut cfg = self.cfg.lock();
-            restart = cfg.input_device != input
-                || cfg.mix_mic != mix_mic
-                || cfg.virtual_device != virtual_device;
-            cfg.input_device = input.to_string();
-            cfg.mix_mic = mix_mic;
-            cfg.virtual_device = virtual_device.to_string();
-            cfg.volume_local = volume_local.clamp(0.0, 1.5);
-            cfg.volume_virtual = volume_virtual.clamp(0.0, 1.5);
-            if restart {
-                let _ = cfg.save();
-            }
-        }
-        if !restart {
-            self.save_soon();   // (the volume sliders call this while they're dragged)
-        }
-        if restart {
-            self.start_audio();
-        }
-        self.apply_gains(restart);
-    }
-
-    /// Pushes the configured volumes to the mixer / audio backend, honoring the mute state.
-    fn apply_gains(&self, mic: bool) {
-        let (l, v, m) = {
-            let c = self.cfg.lock();
-            (c.volume_local, c.volume_virtual, c.volume_mic)
-        };
-        let mu = *self.soft_muted.lock();
-        self.mixer.set_output_gain(OUT_LOCAL, if mu[0] { 0.0 } else { l });
-        self.mixer.set_output_gain(OUT_VIRTUAL, if mu[1] { 0.0 } else { v });
-        self.sync_app_gain();
-        if mic {
-            audio::set_mic_volume(if mu[2] { 0.0 } else { m });
-        }
-    }
-
-    /// Routed apps follow the EasyBoard Sink (soundboard) volume and mute, wherever it was muted.
-    fn sync_app_gain(&self) {
-        let v = self.cfg.lock().volume_virtual;
-        audio::apps::set_gain(if self.muted_state()[1] { 0.0 } else { v });
-    }
-
-    /// Current mute state [personal, sink, mic]: the real system state where known, else our own.
-    pub fn muted_state(&self) -> [bool; 3] {
-        let (a, b) = (*self.sys_muted.lock(), *self.soft_muted.lock());
-        [a[0] || b[0], a[1] || b[1], a[2] || b[2]]
-    }
-
-    /// Keeps `sys_muted` in sync with changes made outside EasyBoard (e.g. in Pavucontrol).
-    pub fn start_mute_watcher(self: &Arc<Self>) {
-        let core = self.clone();
-        std::thread::spawn(move || {
-            // only when the sound server reported a change (and every 30 seconds to be safe), where
-            // it reports changes; otherwise every time
-            let mut seen = None;
-            let mut checked = Instant::now() - Duration::from_secs(60);
-            loop {
-                std::thread::sleep(Duration::from_millis(700));
-                let now = audio::changes();
-                if now.is_none() || now != seen || checked.elapsed() > Duration::from_secs(30) {
-                    seen = now;
-                    checked = Instant::now();
-                    if let Some(m) = audio::get_mutes() {
-                        *core.sys_muted.lock() = m;
-                    }
-                }
-                core.sync_app_gain();
-            }
-        });
-    }
-
-    /// Downloaded library sounds as JSON [{name, path}], sorted by name.
-    pub fn library_json(&self) -> String {
-        let v: Vec<serde_json::Value> = crate::library::audio_files()
-            .into_iter()
-            .map(|p| {
-                json!({ "name": crate::library::title_for(&p), "path": p.to_string_lossy() })
-            })
-            .collect();
-        serde_json::to_string(&v).unwrap()
-    }
-
-    /// A file moved: sounds on the board that used `old` now point at `new`.
-    pub fn repoint_audio(&self, old: &str, new: &str) {
-        // Only the audio path changes: the sound keeps its id, name, color, volume and hotkey.
-        let norm = |p: &str| {
-            let p = p.replace('\\', "/");
-            if cfg!(windows) { p.to_lowercase() } else { p }
-        };
-        let old = norm(old);
-        let mut changed = false;
-        {
-            let mut cfg = self.cfg.lock();
-            for snd in cfg.sounds.iter_mut() {
-                if norm(&snd.path) == old {
-                    snd.path = new.to_string();
-                    changed = true;
-                }
-            }
-            if changed {
-                let _ = cfg.save();
-            }
-        }
-        if changed {
-            self.bump();
-        }
-    }
-
-    pub fn set_hidden_colors(&self, csv: &str) {
-        let mut cfg = self.cfg.lock();
-        cfg.hidden_colors = csv.split(',').map(|s| s.trim().to_ascii_lowercase()).filter(|s| !s.is_empty()).collect();
-        let _ = cfg.save();
-    }
-
-    /// Text for `--list` / `--list-full`.
-    pub fn list_text(&self, opt: &str, full: bool) -> Result<String, String> {
-        let spec = opt.trim().strip_prefix("sort=").unwrap_or(opt.trim()).to_ascii_lowercase();
-        let (key, desc) = match spec.split_once(':') {
-            Some((k, d)) => (k.to_string(), matches!(d, "desc" | "rev" | "reverse")),
-            None => (spec.clone(), false),
-        };
-        let mode = match (key.as_str(), desc) {
-            ("" | "id", false) => "id_asc",
-            ("" | "id", true) => "id_desc",
-            ("name" | "az", false) => "az",
-            ("name" | "az", true) => "za",
-            ("length", false) => "len_asc",
-            ("length", true) => "len_desc",
-            ("color" | "colour", false) => "color",
-            ("color" | "colour", true) => "color_desc",
-            ("added", false) => "added_asc",
-            ("added", true) => "added_desc",
-            ("manual", _) => "manual",
-            (other, _) => return Err(format!("unknown sort '{other}' (use id, name, length, color, added or manual; add :desc to reverse)")),
-        };
-        let (mut sounds, hidden) = {
-            let c = self.cfg.lock();
-            (c.sounds.clone(), c.hidden_colors.clone())
-        };
-        self.sort_sounds(&mut sounds, mode);
-        if mode == "manual" && desc {
-            sounds.reverse();
-        }
-        if sounds.is_empty() {
-            return Ok("No sounds yet.\n".into());
-        }
-        let color_name = |c: &Option<String>| -> String {
-            match c.as_deref().filter(|c| !c.is_empty()) {
-                None => "Default".into(),
-                Some(c) => TILE_COLORS
-                    .iter()
-                    .position(|x| x.eq_ignore_ascii_case(c))
-                    .map(|i| TILE_COLOR_NAMES[i].to_string())
-                    .unwrap_or_else(|| c.to_string()),
-            }
-        };
-        let is_hidden = |c: &Option<String>| {
-            let key = c.as_deref().filter(|c| !c.is_empty()).map(|c| c.to_ascii_lowercase()).unwrap_or_else(|| "default".into());
-            hidden.contains(&key)
-        };
-        let wid = sounds.iter().map(|s| s.id.chars().count()).max().unwrap_or(2);
-        let wname = sounds.iter().map(|s| s.name.chars().count()).max().unwrap_or(4);
-        let wpath = sounds.iter().map(|s| s.path.chars().count()).max().unwrap_or(4);
-        let wcol = sounds.iter().map(|s| color_name(&s.color).chars().count()).max().unwrap_or(7);
-        let mut out = String::new();
-        for s in &sounds {
-            if full {
-                out.push_str(&format!(
-                    "ID: {:<wid$}  Name: {:<wname$}  Audio File: {:<wpath$}  Image: {:<3}  Color: {:<wcol$}  Hidden: {}\n",
-                    s.id,
-                    s.name,
-                    s.path,
-                    if s.image.is_some() { "Yes" } else { "No" },
-                    color_name(&s.color),
-                    if is_hidden(&s.color) { "Yes" } else { "No" },
-                ));
-            } else {
-                out.push_str(&format!("ID: {:<wid$}  Name: {}\n", s.id, s.name));
-            }
-        }
-        Ok(out)
-    }
-
-    /// `personal|sink|mic [on|off|toggle]` (default toggle). `on` = muted.
-    pub fn mute_cmd(&self, arg: &str) -> Result<String, String> {
-        let mut it = arg.split_whitespace();
-        let target = it.next().ok_or("usage: --mute personal|sink|mic [on|off|toggle]")?.to_ascii_lowercase();
-        let idx = match target.as_str() {
-            "personal" | "local" | "own" => 0,
-            "sink" | "virtual" | "cable" | "soundboard" => 1,
-            "mic" | "microphone" => 2,
-            other => return Err(format!("unknown target '{other}' (use personal, sink or mic)")),
-        };
-        let mode = it.next().unwrap_or("toggle").to_ascii_lowercase();
-        let current = self.muted_state()[idx];
-        let on = match mode.as_str() {
-            "on" | "mute" => true,
-            "off" | "unmute" => false,
-            "toggle" => !current,
-            other => return Err(format!("expected on, off or toggle, got '{other}'")),
-        };
-        // Real (system level) mute where the platform supports it; otherwise the volume is set to zero.
-        if audio::set_mute(idx, on) {
-            self.sys_muted.lock()[idx] = on;
-            self.soft_muted.lock()[idx] = false;
-        } else {
-            self.soft_muted.lock()[idx] = on;
-        }
-        self.apply_gains(true);
-        let now = on;
-        let name = ["Personal volume", "Soundboard", "Microphone"][idx];
-        Ok(format!("{name} {}", if now { "muted" } else { "unmuted" }))
-    }
-
-    pub fn set_app_hotkeys(&self, stop_all: &str, loop_all: &str, mute_personal: &str, mute_sink: &str, mute_mic: &str) {
-        {
-            let mut cfg = self.cfg.lock();
-            cfg.hotkey_stop_all = stop_all.trim().to_string();
-            cfg.hotkey_loop_all = loop_all.trim().to_string();
-            cfg.hotkey_mute_personal = mute_personal.trim().to_string();
-            cfg.hotkey_mute_sink = mute_sink.trim().to_string();
-            cfg.hotkey_mute_mic = mute_mic.trim().to_string();
-            let _ = cfg.save();
-        }
-        self.bump();
-    }
-
-    pub fn set_mic_volume(&self, v: f32) {
-        let v = v.clamp(0.0, 1.5);
-        {
-            self.cfg.lock().volume_mic = v;
-        }
-        self.save_soon();
-        self.apply_gains(true);
     }
 
     // ---------------------------------------------------------- helpers ----
@@ -970,201 +766,6 @@ impl Core {
             })
             .collect();
         serde_json::to_string(&list).unwrap()
-    }
-
-    // ------------------------------------------------------ sound editor ----
-
-    /// Opens a file in the editor; returns the editor state as JSON.
-    pub fn editor_load(&self, path: &str) -> Result<String, String> {
-        let data = self.load(path)?;
-        let mut s = self.editor.lock();
-        s.open(data, path);
-        Ok(s.state(0.0, 1.0).to_string())
-    }
-
-    /// Empties the editor.
-    pub fn editor_new(&self) -> String {
-        self.mixer.stop("_preview");
-        let mut s = self.editor.lock();
-        s.clear();
-        s.state(0.0, 1.0).to_string()
-    }
-
-    /// One structural edit (see `Session::edit`); returns the new editor state or {"error": ...}.
-    pub fn editor_edit(&self, op: &str, a: f64, b: f64, arg: f64, start: f64, end: f64) -> String {
-        self.mixer.stop("_preview");
-        let mut s = self.editor.lock();
-        match s.edit(op, a, b, arg, start, end) {
-            Ok((ns, ne)) => s.state(ns, ne).to_string(),
-            Err(e) => json!({ "error": e }).to_string(),
-        }
-    }
-
-    /// Bakes the selection's effects into the audio; the track-wide ones stay pending.
-    pub fn editor_apply_fx(&self, p: fx::Params, sel: Option<fx::SelFx>) -> String {
-        self.mixer.stop("_preview");
-        let Some(sel) = sel else {
-            return json!({ "error": "Select a part of the audio first." }).to_string();
-        };
-        let mut s = self.editor.lock();
-        match s.apply_fx((p.start, p.end), sel) {
-            Ok((ns, ne)) => s.state(ns, ne).to_string(),
-            Err(e) => json!({ "error": e }).to_string(),
-        }
-    }
-
-    /// Plays the edited version through the mixer (id "_preview"), starting `offset` (0..1) into it.
-    pub fn editor_preview(&self, p: fx::Params, sel: Option<fx::SelFx>, offset: f64, looping: bool, whole: bool) -> Result<(), String> {
-        let data = self.editor.lock().data().ok_or("There is nothing to play.")?;
-        self.mixer.stop("_preview");
-        // With a selection only that part (inside the crop) is played, unless `whole`: then the whole crop.
-        let out = fx::render(&data, &p, sel, !whole)?;
-        *self.preview_secs.lock() = out.frames() as f64 / out.rate.max(1) as f64;
-        // Only you hear the preview, never the "EasyBoard Sink" / "EasyBoard Mic" inputs.
-        self.mixer.play_local_from("_preview", Arc::new(out), 1.0, looping, offset);
-        Ok(())
-    }
-
-    /// Length in seconds of what the last preview plays (for a smooth playhead).
-    pub fn editor_preview_secs(&self) -> f64 {
-        *self.preview_secs.lock()
-    }
-
-    pub fn editor_record_start(&self) -> Result<(), String> {
-        let mut r = self.recorder.lock();
-        if r.is_some() {
-            return Err("Already recording.".into());
-        }
-        self.mixer.stop("_preview");
-        let dev = self.cfg.lock().input_device.clone();
-        *r = Some(audio::start_recording(&dev));
-        Ok(())
-    }
-
-    /// {"recording": bool, "seconds": f, "level": 0..1, "error": ""}
-    pub fn editor_record_info(&self) -> String {
-        match self.recorder.lock().as_ref() {
-            Some(r) => json!({ "recording": true, "seconds": r.seconds(), "level": r.level(), "peaks": r.peaks(300), "error": r.error() }).to_string(),
-            None => json!({ "recording": false, "seconds": 0.0, "level": 0.0, "error": "" }).to_string(),
-        }
-    }
-
-    /// Stops the recording and inserts it at fraction `at` (or makes it the audio when the editor
-    /// is empty). Returns the new editor state or {"error": ...}.
-    pub fn editor_record_stop(&self, at: f64, start: f64, end: f64) -> String {
-        let Some(rec) = self.recorder.lock().take() else {
-            return json!({ "error": "Not recording." }).to_string();
-        };
-        match rec.finish() {
-            Ok(audio) => {
-                let mut s = self.editor.lock();
-                let (ns, ne) = s.insert_audio(&audio, at, start, end);
-                s.state(ns, ne).to_string()
-            }
-            Err(e) => json!({ "error": e }).to_string(),
-        }
-    }
-
-    pub fn editor_stop_record_discard(&self) {
-        if let Some(r) = self.recorder.lock().take() {
-            let _ = r.finish();
-        }
-    }
-
-    /// Sound library preview: plays a file on your own output only (id "_lib").
-    pub fn play_library_preview(&self, path: &str) -> Result<(), String> {
-        let data = self.load(path)?;
-        self.mixer.stop("_lib");
-        self.mixer.play_local("_lib", data, 1.0);
-        Ok(())
-    }
-
-    pub fn stop_library_preview(&self) {
-        self.mixer.stop("_lib");
-    }
-
-    pub fn editor_stop_preview(&self) {
-        self.mixer.stop("_preview");
-    }
-
-    /// Saves the edited audio. `dest` empty: replace the original, in its own format when
-    /// that can be written (WAV always; others need ffmpeg), otherwise as "<name>.wav" next to
-    /// it, and board sounds using the old file are repointed. `dest` given: write a copy there
-    /// (format from its extension) and leave everything else alone.
-    pub fn editor_save(&self, p: fx::Params, sel: Option<fx::SelFx>, dest: &str, format: &str) -> Result<String, String> {
-        let (data, path) = {
-            let s = self.editor.lock();
-            (s.data().ok_or("There is nothing to save.")?, s.path.clone())
-        };
-        let path = path.as_str();
-        if path.is_empty() && dest.trim().is_empty() {
-            return Err("This audio has no file yet. Use \"Save as Copy\".".into());
-        }
-        let src = Path::new(path);
-        let out = fx::render(&data, &p, sel, false)?;
-        let copy = !dest.trim().is_empty();
-
-        let target = if copy {
-            let mut t = std::path::PathBuf::from(dest.trim());
-            if t.extension().is_none() {
-                t.set_extension("wav");
-            }
-            t
-        } else {
-            let src_ext = src.extension().and_then(|e| e.to_str()).unwrap_or("").to_ascii_lowercase();
-            let writable = |e: &str| e == "wav" || (fx::FORMATS.contains(&e) && fx::ffmpeg_available());
-            let want = format.trim().trim_start_matches('.').to_ascii_lowercase();
-            if want.is_empty() || want == src_ext {
-                if writable(&src_ext) {
-                    src.to_path_buf()
-                } else {
-                    let t = src.with_extension("wav");
-                    if t.exists() {
-                        return Err(format!("{} already exists; use \"Save as Copy\" instead", t.display()));
-                    }
-                    t
-                }
-            } else {
-                if !writable(&want) {
-                    return Err(format!("Saving as .{want} needs ffmpeg, which was not found."));
-                }
-                let t = src.with_extension(&want);
-                if t.exists() {
-                    return Err(format!("{} already exists; use \"Save as Copy\" instead", t.display()));
-                }
-                t
-            }
-        };
-        fx::write_audio(&target, &out)?;
-
-        if !copy {
-            let new_path = target.to_string_lossy().to_string();
-            if new_path != path {
-                // another format: every sound that used the file now uses the new one
-                let norm = |p: &str| p.replace('\\', "/");
-                {
-                    let mut cfg = self.cfg.lock();
-                    for s in cfg.sounds.iter_mut().filter(|s| norm(&s.path) == norm(path)) {
-                        s.path = new_path.clone();
-                    }
-                    let _ = cfg.save();
-                }
-                let _ = std::fs::remove_file(path);
-                crate::library::mark_edited(path);
-                crate::library::file_converted(path, &new_path);
-            } else {
-                crate::library::mark_edited(path);
-            }
-            {
-                let mut c = self.cache.lock();
-                if let Some(old) = c.map.remove(path) {
-                    c.bytes -= old.data.bytes();
-                }
-            }
-            self.durations.lock().clear();
-            self.bump();
-        }
-        Ok(target.display().to_string())
     }
 
     /// A file on disk changed (replaced / reverted): forget what was decoded from it.

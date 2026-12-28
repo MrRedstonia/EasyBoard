@@ -22,7 +22,7 @@ Play sounds through your microphone in Discord, OBS, games and any other app.</p
 - **Sound editor**: record or open a sound, cut it, and add effects like speed, pitch and fades.
 - **Sound library**: search and download sounds from myinstants.com.
 - **App routing**: send the sound of other apps (music, videos, games) through your microphone.
-- **Themes**: four built-in themes, your own picture as the background, or a theme you make yourself.
+- **Themes**: four built-in themes, your own picture as the background, or a theme you make yourself. Only install themes from sources you trust: a theme can contain code (see [THEMES.md](THEMES.md)).
 - **Separate volumes** for what you hear and what others hear.
 
 ## Installation
@@ -50,7 +50,7 @@ No virtual cable is needed. EasyBoard adds two inputs of its own:
 - **EasyBoard Mic**: the soundboard and your microphone together.
 
 Choose one of them as your microphone in Discord, OBS or any other app.
-Needs PulseAudio or PipeWire (with `pipewire-pulse`).
+Needs PulseAudio or PipeWire (with `pipewire-pulse`). On PipeWire, EasyBoard uses `pw-cat` (from PipeWire's command line tools, usually already installed) to create its virtual inputs with almost no delay; without it, it falls back to a slower method that adds about 160 ms.
 
 </details>
 
@@ -104,6 +104,50 @@ Needs macOS 12 or newer. App routing needs macOS 14.2 or newer.
   </tr>
 </table>
 
+## System requirements
+
+<details>
+<summary><b>Linux</b></summary>
+<br>
+
+| | Minimum | Recommended |
+| --- | --- | --- |
+| **System** | PulseAudio or PipeWire (with `pipewire-pulse`) | PipeWire, with `pw-cat` |
+| **Processor** | 64-bit Intel or AMD, 2 cores | 4 cores |
+| **Memory** | 2 GB | 4 GB |
+| **Graphics** | Anything with OpenGL or Vulkan | A modern GPU, for certain themes |
+| **Disk space** | 200 MB | 500 MB |
+
+</details>
+
+<details>
+<summary><b>Windows</b></summary>
+<br>
+
+| | Minimum | Recommended |
+| --- | --- | --- |
+| **System** | Windows 10 (1809 or newer) | Windows 11 |
+| **Processor** | 64-bit Intel or AMD, 2 cores | 4 cores |
+| **Memory** | 2 GB | 4 GB |
+| **Graphics** | Anything with Direct3D 11 | A modern GPU, for certain themes |
+| **Disk space** | 200 MB | 500 MB |
+
+</details>
+
+<details>
+<summary><b>macOS</b></summary>
+<br>
+
+| | Minimum | Recommended |
+| --- | --- | --- |
+| **System** | macOS 12 | macOS 14.2 or newer, for App routing |
+| **Processor** | Intel or Apple Silicon | Apple Silicon |
+| **Memory** | 2 GB | 4 GB |
+| **Graphics** | Anything with Metal | Apple Silicon |
+| **Disk space** | 200 MB | 500 MB |
+
+</details>
+
 ## More
 
 <details>
@@ -143,7 +187,7 @@ On Linux you also need `libpulse-dev` and `pactl` (from `pulseaudio-utils` or `p
 cargo build --release
 ```
 
-Saving sounds as MP3, OGG, FLAC, Opus or M4A needs [FFmpeg](https://ffmpeg.org/).
+Saving sounds as MP3, OGG, FLAC, Opus or M4A, and taking the sound out of video files, needs [FFmpeg](https://ffmpeg.org/).
 The packaging scripts for each platform are in [`packaging/`](packaging).
 
 </details>

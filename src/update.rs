@@ -38,7 +38,22 @@ fn newer(latest: &str, current: &str) -> bool {
             return x > y;
         }
     }
-    false
+    // the same numbers: a release candidate ("0.4.0-rc") is older than the release
+    current.contains('-') && !latest.contains('-')
+}
+
+/// `github.com/<repo>/releases/latest` redirects to `.../releases/tag/<tag>`: the tag without the API.
+fn latest_from_release_page() -> Option<serde_json::Value> {
+    let url = format!("https://github.com/{REPO}/releases/latest");
+    let agent = ureq::AgentBuilder::new().redirects(0).timeout(Duration::from_secs(10)).build();
+    let resp = match agent.get(&url).set("User-Agent", concat!("EasyBoard/", env!("CARGO_PKG_VERSION"))).call() {
+        Ok(r) => r,
+        Err(ureq::Error::Status(_, r)) => r,
+        Err(_) => return None,
+    };
+    let loc = resp.header("location")?.to_string();
+    let tag = loc.rsplit_once("/tag/")?.1.to_string();
+    Some(serde_json::json!({ "tag_name": tag, "html_url": loc }))
 }
 
 fn check() -> serde_json::Value {
@@ -58,6 +73,12 @@ fn check() -> serde_json::Value {
         Err(ureq::Error::Status(404, _)) => {
             return serde_json::json!({ "state": "uptodate", "current": current, "message": "No releases have been published yet." })
         }
+        // 403 / 429: GitHub's API allows 60 requests an hour per address, and a shared address (a school, a
+        // VPN, an office) can use them up. The release page itself isn't limited: read the tag from there.
+        Err(ureq::Error::Status(403 | 429, _)) => match latest_from_release_page() {
+            Some(v) => v,
+            None => return err("GitHub is limiting requests from your network right now. Try again later.".into()),
+        },
         Err(ureq::Error::Status(c, _)) => return err(format!("GitHub answered with status {c}.")),
         Err(e) => return err(format!("Could not reach GitHub: {e}")),
     };

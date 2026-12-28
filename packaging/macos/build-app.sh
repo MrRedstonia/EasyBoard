@@ -76,6 +76,21 @@ cat > "$APP/Contents/Info.plist" <<PLIST
   <key>CFBundleVersion</key><string>$VERSION</string>
   <key>LSMinimumSystemVersion</key><string>12.0</string>
   <key>NSHighResolutionCapable</key><true/>
+  <key>CFBundleDocumentTypes</key><array><dict>
+    <key>CFBundleTypeName</key><string>EasyBoard theme</string>
+    <key>CFBundleTypeRole</key><string>Viewer</string>
+    <key>LSHandlerRank</key><string>Owner</string>
+    <key>LSItemContentTypes</key><array><string>com.mrredstonia.easyboard.theme</string></array>
+  </dict></array>
+  <key>UTExportedTypeDeclarations</key><array><dict>
+    <key>UTTypeIdentifier</key><string>com.mrredstonia.easyboard.theme</string>
+    <key>UTTypeDescription</key><string>EasyBoard theme</string>
+    <key>UTTypeConformsTo</key><array><string>public.data</string><string>public.zip-archive</string></array>
+    <key>UTTypeTagSpecification</key><dict>
+      <key>public.filename-extension</key><array><string>ebtheme</string></array>
+      <key>public.mime-type</key><string>application/x-ebtheme</string>
+    </dict>
+  </dict></array>
   <key>NSMicrophoneUsageDescription</key><string>EasyBoard records from your microphone in the Sound Editor and can mix it into the virtual cable.</string>
   <key>NSAudioCaptureUsageDescription</key><string>EasyBoard captures the audio of the apps you choose under App routing and mixes it into the virtual cable.</string>
 </dict></plist>

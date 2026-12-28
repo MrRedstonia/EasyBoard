@@ -21,8 +21,9 @@ package() {
   cp -a "$srcdir/EasyBoard-$pkgver-linux-x86_64/." "$pkgdir/opt/easyboard-app/"
   ln -s /opt/easyboard-app/bin/easyboard "$pkgdir/usr/bin/easyboard"
   install -Dm644 "$pkgdir/opt/easyboard-app/easyboard.desktop" "$pkgdir/usr/share/applications/easyboard.desktop"
+  install -Dm644 "$pkgdir/opt/easyboard-app/easyboard-mime.xml" "$pkgdir/usr/share/mime/packages/easyboard.xml"
   install -Dm644 "$pkgdir/opt/easyboard-app/easyboard.png" "$pkgdir/usr/share/icons/hicolor/512x512/apps/easyboard.png"
-  rm -f "$pkgdir/opt/easyboard-app/easyboard.desktop" "$pkgdir/opt/easyboard-app/easyboard.png"
+  rm -f "$pkgdir/opt/easyboard-app/easyboard.desktop" "$pkgdir/opt/easyboard-app/easyboard.png" "$pkgdir/opt/easyboard-app/easyboard-mime.xml"
   install -Dm644 "$pkgdir/opt/easyboard-app/LICENSE" "$pkgdir/usr/share/licenses/$pkgname/LICENSE"
   install -Dm644 "$pkgdir/opt/easyboard-app/THIRD-PARTY.md" "$pkgdir/usr/share/licenses/$pkgname/THIRD-PARTY.md"
 }

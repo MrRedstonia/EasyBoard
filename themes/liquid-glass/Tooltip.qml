@@ -1,16 +1,18 @@
 import QtQuick
 
-// A tooltip on glass: the glass themes' tooltip. (A theme can draw its own: <replace part="tooltip">.
-// Main.qml puts it into Qt's shared tooltip, so every tooltip in the app uses it.)
+// Liquid Glass's tooltip (<replace part="tooltip">): a small rounded bubble of glass. EasyBoard puts it into
+// the one shared tooltip, so every tooltip in the app uses it, and gives it `text`.
 Rectangle {
     id: root
     property string text: ""
     readonly property var w: Window.window
     implicitWidth: label.implicitWidth + 22
     implicitHeight: label.implicitHeight + 12
-    radius: Math.min(height / 2, 12)
+    radius: height / 2
     color: w && w.themeColor ? w.themeColor("menu", palette.toolTipBase) : palette.toolTipBase
-    GlassBackdrop { anchors.fill: parent; z: -1; radius: root.radius }
+    Glass { anchors.fill: parent; z: -1; radius: root.radius }
+    // the edge again, above the fill
+    Glass { anchors.fill: parent; z: 1; radius: root.radius; kind: "lens" }
     Shadow { z: -2 }
     Text {
         id: label

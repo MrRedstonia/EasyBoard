@@ -18,11 +18,16 @@ extern "C" {
     fn easyboard_clipboard_file(buf: *mut std::os::raw::c_char, cap: i32) -> i32;
     fn easyboard_clipboard_clear();
     fn easyboard_frame_height() -> i32;
+    fn easyboard_window_blur(on: bool, radius: i32) -> bool;
+    fn easyboard_clear_qml_cache();
+    fn easyboard_release_memory();
+    fn easyboard_save_screenshot(path: *const std::os::raw::c_char) -> bool;
     fn easyboard_theme_palette(spec: *const std::os::raw::c_char);
     fn easyboard_dialog_palette(open: bool);
     fn easyboard_system_accent(buf: *mut std::os::raw::c_char, cap: i32) -> i32;
     fn easyboard_app_icon(spec: *const std::os::raw::c_char, out_path: *const std::os::raw::c_char) -> bool;
     fn easyboard_quit_app();
+    fn easyboard_open_folder(path: *const std::os::raw::c_char);
 }
 
 thread_local! {
@@ -100,8 +105,12 @@ static BRACEOPEN_SVG: &str = include_str!("../../assets/icons/braceopen.svg");
 static BRACECLOSE_SVG: &str = include_str!("../../assets/icons/braceclose.svg");
 static REVERT_SVG: &str = include_str!("../../assets/icons/revert.svg");
 static SHADOW_PNG: &[u8] = include_bytes!("../../assets/shadow.png");
+static MYINSTANTS_PNG: &[u8] = include_bytes!("../../assets/myinstants.png");
 static LOOP_SVG: &str = include_str!("../../assets/icons/loop.svg");
+static HEADPHONES_SVG: &str = include_str!("../../assets/icons/headphones.svg");
 static STOP_SVG: &str = include_str!("../../assets/icons/stop.svg");
+static PLAY_SVG: &str = include_str!("../../assets/icons/play.svg");
+static PAUSE_SVG: &str = include_str!("../../assets/icons/pause.svg");
 static THEMES_SVG: &str = include_str!("../../assets/icons/themes.svg");
 static CHEVRON_SVG: &str = include_str!("../../assets/icons/chevron.svg");
 static ROUTING_SVG: &str = include_str!("../../assets/icons/routing.svg");
@@ -146,6 +155,18 @@ pub mod qobject {
         #[qinvokable]
         #[cxx_name = "startHidden"]
         fn start_hidden(self: &Backend) -> bool;
+        /// Developer aid: with EASYBOARD_SCREENSHOT=file.png set, the window is saved as that picture.
+        /// Returns "" when the variable is not set.
+        #[qinvokable]
+        #[cxx_name = "screenshotPath"]
+        fn screenshot_path(self: &Backend) -> QString;
+        /// Developer aid: EASYBOARD_SCREENSHOT_SHOW = a page name, "add" or "edit" (what to open first).
+        #[qinvokable]
+        #[cxx_name = "screenshotShow"]
+        fn screenshot_show(self: &Backend) -> QString;
+        #[qinvokable]
+        #[cxx_name = "saveScreenshot"]
+        fn save_screenshot(self: &Backend);
         /// macOS: a Dock icon only while the window is open (no-op elsewhere).
         #[qinvokable]
         #[cxx_name = "setDockIcon"]
@@ -189,6 +210,9 @@ pub mod qobject {
         #[qinvokable]
         #[cxx_name = "toggleLoopAll"]
         fn toggle_loop_all(self: &Backend);
+        #[qinvokable]
+        #[cxx_name = "toggleHearSelf"]
+        fn toggle_hear_self(self: &Backend);
 
         /// Returns an error message, or "" on success.
         #[qinvokable]
@@ -409,6 +433,35 @@ pub mod qobject {
         #[qinvokable]
         fn themes(self: &Backend) -> QString;
         /// The active theme for the UI as JSON, or "" for EasyBoard's own look.
+        /// The window's last place, size and state as JSON {x, y, width, height, state}, or "" when it was never saved.
+        #[qinvokable]
+        #[cxx_name = "windowGeometry"]
+        fn window_geometry(self: &Backend) -> QString;
+        /// Remembers the window's place, size and state ("", "maximized" or "fullscreen").
+        #[qinvokable]
+        #[cxx_name = "setWindowGeometry"]
+        fn set_window_geometry(self: &Backend, x: i32, y: i32, width: i32, height: i32, state: &QString);
+        /// How loud the loudest playing sound is right now (0..1); cheap, for themes that ask for accurate levels.
+        #[qinvokable]
+        #[cxx_name = "soundLevel"]
+        fn sound_level(self: &Backend) -> f64;
+        /// The warning about third-party themes was acknowledged (themes can only be installed after that).
+        #[qinvokable]
+        #[cxx_name = "themeWarningAcknowledged"]
+        fn theme_warning_acknowledged(self: &Backend) -> bool;
+        #[qinvokable]
+        #[cxx_name = "setThemeWarningAcknowledged"]
+        fn set_theme_warning_acknowledged(self: &Backend, on: bool);
+        #[qinvokable]
+        #[cxx_name = "themeWarningClosed"]
+        fn theme_warning_closed(self: &Backend) -> bool;
+        #[qinvokable]
+        #[cxx_name = "setThemeWarningClosed"]
+        fn set_theme_warning_closed(self: &Backend, on: bool);
+        /// Chooses a style of a theme ("" = its first); "" on success.
+        #[qinvokable]
+        #[cxx_name = "setThemeStyle"]
+        fn set_theme_style(self: &Backend, id: &QString, style: &QString) -> QString;
         #[qinvokable]
         #[cxx_name = "themeJson"]
         fn theme_json(self: &Backend) -> QString;
@@ -416,6 +469,10 @@ pub mod qobject {
         #[qinvokable]
         #[cxx_name = "setTheme"]
         fn set_theme(self: &Backend, id: &QString) -> QString;
+        /// The window is closed to the tray: give back what the UI can spare.
+        #[qinvokable]
+        #[cxx_name = "releaseMemory"]
+        fn release_memory(self: &Backend);
         /// Installs a theme zip. Returns JSON {id, error}.
         #[qinvokable]
         #[cxx_name = "installTheme"]
@@ -427,9 +484,10 @@ pub mod qobject {
         #[qinvokable]
         #[cxx_name = "removeTheme"]
         fn remove_theme(self: &Backend, id: &QString) -> QString;
+        /// Opens the themes folder in the system's file manager.
         #[qinvokable]
-        #[cxx_name = "themesFolderUrl"]
-        fn themes_folder_url(self: &Backend) -> QString;
+        #[cxx_name = "openThemesFolder"]
+        fn open_themes_folder(self: &Backend);
         /// Puts the theme's colors into Qt's application palette ("role=#color;..."; "" = normal).
         #[qinvokable]
         #[cxx_name = "applyThemePalette"]
@@ -446,12 +504,19 @@ pub mod qobject {
         #[qinvokable]
         #[cxx_name = "shadowUrl"]
         fn shadow_url(self: &Backend) -> QString;
+        /// The Myinstants logo (for the "Powered by Myinstants" credit) as a file URL.
+        #[qinvokable]
+        #[cxx_name = "myinstantsLogoUrl"]
+        fn myinstants_logo_url(self: &Backend) -> QString;
         #[qinvokable]
         #[cxx_name = "releaseNotes"]
         fn release_notes(self: &Backend) -> QString;
         #[qinvokable]
         #[cxx_name = "frameHeight"]
         fn frame_height(self: &Backend) -> i32;
+        #[qinvokable]
+        #[cxx_name = "windowBlur"]
+        fn window_blur(self: &Backend, on: bool, radius: i32) -> bool;
         #[qinvokable]
         #[cxx_name = "setSidebarExpanded"]
         fn set_sidebar_expanded(self: &Backend, on: bool);
@@ -636,9 +701,78 @@ impl qobject::Backend {
         QString::from("")
     }
 
+    fn sound_level(&self) -> f64 {
+        core().mixer.playing_levels().into_iter().fold(0.0f32, |m, (_, l)| m.max(l)) as f64
+    }
+
+    fn theme_warning_acknowledged(&self) -> bool {
+        core().cfg.lock().theme_warning_ack
+    }
+
+    fn set_theme_warning_acknowledged(&self, on: bool) {
+        let c = core();
+        let mut cfg = c.cfg.lock();
+        cfg.theme_warning_ack = on;
+        if !on {
+            cfg.theme_warning_closed = false;
+        }
+        let _ = cfg.save();
+    }
+
+    fn theme_warning_closed(&self) -> bool {
+        let c = core();
+        let cfg = c.cfg.lock();
+        cfg.theme_warning_closed && cfg.theme_warning_ack
+    }
+
+    fn set_theme_warning_closed(&self, on: bool) {
+        let c = core();
+        let mut cfg = c.cfg.lock();
+        // (only after the box is ticked)
+        cfg.theme_warning_closed = on && cfg.theme_warning_ack;
+        let _ = cfg.save();
+    }
+
+    fn set_theme_style(&self, id: &QString, style: &QString) -> QString {
+        let (id, style) = (s(id), s(style));
+        crate::themes::set_style(&id, &style);
+        let c = core();
+        let mut cfg = c.cfg.lock();
+        cfg.theme_styles.insert(id, style);
+        let _ = cfg.save();
+        QString::from("")
+    }
+
+    fn window_geometry(&self) -> QString {
+        match core().cfg.lock().window.clone() {
+            Some(w) => QString::from(&serde_json::json!({ "x": w.x, "y": w.y, "width": w.width, "height": w.height, "state": w.state }).to_string()),
+            None => QString::from(""),
+        }
+    }
+
+    fn set_window_geometry(&self, x: i32, y: i32, width: i32, height: i32, state: &QString) {
+        let c = core();
+        let mut cfg = c.cfg.lock();
+        let g = crate::config::WindowGeometry { x, y, width, height, state: s(state) };
+        // (nothing to write when nothing changed: this is called after every move and resize)
+        if cfg.window.as_ref().is_some_and(|w| w.x == g.x && w.y == g.y && w.width == g.width && w.height == g.height && w.state == g.state) {
+            return;
+        }
+        cfg.window = Some(g);
+        let _ = cfg.save();
+    }
+
+    fn release_memory(&self) {
+        unsafe { easyboard_release_memory() };
+    }
+
     fn install_theme(&self, path: &QString) -> QString {
         let v = match crate::themes::install_zip(std::path::Path::new(&s(path))) {
-            Ok(id) => serde_json::json!({ "id": id, "error": "" }),
+            Ok((id, updated)) => {
+                // a reinstalled theme has the same file URLs: make QML read the new files
+                unsafe { easyboard_clear_qml_cache() };
+                serde_json::json!({ "id": id, "updated": updated, "error": "" })
+            }
             Err(e) => serde_json::json!({ "id": "", "error": e }),
         };
         QString::from(&v.to_string())
@@ -661,10 +795,12 @@ impl qobject::Backend {
         }
     }
 
-    fn themes_folder_url(&self) -> QString {
+    fn open_themes_folder(&self) {
         let dir = crate::themes::themes_dir();
         let _ = fs::create_dir_all(&dir);
-        QString::from(&format!("file://{}", to_url_path(&dir.to_string_lossy())))
+        if let Ok(c) = std::ffi::CString::new(dir.to_string_lossy().as_bytes()) {
+            unsafe { easyboard_open_folder(c.as_ptr()) };
+        }
     }
 
     fn apply_theme_palette(&self, spec: &QString) {
@@ -690,12 +826,22 @@ impl qobject::Backend {
         QString::from(&cache_icon("shadow-2.png", SHADOW_PNG))
     }
 
+    fn myinstants_logo_url(&self) -> QString {
+        QString::from(&cache_icon("myinstants.png", MYINSTANTS_PNG))
+    }
+
     fn release_notes(&self) -> QString {
         QString::from(&crate::notes::text())
     }
 
     fn frame_height(&self) -> i32 {
         unsafe { easyboard_frame_height() }
+    }
+
+    /// A theme asked for the system to blur what is behind the window (`<window blur="true">`).
+    /// True when it does, false when it can't (then the window keeps its opaque background).
+    fn window_blur(&self, on: bool, radius: i32) -> bool {
+        unsafe { easyboard_window_blur(on, radius) }
     }
 
     fn set_sidebar_expanded(&self, on: bool) {
@@ -718,9 +864,14 @@ impl qobject::Backend {
             }
         });
         let msg = std::mem::take(&mut *c.last_message.lock());
+        let can_hear = {
+            let cfg = c.cfg.lock();
+            cfg.mix_mic && !cfg.input_device.is_empty()
+        };
         let v = serde_json::json!({
             "rev": c.revision.load(Ordering::SeqCst),
             "show": c.show_counter.load(Ordering::SeqCst),
+            "themeFile": c.take_theme_file(),
             "quit": c.quit_requested.load(Ordering::SeqCst),
             "msg": msg,
             "playing": c.mixer.playing_ids(),
@@ -732,6 +883,8 @@ impl qobject::Backend {
                 m
             }),
             "loopAll": c.mixer.loop_all(),
+            "hearSelf": crate::audio::hear::on(),
+            "canHearSelf": can_hear,
             "sort": c.cfg.lock().sort_mode.clone(),
             "closeToTray": c.cfg.lock().close_to_tray,
             "tint": c.cfg.lock().tint,
@@ -885,6 +1038,22 @@ impl qobject::Backend {
         QString::from("")
     }
 
+    fn screenshot_path(&self) -> QString {
+        QString::from(std::env::var("EASYBOARD_SCREENSHOT").unwrap_or_default().as_str())
+    }
+
+    fn screenshot_show(&self) -> QString {
+        QString::from(std::env::var("EASYBOARD_SCREENSHOT_SHOW").unwrap_or_default().as_str())
+    }
+
+    fn save_screenshot(&self) {
+        if let Ok(path) = std::env::var("EASYBOARD_SCREENSHOT") {
+            if let Ok(c) = std::ffi::CString::new(path) {
+                unsafe { easyboard_save_screenshot(c.as_ptr()) };
+            }
+        }
+    }
+
     fn start_hidden(&self) -> bool {
         let cfg = core().cfg.lock().clone();
         // only with -n (which the autostart entry adds for "Start minimized on startup"): opened by
@@ -930,6 +1099,10 @@ impl qobject::Backend {
 
     fn toggle_loop_all(&self) {
         let _ = core().set_loop("toggle");
+    }
+
+    fn toggle_hear_self(&self) {
+        crate::audio::hear::set(!crate::audio::hear::on());
     }
 
     fn add_sound(
@@ -1040,6 +1213,9 @@ impl qobject::Backend {
             "themes" => THEMES_SVG,
             "loop" => LOOP_SVG,
             "stop" => STOP_SVG,
+            "play" => PLAY_SVG,
+            "pause" => PAUSE_SVG,
+            "headphones" => HEADPHONES_SVG,
             _ => return QString::from(""),
         } };
         let digits: String = s(color).chars().filter(|c| c.is_ascii_hexdigit()).collect();
@@ -1232,15 +1408,15 @@ impl qobject::Backend {
     }
 
     fn image_from_url(&self, url: &QString) {
-        crate::library::fetch_image(&s(url));
+        crate::web_image::fetch_image(&s(url));
     }
 
     fn prepare_image(&self, path: &QString) {
-        crate::library::prepare_image(&s(path));
+        crate::web_image::prepare_image(&s(path));
     }
 
     fn image_fetch_state(&self) -> QString {
-        QString::from(&crate::library::image_fetch_state())
+        QString::from(&crate::web_image::image_fetch_state())
     }
 
     fn lib_revert(&self, path: &QString) {
@@ -1307,5 +1483,17 @@ impl qobject::Backend {
             std::thread::sleep(std::time::Duration::from_secs(5));
             std::process::exit(0);
         });
+    }
+}
+
+/// Called by the C++ side when the system asks EasyBoard to open a file (macOS: a double click on a .ebtheme in Finder).
+#[no_mangle]
+pub extern "C" fn easyboard_theme_file_opened(path: *const std::os::raw::c_char) {
+    if path.is_null() {
+        return;
+    }
+    let path = unsafe { std::ffi::CStr::from_ptr(path) }.to_string_lossy().into_owned();
+    if let Err(e) = core().queue_theme_file(&path) {
+        log::warn!("{e}");
     }
 }

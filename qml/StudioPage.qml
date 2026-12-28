@@ -61,6 +61,15 @@ Item {
     readonly property real resultLen: (hasSel ? (cropLen - selInCropLen + selInCropLen / speed) : cropLen / speed) / gSpeed
     readonly property bool previewing: progressMap["_preview"] !== undefined
     readonly property bool hasFile: duration > 0
+    // the action buttons live next to the dock instead of in the page (<layout editorButtons="dock">)
+    readonly property var ebWin: Window.window
+    // (the format / Save as Copy / Save buttons need room on the dock's right; a window too narrow for that puts them, and the
+    // glyph buttons as text again, back in the page like a theme without <layout editorButtons="dock">)
+    readonly property bool roomForDock: !ebWin || !ebWin.dockLane
+        || ebWin.dockLane.width - (ebWin.dockLane.dockRight - ebWin.dockLane.dockLeft) >= 2 * (rightActions.implicitWidth + 32 + 12)
+    readonly property bool inDock: !!(Window.window && Window.window.editorButtonsInDock && Window.window.dockLane) && roomForDock
+    // the buttons on the right, next to the dock: as big as the Soundboard's round buttons there
+    readonly property int buttonHeight: inDock ? 46 : 40
 
     // crop + position the running preview was started with (the playhead lives in file coordinates)
     property real pvStart: 0
@@ -166,9 +175,9 @@ Item {
         property alias stepSize: sl.stepSize
         property alias pressed: sl.pressed
         Layout.fillWidth: true
-        Label { style: Window.window && Window.window.textShadow ? Text.Outline : Text.Normal; styleColor: Window.window && Window.window.textShadowColor ? Window.window.textShadowColor : "transparent"; text: prm.title; Layout.preferredWidth: 110; opacity: prm.enabled ? 1 : 0.4 }
+        EbLabel { text: prm.title; Layout.preferredWidth: 110; opacity: prm.enabled ? 1 : 0.4 }
         EbSlider { id: sl; Layout.fillWidth: true }
-        Label { style: Window.window && Window.window.textShadow ? Text.Outline : Text.Normal; styleColor: Window.window && Window.window.textShadowColor ? Window.window.textShadowColor : "transparent"; text: prm.valueText; Layout.preferredWidth: 80; horizontalAlignment: Text.AlignRight; opacity: prm.enabled ? 1 : 0.4 }
+        EbLabel { text: prm.valueText; Layout.preferredWidth: 80; horizontalAlignment: Text.AlignRight; opacity: prm.enabled ? 1 : 0.4 }
     }
 
     function ink(a) { return Qt.rgba(palette.windowText.r, palette.windowText.g, palette.windowText.b, a) }
@@ -176,7 +185,7 @@ Item {
         var m = Math.floor(t / 60), s = t - m * 60
         return m + ":" + (s < 10 ? "0" : "") + s.toFixed(2)
     }
-    function isAudioFile(p) { return /\.(mp3|wav|flac|ogg|oga|opus|m4a|aac|mp4|mkv|webm|aif|aiff|caf)$/i.test(p) }
+    function isAudioFile(p) { return /\.(mp3|wav|flac|ogg|oga|opus|m4a|aac|aif|aiff|caf|mp4|m4v|mov|mkv|webm|avi|flv|wmv|ts|mts|m2ts|mpg|mpeg|3gp|ogv)$/i.test(p) }
 
     function curParams() { return { start: startFrac, end: endFrac, fx: curFx(), g: globalFx, comp: compressOn } }
     function keepHeadInCrop() {
@@ -583,7 +592,7 @@ Item {
         backend: root.backend
         id: fileDialog
         title: qsTr("Choose an audio file")
-        nameFilters: [qsTr("Audio files (*.mp3 *.wav *.flac *.ogg *.oga *.opus *.m4a *.aac *.mp4 *.mkv *.webm *.aif *.aiff *.caf)"),
+        nameFilters: [qsTr("Audio and video files (*.mp3 *.wav *.flac *.ogg *.oga *.opus *.m4a *.aac *.aif *.aiff *.caf *.mp4 *.m4v *.mov *.mkv *.webm *.avi *.flv *.wmv *.ts *.mts *.m2ts *.mpg *.mpeg *.3gp *.ogv)"),
                       qsTr("All files (*)")]
         onAccepted: root.load(backend.urlToPath(selectedFile.toString()))
     }
@@ -613,16 +622,11 @@ Item {
         closePolicy: Popup.CloseOnEscape
         Overlay.modal: Rectangle { color: Qt.rgba(0, 0, 0, 0.5) }
         enter: Transition { NumberAnimation { property: "opacity"; from: 0; to: 1; duration: 120 } }
-        background: Rectangle {
-            radius: 18
-            color: Window.window && Window.window.popupFill ? Window.window.popupFill(Qt.tint(Window.window.opaqueWindow, root.ink(0.05))) : Qt.tint(palette.window, root.ink(0.05))
-            border.width: 1
-            border.color: root.ink(0.16)
-        }
+        background: EbPopupBackground { kind: "dialog" }
         contentItem: ColumnLayout {
             spacing: 14
-            Label { style: Window.window && Window.window.textShadow ? Text.Outline : Text.Normal; styleColor: Window.window && Window.window.textShadowColor ? Window.window.textShadowColor : "transparent"; text: qsTr("Change the format?"); font.pixelSize: 20; font.weight: Font.DemiBold }
-            Label { style: Window.window && Window.window.textShadow ? Text.Outline : Text.Normal; styleColor: Window.window && Window.window.textShadowColor ? Window.window.textShadowColor : "transparent"; 
+            EbLabel { text: qsTr("Change the format?"); font.pixelSize: 20; font.weight: Font.DemiBold }
+            EbLabel { 
                 Layout.fillWidth: true
                 wrapMode: Text.Wrap
                 opacity: 0.7
@@ -652,16 +656,11 @@ Item {
         closePolicy: Popup.CloseOnEscape
         Overlay.modal: Rectangle { color: Qt.rgba(0, 0, 0, 0.5) }
         enter: Transition { NumberAnimation { property: "opacity"; from: 0; to: 1; duration: 120 } }
-        background: Rectangle {
-            radius: 18
-            color: Window.window && Window.window.popupFill ? Window.window.popupFill(Qt.tint(Window.window.opaqueWindow, root.ink(0.05))) : Qt.tint(palette.window, root.ink(0.05))
-            border.width: 1
-            border.color: root.ink(0.16)
-        }
+        background: EbPopupBackground { kind: "dialog" }
         contentItem: ColumnLayout {
             spacing: 14
-            Label { style: Window.window && Window.window.textShadow ? Text.Outline : Text.Normal; styleColor: Window.window && Window.window.textShadowColor ? Window.window.textShadowColor : "transparent"; text: qsTr("Overwrite the file?"); font.pixelSize: 20; font.weight: Font.DemiBold }
-            Label { style: Window.window && Window.window.textShadow ? Text.Outline : Text.Normal; styleColor: Window.window && Window.window.textShadowColor ? Window.window.textShadowColor : "transparent"; 
+            EbLabel { text: qsTr("Overwrite the file?"); font.pixelSize: 20; font.weight: Font.DemiBold }
+            EbLabel { 
                 Layout.fillWidth: true
                 wrapMode: Text.Wrap
                 opacity: 0.7
@@ -691,16 +690,11 @@ Item {
         closePolicy: Popup.CloseOnEscape
         Overlay.modal: Rectangle { color: Qt.rgba(0, 0, 0, 0.5) }
         enter: Transition { NumberAnimation { property: "opacity"; from: 0; to: 1; duration: 120 } }
-        background: Rectangle {
-            radius: 18
-            color: Window.window && Window.window.popupFill ? Window.window.popupFill(Qt.tint(Window.window.opaqueWindow, root.ink(0.05))) : Qt.tint(palette.window, root.ink(0.05))
-            border.width: 1
-            border.color: root.ink(0.16)
-        }
+        background: EbPopupBackground { kind: "dialog" }
         contentItem: ColumnLayout {
             spacing: 14
-            Label { style: Window.window && Window.window.textShadow ? Text.Outline : Text.Normal; styleColor: Window.window && Window.window.textShadowColor ? Window.window.textShadowColor : "transparent"; text: qsTr("Save your changes?"); font.pixelSize: 20; font.weight: Font.DemiBold }
-            Label { style: Window.window && Window.window.textShadow ? Text.Outline : Text.Normal; styleColor: Window.window && Window.window.textShadowColor ? Window.window.textShadowColor : "transparent"; 
+            EbLabel { text: qsTr("Save your changes?"); font.pixelSize: 20; font.weight: Font.DemiBold }
+            EbLabel { 
                 Layout.fillWidth: true
                 wrapMode: Text.Wrap
                 opacity: 0.7
@@ -767,12 +761,7 @@ Item {
         Overlay.modal: Rectangle { color: Qt.rgba(0, 0, 0, 0.5) }
         enter: Transition { NumberAnimation { property: "opacity"; from: 0; to: 1; duration: 120 } }
         onOpened: { pauseField.text = "500"; pauseField.forceActiveFocus(); pauseField.selectAll() }
-        background: Rectangle {
-            radius: 18
-            color: Window.window && Window.window.popupFill ? Window.window.popupFill(Qt.tint(Window.window.opaqueWindow, root.ink(0.05))) : Qt.tint(palette.window, root.ink(0.05))
-            border.width: 1
-            border.color: root.ink(0.16)
-        }
+        background: EbPopupBackground { kind: "dialog" }
         function commit() {
             var ms = parseInt(pauseField.text)
             if (!(ms > 0)) return
@@ -781,8 +770,8 @@ Item {
         }
         contentItem: ColumnLayout {
             spacing: 14
-            Label { style: Window.window && Window.window.textShadow ? Text.Outline : Text.Normal; styleColor: Window.window && Window.window.textShadowColor ? Window.window.textShadowColor : "transparent"; text: qsTr("Add silence"); font.pixelSize: 20; font.weight: Font.DemiBold }
-            Label { style: Window.window && Window.window.textShadow ? Text.Outline : Text.Normal; styleColor: Window.window && Window.window.textShadowColor ? Window.window.textShadowColor : "transparent"; 
+            EbLabel { text: qsTr("Add silence"); font.pixelSize: 20; font.weight: Font.DemiBold }
+            EbLabel { 
                 Layout.fillWidth: true
                 wrapMode: Text.Wrap
                 opacity: 0.7
@@ -835,7 +824,7 @@ Item {
         color: Qt.rgba(palette.highlight.r, palette.highlight.g, palette.highlight.b, 0.12)
         border.width: 3
         border.color: palette.highlight
-        Label { style: Window.window && Window.window.textShadow ? Text.Outline : Text.Normal; styleColor: Window.window && Window.window.textShadowColor ? Window.window.textShadowColor : "transparent"; anchors.centerIn: parent; text: qsTr("Drop an audio file to edit it"); font.pixelSize: 20 }
+        EbLabel { anchors.centerIn: parent; text: qsTr("Drop an audio file to edit it"); font.pixelSize: 20 }
     }
 
     EbWheel { anchors.fill: parent; flick: scroll }
@@ -865,12 +854,12 @@ Item {
         ColumnLayout {
             id: col
             // at most 920 px from the left, unless the theme says otherwise (<layout pageWidth pageAlign>)
-            width: Window.window && Window.window.pageWidth ? Window.window.pageWidth(scroll.width - 64) : Math.min(scroll.width - 64, 920)
-            x: 32 + (Window.window && Window.window.pageOffset ? Window.window.pageOffset(scroll.width - 64, width) : 0)
+            width: Window.window && Window.window.pageWidth ? Window.window.pageWidth(scroll.width - (Window.window ? Window.window.pageLeft + Window.window.pageRight : 64)) : Math.min(scroll.width - (Window.window ? Window.window.pageLeft + Window.window.pageRight : 64), 920)
+            x: (Window.window ? Window.window.pageLeft : 32) + (Window.window && Window.window.pageOffset ? Window.window.pageOffset(scroll.width - (Window.window ? Window.window.pageLeft + Window.window.pageRight : 64), width) : 0)
             spacing: 14
 
-            Item { Layout.preferredHeight: 14 }
-            Label { style: Window.window && Window.window.textShadow ? Text.Outline : Text.Normal; styleColor: Window.window && Window.window.textShadowColor ? Window.window.textShadowColor : "transparent"; text: qsTr("Sound editor"); font.pixelSize: 30; font.weight: Font.Light }
+            Item { Layout.preferredHeight: Window.window && Window.window.newLayout ? 2 : 14 }
+            EbLabel { text: qsTr("Sound editor"); font.pixelSize: Window.window && Window.window.newLayout ? 34 : 30; font.weight: Window.window ? Window.window.titleWeight : Font.Medium }
 
             // undo / redo, then the file box with "Select File" inside
             RowLayout {
@@ -933,7 +922,7 @@ Item {
                     }
                     ToolTip.visible: hovered && enabled; ToolTip.delay: 500; ToolTip.text: qsTr("Clear")
                 }
-                Text { style: Window.window && Window.window.textShadow ? Text.Outline : Text.Normal; styleColor: Window.window && Window.window.textShadowColor ? Window.window.textShadowColor : "transparent"; 
+                EbText { 
                     anchors.left: parent.left
                     anchors.leftMargin: 14
                     anchors.right: clearBtn.visible ? clearBtn.left : selectBtn.left
@@ -966,7 +955,7 @@ Item {
                 Layout.preferredHeight: 14
                 Layout.topMargin: -2
                 Layout.bottomMargin: -8
-                Label { style: Window.window && Window.window.textShadow ? Text.Outline : Text.Normal; styleColor: Window.window && Window.window.textShadowColor ? Window.window.textShadowColor : "transparent"; 
+                EbLabel { 
                     visible: root.headFrac >= 0 && !root.recording
                     text: root.fmt(root.headFrac * root.duration)
                     font.pixelSize: 12
@@ -998,7 +987,7 @@ Item {
                 border.color: root.ink(0.14)
                 clip: true
 
-                Label { style: Window.window && Window.window.textShadow ? Text.Outline : Text.Normal; styleColor: Window.window && Window.window.textShadowColor ? Window.window.textShadowColor : "transparent"; 
+                EbLabel { 
                     anchors.centerIn: parent
                     visible: !root.loaded && !root.recording
                     text: qsTr("No audio yet. Open or drop a file, record, or paste.")
@@ -1353,15 +1342,7 @@ Item {
                     width: 190
                     padding: 6
                     closePolicy: Popup.CloseOnEscape | Popup.CloseOnPressOutside
-                    background: Rectangle {
-                        GlassBackdrop { anchors.fill: parent; z: -1; radius: parent.radius }
-                        Shadow { z: -2 }
-                        radius: Window.window && Window.window.controlRadius ? Math.min(Window.window.controlRadius(999, 12), 16) : 12
-                        color: Window.window && Window.window.themeColor ? Window.window.themeColor("menu", Window.window.popupFill(palette.base)) : palette.base
-                        border.width: Window.window && Window.window.edge ? Window.window.edge(1) : 1
-                        Sheen { anchors.fill: parent; radius: parent.radius; amount: 0.3 }
-                        border.color: Window.window && Window.window.themeColor ? Window.window.themeColor("border", root.ink(0.18)) : root.ink(0.18)
-                    }
+                    background: EbPopupBackground { kind: "menu"; maxRadius: 16 }
                     component Entry: Rectangle {
                         id: entry
                         property alias text: lbl.text
@@ -1371,7 +1352,7 @@ Item {
                         implicitHeight: 34
                         radius: 8
                         color: entryMouse.containsMouse && active ? root.ink(0.12) : "transparent"
-                        Text { style: Window.window && Window.window.textShadow ? Text.Outline : Text.Normal; styleColor: Window.window && Window.window.textShadowColor ? Window.window.textShadowColor : "transparent"; 
+                        EbText { 
                             id: lbl
                             anchors.verticalCenter: parent.verticalCenter
                             anchors.left: parent.left
@@ -1406,11 +1387,11 @@ Item {
 
             RowLayout {
                 Layout.fillWidth: true
-                Label { style: Window.window && Window.window.textShadow ? Text.Outline : Text.Normal; styleColor: Window.window && Window.window.textShadowColor ? Window.window.textShadowColor : "transparent"; text: qsTr("Start %1").arg(root.fmt(root.startFrac * root.duration)); opacity: 0.7 }
+                EbLabel { text: qsTr("Start %1").arg(root.fmt(root.startFrac * root.duration)); opacity: 0.7 }
                 Item { Layout.fillWidth: true }
-                Label { style: Window.window && Window.window.textShadow ? Text.Outline : Text.Normal; styleColor: Window.window && Window.window.textShadowColor ? Window.window.textShadowColor : "transparent"; text: qsTr("Result length %1").arg(root.fmt(root.resultLen)); opacity: 0.7 }
+                EbLabel { text: qsTr("Result length %1").arg(root.fmt(root.resultLen)); opacity: 0.7 }
                 Item { Layout.fillWidth: true }
-                Label { style: Window.window && Window.window.textShadow ? Text.Outline : Text.Normal; styleColor: Window.window && Window.window.textShadowColor ? Window.window.textShadowColor : "transparent"; text: qsTr("End %1").arg(root.fmt(root.endFrac * root.duration)); opacity: 0.7 }
+                EbLabel { text: qsTr("End %1").arg(root.fmt(root.endFrac * root.duration)); opacity: 0.7 }
             }
 
             // record / reverse / compressor
@@ -1517,38 +1498,52 @@ Item {
                 valueText: value.toFixed(2) + " s"
             }
 
+            // Preview / Reset / Loop on the left, format / Save as Copy / Save on the right. A theme can lift both
+            // groups out of the page and put them next to the dock (<layout editorButtons="dock">).
             RowLayout {
+                id: actionRow
                 Layout.fillWidth: true
                 Layout.topMargin: -4
+                Layout.preferredHeight: root.inDock ? 0 : implicitHeight
+                visible: !root.inDock
                 spacing: 8
-                EbButton {
-                    enabled: root.hasFile && !root.recording
-                    accent: root.previewing
-                    text: root.previewing ? qsTr("Stop") : qsTr("Preview")
-                    onClicked: root.previewing ? root.togglePlay() : root.preview()   // Stop = pause at the playhead
-                }
-                EbButton { text: qsTr("Reset"); enabled: root.hasFile; onClicked: root.fullReset() }
-                EbButton {
-                    text: qsTr("Loop")
-                    enabled: root.hasFile && !root.recording
-                    accent: root.loopOn
-                    onClicked: {
-                        root.loopOn = !root.loopOn
-                        if (root.previewing) root.liveUpdate()   // carry on from here, looping or not
+                RowLayout {
+                    id: leftActions
+                    spacing: 8
+                    EbButton {
+                        enabled: root.hasFile && !root.recording
+                        accent: root.previewing
+                        text: root.previewing ? qsTr("Stop") : qsTr("Preview")
+                        onClicked: root.previewing ? root.togglePlay() : root.preview()   // Stop = pause at the playhead
+                    }
+                    EbButton { text: qsTr("Reset"); enabled: root.hasFile; onClicked: root.fullReset() }
+                    EbButton {
+                        text: qsTr("Loop")
+                        enabled: root.hasFile && !root.recording
+                        accent: root.loopOn
+                        onClicked: {
+                            root.loopOn = !root.loopOn
+                            if (root.previewing) root.liveUpdate()   // carry on from here, looping or not
+                        }
                     }
                 }
                 Item { Layout.fillWidth: true }
-                EbCombo {
-                    id: formatBox
-                    Layout.preferredWidth: 100
-                    model: root.formatLabels
-                    enabled: root.hasFile
+                RowLayout {
+                    id: rightActions
+                    spacing: 8
+                    EbCombo {
+                        id: formatBox
+                        implicitHeight: root.inDock ? root.buttonHeight : 42
+                        Layout.preferredWidth: 100
+                        model: root.formatLabels
+                        enabled: root.hasFile
+                    }
+                    EbButton { implicitHeight: root.buttonHeight; text: qsTr("Save as Copy"); enabled: root.hasFile && !root.recording && root.filePath !== ""; onClicked: root.askCopy() }
+                    EbButton { implicitHeight: root.buttonHeight; text: qsTr("Save"); accent: true; enabled: root.hasFile && !root.recording; onClicked: root.trySave() }
                 }
-                EbButton { text: qsTr("Save as Copy"); enabled: root.hasFile && !root.recording && root.filePath !== ""; onClicked: root.askCopy() }
-                EbButton { text: qsTr("Save"); accent: true; enabled: root.hasFile && !root.recording; onClicked: root.trySave() }
             }
 
-            Label { style: Window.window && Window.window.textShadow ? Text.Outline : Text.Normal; styleColor: Window.window && Window.window.textShadowColor ? Window.window.textShadowColor : "transparent"; 
+            EbLabel { 
                 visible: root.status !== ""
                 Layout.fillWidth: true
                 wrapMode: Text.Wrap
@@ -1562,4 +1557,41 @@ Item {
             Item { Layout.preferredHeight: 2 }
         }
     }
+
+    // Next to the dock the left group is the Soundboard's round glyph buttons (the same DockRound, in the same places), and
+    // the right group is lifted out of the page as it is.
+    Row {
+        id: dockLeft
+        visible: root.inDock
+        spacing: (root.ebWin && root.ebWin.themed ? root.ebWin.theme.layout.dockButtonGap : 24) - (root.ebWin ? root.ebWin.dockHeight : 56) + 46
+        DockRound {
+            enabled: root.hasFile && !root.recording
+            active: root.previewing
+            icon: root.previewing ? "pause" : "play"
+            tip: root.previewing ? qsTr("Pause preview") : qsTr("Preview")
+            onClicked: root.previewing ? root.togglePlay() : root.preview()   // Stop = pause at the playhead
+        }
+        DockRound {
+            enabled: root.hasFile
+            icon: "revert"
+            tip: qsTr("Reset")
+            onClicked: root.fullReset()
+        }
+        DockRound {
+            enabled: root.hasFile && !root.recording
+            active: root.loopOn
+            icon: "loop"
+            tip: root.loopOn ? qsTr("Stop looping") : qsTr("Loop")
+            onClicked: {
+                root.loopOn = !root.loopOn
+                if (root.previewing) root.liveUpdate()   // carry on from here, looping or not
+            }
+        }
+    }
+    Binding { target: dockLeft; property: "parent"; value: root.ebWin.dockLane; when: root.inDock; restoreMode: Binding.RestoreBindingOrValue }
+    Binding { target: dockLeft; property: "x"; value: 20; when: root.inDock; restoreMode: Binding.RestoreNone }
+    Binding { target: dockLeft; property: "y"; value: 0; when: root.inDock; restoreMode: Binding.RestoreNone }
+    Binding { target: rightActions; property: "parent"; value: root.ebWin.dockLane; when: root.inDock; restoreMode: Binding.RestoreBindingOrValue }
+    Binding { target: rightActions; property: "x"; value: root.ebWin.dockLane.width - 32 - rightActions.width; when: root.inDock; restoreMode: Binding.RestoreNone }
+    Binding { target: rightActions; property: "y"; value: (root.ebWin.dockHeight - rightActions.height) / 2; when: root.inDock; restoreMode: Binding.RestoreNone }
 }

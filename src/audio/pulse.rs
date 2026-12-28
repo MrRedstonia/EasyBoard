@@ -12,25 +12,52 @@ use std::{
     io::{BufRead, BufReader},
     os::unix::process::CommandExt,
     process::{Command, Stdio},
-    sync::{atomic::{AtomicBool, AtomicU64, Ordering}, Arc, Once},
+    sync::{atomic::{AtomicBool, AtomicU32, AtomicU64, Ordering}, Arc, Once},
     thread::{self, JoinHandle},
 };
 
 const RATE: u32 = 48_000;
-const CHUNK_FRAMES: usize = 960; // 20 ms
+// 512 frames = 10.7 ms = 4096 bytes (a pipe takes a piece this small whole or not at all).
+// A power of two on purpose: this is also what EasyBoard asks the sound server for (its microphone stream and the
+// virtual inputs), and PipeWire runs the whole graph in steps of the smallest request, rounded DOWN to a power of two.
+// 480 frames became steps of 256 for everything in the graph, the user's whole microphone chain included (an
+// EasyEffects / RNNoise chain crackles at that size); 960 frames (0.3.2) was 512.
+const CHUNK_FRAMES: usize = 512;
+const CHUNK_BYTES: usize = CHUNK_FRAMES * 2 * 4;
 
 // Topology: no helper sinks and no change to the default input.
 //
-//   soundboard --> FIFO --> [module-pipe-source "EasyBoard Sink"]   (soundboard only)
-//   real mic  ----+                                                  (the mic's own slider)
-//   "EasyBoard Sink" --+--> in-app mix --> FIFO --> [pipe-source "EasyBoard Mic"]
+//   soundboard (rendered once) --> "EasyBoard Sink"                  (soundboard only)
+//   soundboard + real mic + routed apps --> "EasyBoard Mic"
 //
 // "EasyBoard Sink" and "EasyBoard Mic" are plain input devices; the only playback stream
 // is the app's own "EasyBoard" stream (what you hear). Apps choose "EasyBoard Mic" (or
 // "EasyBoard Sink") as their microphone; the system default input is never touched.
-const SOUNDBOARD_SOURCE: &str = "EasyBoard_Sink";
+//
+// How the two inputs are made:
+// * PipeWire with `pw-cat` installed: each is a `pw-cat` process that turns the audio we pipe into it
+//   into a source node (a few milliseconds of delay).
+// * Otherwise (PulseAudio, or no `pw-cat`): a `module-pipe-source` fed through a FIFO. PipeWire's own
+//   pipe-source adds about 160 ms of delay per input, which is why it is only the fallback.
+// Set EASYBOARD_VIRTUAL=pipe to force the fallback.
 
 static MODULES: Mutex<Vec<String>> = Mutex::new(Vec::new());
+
+/// True while the inputs are made with `pw-cat` (decided in `prepare_virtual`).
+static NATIVE: AtomicBool = AtomicBool::new(false);
+/// The "EasyBoard Mic" level that was asked for (f32 bits), applied again whenever its node appears.
+static MIC_VOLUME: AtomicU32 = AtomicU32::new(0x3f80_0000);
+/// The "EasyBoard Sink" input is muted: the soundboard is left out of "EasyBoard Mic" as well.
+static SINK_MUTED: AtomicBool = AtomicBool::new(false);
+
+/// PipeWire (through pipewire-pulse) with `pw-cat` available?
+fn native_possible() -> bool {
+    if std::env::var("EASYBOARD_VIRTUAL").map(|v| v == "pipe").unwrap_or(false) {
+        return false;
+    }
+    let on_pipewire = pactl(&["info"]).map(|i| i.contains("on PipeWire")).unwrap_or(false);
+    on_pipewire && Command::new("pw-cat").arg("--version").stdout(Stdio::null()).stderr(Stdio::null()).status().map(|s| s.success()).unwrap_or(false)
+}
 
 fn pactl(args: &[&str]) -> Result<String, String> {
     let out = Command::new("pactl")
@@ -107,6 +134,11 @@ fn load_pipe_source(name: &str, description: &str) -> Result<(), String> {
 pub fn prepare_virtual(cfg: &Config) -> Result<(), String> {
     shutdown_virtual();
     cleanup_stale();
+    let native = native_possible();
+    NATIVE.store(native, Ordering::SeqCst);
+    if native {
+        return Ok(()); // the feed thread starts the inputs
+    }
     load_pipe_source("Sink", "EasyBoard Sink")?;
     if mic_feed_needed(cfg) {
         load_pipe_source("Mic", "EasyBoard Mic")?;
@@ -120,6 +152,12 @@ pub fn mic_feed_needed(cfg: &Config) -> bool {
 }
 
 pub fn set_mic_volume(v: f32) {
+    MIC_VOLUME.store(v.to_bits(), Ordering::SeqCst);
+    apply_mic_volume();
+}
+
+fn apply_mic_volume() {
+    let v = f32::from_bits(MIC_VOLUME.load(Ordering::SeqCst));
     let pct = (v.clamp(0.0, 1.5) * 100.0).round() as u32;
     let _ = pactl(&["set-source-volume", "EasyBoard_Mic", &format!("{pct}%")]);
 }
@@ -136,7 +174,13 @@ pub fn set_mute(which: usize, on: bool) -> bool {
             }
             ids.iter().all(|(i, _)| pactl(&["set-sink-input-mute", i.as_str(), flag]).is_ok())
         }
-        1 => pactl(&["set-source-mute", "EasyBoard_Sink", flag]).is_ok(),
+        1 => {
+            let ok = pactl(&["set-source-mute", "EasyBoard_Sink", flag]).is_ok();
+            if ok {
+                SINK_MUTED.store(on, Ordering::SeqCst);
+            }
+            ok
+        }
         _ => pactl(&["set-source-mute", "EasyBoard_Mic", flag]).is_ok(),
     }
 }
@@ -147,7 +191,9 @@ pub fn get_mutes() -> Option<[bool; 3]> {
         pactl(&["get-source-mute", name]).map(|o| o.to_ascii_lowercase().contains("yes")).unwrap_or(false)
     };
     let own = own_sink_inputs();
-    Some([!own.is_empty() && own.iter().all(|(_, m)| *m), src("EasyBoard_Sink"), src("EasyBoard_Mic")])
+    let sink = src("EasyBoard_Sink");
+    SINK_MUTED.store(sink, Ordering::SeqCst);
+    Some([!own.is_empty() && own.iter().all(|(_, m)| *m), sink, src("EasyBoard_Mic")])
 }
 
 /// (index, muted) of the playback streams that belong to this process.
@@ -166,6 +212,7 @@ fn own_sink_inputs() -> Vec<(String, bool)> {
 }
 
 pub fn shutdown_virtual() {
+    SINK_MUTED.store(false, Ordering::SeqCst);
     for id in MODULES.lock().drain(..).rev() {
         let _ = pactl(&["unload-module", &id]);
     }
@@ -176,18 +223,210 @@ pub fn shutdown_virtual() {
 pub fn start_outputs(mixer: Arc<Mixer>, cfg: &Config, stop: Arc<AtomicBool>) -> Vec<JoinHandle<()>> {
     mixer.set_output_gain(OUT_LOCAL, cfg.volume_local);
     mixer.set_output_gain(OUT_VIRTUAL, cfg.volume_virtual);
-    let mut v = vec![
+    let mic = (cfg.mix_mic && !cfg.input_device.is_empty()).then(|| cfg.input_device.clone());
+    vec![
         spawn_local(mixer.clone(), stop.clone()),
-        spawn_sink_feed(mixer, stop.clone()),
-    ];
-    if mic_feed_needed(cfg) {
-        let mic = (cfg.mix_mic && !cfg.input_device.is_empty()).then(|| cfg.input_device.clone());
-        v.push(spawn_mic_mix(mic, stop));
-    }
-    v
+        spawn_virtual_feed(mixer, mic, mic_feed_needed(cfg), stop),
+    ]
 }
 
-/// Non-blocking writer into a pipe-source FIFO. Drops data while nobody listens.
+/// Where the audio for one virtual input goes: a pw-cat process, or a FIFO read by a pipe-source.
+enum Feed {
+    Fifo(Fifo),
+    Cat(Cat),
+}
+
+impl Feed {
+    fn new(name: &'static str, description: &'static str) -> Self {
+        if NATIVE.load(Ordering::SeqCst) {
+            Feed::Cat(Cat { name, description, child: None, stdin: None, retry: None, fill_avg: None })
+        } else {
+            Feed::Fifo(Fifo::new(name_part(name)))
+        }
+    }
+    fn write(&mut self, samples: &[f32]) {
+        match self {
+            Feed::Fifo(f) => f.write(samples),
+            Feed::Cat(c) => c.write(samples),
+        }
+    }
+}
+
+/// "EasyBoard_Sink" -> "Sink" (the FIFO / pipe-source name).
+fn name_part(node: &str) -> &str {
+    node.strip_prefix("EasyBoard_").unwrap_or(node)
+}
+
+/// A `pw-cat` process that makes an input device ("source node") out of the audio written to it.
+struct Cat {
+    name: &'static str,
+    description: &'static str,
+    child: Option<std::process::Child>,
+    stdin: Option<std::fs::File>,
+    retry: Option<std::time::Instant>,
+    /// What waits in the pipe, averaged over about a second (bytes); None until the pipe has been filled once.
+    fill_avg: Option<f32>,
+}
+
+impl Cat {
+    fn start(&mut self) {
+        use std::os::fd::{FromRawFd, IntoRawFd};
+        if self.retry.is_some_and(|t| t > std::time::Instant::now()) {
+            return;
+        }
+        let props = format!(
+            "{{ media.class=Audio/Source node.name={} node.description=\"{}\" node.virtual=true }}",
+            self.name, self.description
+        );
+        let mut cmd = Command::new("pw-cat");
+        cmd.args(["-p", "-a", "--rate", "48000", "--channels", "2", "--format", "f32", "--latency", &CHUNK_FRAMES.to_string(), "-P", &props, "-"])
+            .stdin(Stdio::piped())
+            .stdout(Stdio::null())
+            .stderr(Stdio::null());
+        // it ends together with EasyBoard, also when EasyBoard is killed
+        unsafe {
+            cmd.pre_exec(|| {
+                libc::prctl(libc::PR_SET_PDEATHSIG, libc::SIGTERM);
+                Ok(())
+            });
+        }
+        match cmd.spawn() {
+            Ok(mut child) => {
+                if let Some(si) = child.stdin.take() {
+                    let fd = si.into_raw_fd();
+                    // the pipe's size is the audio that can pile up in it (the default 64 KiB is 170 ms):
+                    // small, and a full pipe drops audio instead of making us wait
+                    unsafe {
+                        libc::fcntl(fd, libc::F_SETPIPE_SZ, 8 * CHUNK_BYTES as i32);
+                        let fl = libc::fcntl(fd, libc::F_GETFL);
+                        libc::fcntl(fd, libc::F_SETFL, fl | libc::O_NONBLOCK);
+                    }
+                    self.stdin = Some(unsafe { std::fs::File::from_raw_fd(fd) });
+                }
+                self.child = Some(child);
+                // the input's level and mute are set on the new device once it exists
+                let name = self.name;
+                let _ = thread::Builder::new().name("easyboard-node-setup".into()).spawn(move || {
+                    for _ in 0..40 {
+                        thread::sleep(std::time::Duration::from_millis(100));
+                        let up = pactl(&["list", "short", "sources"]).map(|l| l.lines().any(|x| x.split_whitespace().nth(1) == Some(name))).unwrap_or(false);
+                        if up {
+                            if name == "EasyBoard_Mic" {
+                                apply_mic_volume();
+                            }
+                            return;
+                        }
+                    }
+                });
+            }
+            Err(e) => {
+                log::warn!("cannot start pw-cat for {}: {e}", self.name);
+                self.retry = Some(std::time::Instant::now() + std::time::Duration::from_secs(2));
+            }
+        }
+    }
+
+    fn write(&mut self, samples: &[f32]) {
+        use std::io::Write;
+        use std::os::fd::AsRawFd;
+        if self.stdin.is_none() {
+            self.start();
+        }
+        let Some(f) = self.stdin.as_mut() else { return };
+        // pw-cat reads this pipe in the sound server's own rhythm, and when it comes back for more and finds the
+        // pipe empty it misses its turn (a dropout, heard as crackling). So the pipe is kept about two and a
+        // half steps full: filled that far once (with silence), and from then on each step of audio is stretched or
+        // squeezed by a few frames when the pipe is fuller or emptier than that (the two clocks never run exactly
+        // alike), which nobody can hear, where dropping or repeating a step would click.
+        let mut waiting: libc::c_int = 0;
+        let known = unsafe { libc::ioctl(f.as_raw_fd(), libc::FIONREAD, &mut waiting as *mut libc::c_int) } == 0;
+        let mut frames = samples.len() / 2;
+        if known {
+            let waiting = waiting.max(0) as usize;
+            match self.fill_avg {
+                None => {
+                    let want = PIPE_TARGET.saturating_sub(waiting);
+                    if want > 0 {
+                        let _ = f.write_all(&vec![0u8; want]);
+                    }
+                    self.fill_avg = Some(PIPE_TARGET as f32);
+                }
+                Some(avg) => {
+                    let (avg, change) = plan_fill(avg, waiting);
+                    self.fill_avg = Some(avg);
+                    frames = (frames as i32 + change).max(2) as usize;
+                }
+            }
+        }
+        let samples = &stretch(samples, frames);
+        let mut bytes = Vec::with_capacity(samples.len() * 4);
+        for s in samples {
+            bytes.extend_from_slice(&s.clamp(-1.0, 1.0).to_le_bytes());
+        }
+        for piece in bytes.chunks(4096) {
+            if let Err(e) = f.write_all(piece) {
+                if e.kind() != std::io::ErrorKind::WouldBlock {
+                    // pw-cat ended (the sound server restarted?): start it again in a moment
+                    self.stop();
+                    self.retry = Some(std::time::Instant::now() + std::time::Duration::from_secs(2));
+                }
+                break;
+            }
+        }
+    }
+
+    fn stop(&mut self) {
+        self.stdin = None;
+        self.fill_avg = None;
+        if let Some(mut c) = self.child.take() {
+            let _ = c.kill();
+            let _ = c.wait();
+        }
+    }
+}
+
+/// How full the virtual input's pipe is kept (bytes): two and a half steps of audio (the sound server may take two
+/// steps at once when its graph runs on 1024 frames, and the pipe must not run dry then).
+const PIPE_TARGET: usize = CHUNK_BYTES * 5 / 2;
+
+/// The pipe's average fill after one more look at it, and how many frames the next step of audio should get longer
+/// (+) or shorter (-): a fraction of what the average is off by, a few frames at most (about 1.5 %).
+fn plan_fill(avg: f32, waiting: usize) -> (f32, i32) {
+    let avg = avg + (waiting as f32 - avg) * 0.02;
+    let off_frames = (avg - PIPE_TARGET as f32) / 8.0;
+    let change = (-off_frames / 200.0).clamp(-8.0, 8.0).round() as i32;
+    (avg, change)
+}
+
+/// Interleaved stereo `samples` as `frames` frames (linear interpolation).
+fn stretch(samples: &[f32], frames: usize) -> Vec<f32> {
+    let from = samples.len() / 2;
+    if frames == from || from < 2 || frames < 2 {
+        return samples.to_vec();
+    }
+    let mut out = Vec::with_capacity(frames * 2);
+    let step = (from - 1) as f32 / (frames - 1) as f32;
+    for i in 0..frames {
+        let pos = i as f32 * step;
+        let a = (pos as usize).min(from - 1);
+        let b = (a + 1).min(from - 1);
+        let t = pos - a as f32;
+        for c in 0..2 {
+            out.push(samples[a * 2 + c] * (1.0 - t) + samples[b * 2 + c] * t);
+        }
+    }
+    out
+}
+
+impl Drop for Cat {
+    fn drop(&mut self) {
+        self.stop();
+    }
+}
+
+/// Non-blocking writer into a pipe-source FIFO. Drops data while nobody listens. It is written in
+/// pieces of at most 4096 bytes: a pipe takes such a piece whole or not at all, so a full pipe never
+/// leaves half a sample behind.
 struct Fifo(Option<std::fs::File>, std::path::PathBuf);
 
 impl Fifo {
@@ -209,9 +448,12 @@ impl Fifo {
         for s in samples {
             bytes.extend_from_slice(&s.clamp(-1.0, 1.0).to_le_bytes());
         }
-        if let Err(e) = f.write_all(&bytes) {
-            if e.kind() != std::io::ErrorKind::WouldBlock {
-                self.0 = None; // reader went away: reopen next time
+        for piece in bytes.chunks(4096) {
+            if let Err(e) = f.write_all(piece) {
+                if e.kind() != std::io::ErrorKind::WouldBlock {
+                    self.0 = None; // reader went away: reopen next time
+                }
+                break;
             }
         }
     }
@@ -221,25 +463,69 @@ fn spec() -> Spec {
     Spec { format: Format::F32le, channels: 2, rate: RATE }
 }
 
-/// The soundboard-only feed behind the "EasyBoard Sink" input, paced at real time.
-fn spawn_sink_feed(mixer: Arc<Mixer>, stop: Arc<AtomicBool>) -> JoinHandle<()> {
+/// Feeds the virtual inputs, in real time: the soundboard is rendered once per 10 ms and written to
+/// "EasyBoard Sink"; when "EasyBoard Mic" exists, the soundboard, the microphone (when one is mixed in)
+/// and the routed apps are summed and written to it. With a microphone the loop runs at the
+/// microphone's pace (its device clock), otherwise by a timer.
+fn spawn_virtual_feed(mixer: Arc<Mixer>, mic: Option<String>, mic_feed: bool, stop: Arc<AtomicBool>) -> JoinHandle<()> {
     thread::Builder::new()
-        .name("easyboard-sink".into())
+        .name("easyboard-feed".into())
         .spawn(move || {
-            let mut fifo = Fifo::new("Sink");
-            let mut frames = vec![0f32; CHUNK_FRAMES * 2];
-            let period = std::time::Duration::from_millis(20);
-            let mut next = std::time::Instant::now();
+            let bytes_per_chunk = (CHUNK_FRAMES * 2 * 4) as u32;
+            let attr = BufferAttr {
+                maxlength: u32::MAX, tlength: u32::MAX, prebuf: u32::MAX,
+                minreq: u32::MAX, fragsize: bytes_per_chunk,
+            };
+            let mut sink = Feed::new("EasyBoard_Sink", "EasyBoard Sink");
+            let mut mic_out = mic_feed.then(|| Feed::new("EasyBoard_Mic", "EasyBoard Mic"));
+            let mut sb = vec![0f32; CHUNK_FRAMES * 2];
+            let mut out = vec![0f32; CHUNK_FRAMES * 2];
+            let mut mb = vec![0u8; bytes_per_chunk as usize];
+            let f = |buf: &[u8], i: usize| f32::from_le_bytes(buf[i * 4..i * 4 + 4].try_into().unwrap());
+            // one chunk of audio (512 frames: 10 2/3 ms) per step, when no microphone sets the pace
+            let period = std::time::Duration::from_micros(CHUNK_FRAMES as u64 * 1_000_000 / 48_000);
             mixer.set_output_active(OUT_VIRTUAL, true);
             while !stop.load(Ordering::SeqCst) {
-                mixer.render(OUT_VIRTUAL, &mut frames, RATE);
-                fifo.write(&frames);
-                next += period;
-                let now = std::time::Instant::now();
-                if next > now {
-                    thread::sleep(next - now);
-                } else {
-                    next = now;
+                // the microphone, when one is mixed in (opened again when it goes away)
+                let rec = mic.as_deref().map(|d| {
+                    Simple::new(None, "EasyBoard", Direction::Record, Some(d), "EasyBoard microphone", &spec(), None, Some(&attr))
+                });
+                let rec = match rec.transpose() {
+                    Ok(r) => r,
+                    Err(e) => {
+                        log::warn!("virtual input: cannot open the microphone: {e:?}");
+                        // the soundboard keeps going while the microphone is missing
+                        let until = std::time::Instant::now() + std::time::Duration::from_secs(2);
+                        let mut next = std::time::Instant::now();
+                        while std::time::Instant::now() < until && !stop.load(Ordering::SeqCst) {
+                            feed_once(&mixer, &mut sink, mic_out.as_mut(), &mut sb, &mut out, None);
+                            next += period;
+                            let now = std::time::Instant::now();
+                            if next > now { thread::sleep(next - now) } else { next = now }
+                        }
+                        continue;
+                    }
+                };
+                let mut next = std::time::Instant::now();
+                while !stop.load(Ordering::SeqCst) {
+                    let mic_samples = match &rec {
+                        Some(r) => {
+                            if r.read(&mut mb).is_err() {
+                                break; // reopen the microphone
+                            }
+                            Some((0..CHUNK_FRAMES * 2).map(|i| f(&mb, i)).collect::<Vec<f32>>())
+                        }
+                        None => None,
+                    };
+                    if let Some(m) = &mic_samples {
+                        super::hear::push(m);
+                    }
+                    feed_once(&mixer, &mut sink, mic_out.as_mut(), &mut sb, &mut out, mic_samples.as_deref());
+                    if rec.is_none() {
+                        next += period;
+                        let now = std::time::Instant::now();
+                        if next > now { thread::sleep(next - now) } else { next = now }
+                    }
                 }
             }
             mixer.set_output_active(OUT_VIRTUAL, false);
@@ -247,55 +533,18 @@ fn spawn_sink_feed(mixer: Arc<Mixer>, stop: Arc<AtomicBool>) -> JoinHandle<()> {
         .expect("spawn audio thread")
 }
 
-/// "EasyBoard Mic": real microphone (at its own volume, if one is chosen) + the EasyBoard Sink
-/// input (at its volume) + the routed apps, summed and written to the second pipe source.
-fn spawn_mic_mix(mic: Option<String>, stop: Arc<AtomicBool>) -> JoinHandle<()> {
-    thread::Builder::new()
-        .name("easyboard-micmix".into())
-        .spawn(move || {
-            let bytes_per_chunk = (CHUNK_FRAMES * 2 * 4) as u32;
-            let attr = BufferAttr {
-                maxlength: u32::MAX, tlength: u32::MAX, prebuf: u32::MAX,
-                minreq: u32::MAX, fragsize: bytes_per_chunk,
-            };
-            let mut fifo = Fifo::new("Mic");
-            while !stop.load(Ordering::SeqCst) {
-                let open = |dev: &str, name: &str| {
-                    Simple::new(None, "EasyBoard", Direction::Record, Some(dev), name, &spec(), None, Some(&attr))
-                };
-                let m = match mic.as_deref().map(|d| open(d, "EasyBoard microphone")).transpose() {
-                    Ok(m) => m,
-                    Err(e) => {
-                        log::warn!("mic mix: cannot open the microphone: {e:?}");
-                        thread::sleep(std::time::Duration::from_secs(2));
-                        continue;
-                    }
-                };
-                let b = match open(SOUNDBOARD_SOURCE, "EasyBoard soundboard") {
-                    Ok(b) => b,
-                    Err(e) => {
-                        log::warn!("mic mix: cannot open the soundboard input: {e:?}");
-                        thread::sleep(std::time::Duration::from_secs(2));
-                        continue;
-                    }
-                };
-                let mut mb = vec![0u8; bytes_per_chunk as usize];
-                let mut bb = vec![0u8; bytes_per_chunk as usize];
-                let mut out = vec![0f32; CHUNK_FRAMES * 2];
-                let f = |buf: &[u8], i: usize| f32::from_le_bytes(buf[i * 4..i * 4 + 4].try_into().unwrap());
-                while !stop.load(Ordering::SeqCst) {
-                    if m.as_ref().map(|m| m.read(&mut mb).is_err()).unwrap_or(false) || b.read(&mut bb).is_err() {
-                        break;
-                    }
-                    for (i, o) in out.iter_mut().enumerate() {
-                        *o = f(&bb, i) + if m.is_some() { f(&mb, i) } else { 0.0 };
-                    }
-                    super::apps::mix_into(&mut out, RATE);
-                    fifo.write(&out);
-                }
-            }
-        })
-        .expect("spawn audio thread")
+/// One 10 ms step of `spawn_virtual_feed`.
+fn feed_once(mixer: &Mixer, sink: &mut Feed, mic_out: Option<&mut Feed>, sb: &mut [f32], out: &mut [f32], mic: Option<&[f32]>) {
+    mixer.render(OUT_VIRTUAL, sb, RATE);
+    sink.write(sb);
+    if let Some(m) = mic_out {
+        let sound = if SINK_MUTED.load(Ordering::Relaxed) { 0.0 } else { 1.0 };
+        for (i, o) in out.iter_mut().enumerate() {
+            *o = sb[i] * sound + mic.map_or(0.0, |m| m[i]);
+        }
+        super::apps::mix_into(out, RATE);
+        m.write(out);
+    }
 }
 
 /// The app's own audio ("EasyBoard" in the Applications tab) on the default output.
@@ -329,6 +578,7 @@ fn spawn_local(mixer: Arc<Mixer>, stop: Arc<AtomicBool>) -> JoinHandle<()> {
                 let mut bytes = Vec::with_capacity(frames.len() * 4);
                 while !stop.load(Ordering::SeqCst) {
                     mixer.render(out, &mut frames, RATE);
+                    super::hear::mix_into(&mut frames);
                     bytes.clear();
                     for s in &frames {
                         bytes.extend_from_slice(&s.to_le_bytes());
@@ -427,5 +677,47 @@ fn watch_changes() {
         CHANGES.fetch_add(1, Ordering::SeqCst);
         // the sound server restarted (or pactl failed): try again in a moment
         thread::sleep(std::time::Duration::from_secs(2));
+    }
+}
+
+#[cfg(test)]
+mod pulse_feed_tests {
+    use super::*;
+
+    #[test]
+    fn a_pipe_at_the_target_changes_nothing() {
+        let (avg, change) = plan_fill(PIPE_TARGET as f32, PIPE_TARGET);
+        assert_eq!(change, 0);
+        assert!((avg - PIPE_TARGET as f32).abs() < 1.0);
+    }
+
+    #[test]
+    fn a_full_pipe_is_drained_and_an_empty_one_filled_by_a_few_frames() {
+        // (a pipe that stays full: the average climbs, and the steps get shorter, never by more than 8 frames)
+        let mut avg = PIPE_TARGET as f32;
+        let mut change = 0;
+        for _ in 0..400 {
+            (avg, change) = plan_fill(avg, CHUNK_BYTES * 4);
+        }
+        assert!((-8..0).contains(&change), "{change}");
+        let mut avg = PIPE_TARGET as f32;
+        for _ in 0..400 {
+            (avg, change) = plan_fill(avg, 0);
+        }
+        assert!((1..=8).contains(&change), "{change}");
+    }
+
+    #[test]
+    fn stretching_keeps_the_ends_and_the_shape() {
+        // a ramp in both channels, 512 frames -> 505 and -> 519
+        let ramp: Vec<f32> = (0..512).flat_map(|i| [i as f32 / 511.0, -(i as f32) / 511.0]).collect();
+        for frames in [505usize, 519] {
+            let out = stretch(&ramp, frames);
+            assert_eq!(out.len(), frames * 2);
+            assert!((out[0] - 0.0).abs() < 1e-6 && (out[1] - 0.0).abs() < 1e-6);
+            assert!((out[(frames - 1) * 2] - 1.0).abs() < 1e-4 && (out[(frames - 1) * 2 + 1] + 1.0).abs() < 1e-4);
+            assert!(out.chunks(2).collect::<Vec<_>>().windows(2).all(|w| w[1][0] >= w[0][0]));
+        }
+        assert_eq!(stretch(&ramp, 512), ramp);
     }
 }

@@ -60,7 +60,7 @@ Item {
         anchors.margins: 40
         spacing: 0
 
-        Label { style: Window.window && Window.window.textShadow ? Text.Outline : Text.Normal; styleColor: Window.window && Window.window.textShadowColor ? Window.window.textShadowColor : "transparent"; 
+        EbLabel { 
             Layout.alignment: Qt.AlignHCenter
             text: qsTr("EasyBoard Setup Wizard")
             font.pixelSize: Math.max(28, Math.min(64, root.width / 18))
@@ -74,7 +74,7 @@ Item {
             Layout.preferredWidth: 420
             spacing: 14
 
-            Label { style: Window.window && Window.window.textShadow ? Text.Outline : Text.Normal; styleColor: Window.window && Window.window.textShadowColor ? Window.window.textShadowColor : "transparent"; 
+            EbLabel { 
                 Layout.alignment: Qt.AlignHCenter
                 visible: root.inputList.length <= 1
                 text: qsTr("No microphones were found.")
@@ -102,7 +102,7 @@ Item {
                 displayText: currentIndex < 0 ? qsTr("Select your virtual cable output") : currentText
             }
 
-            Label { style: Window.window && Window.window.textShadow ? Text.Outline : Text.Normal; styleColor: Window.window && Window.window.textShadowColor ? Window.window.textShadowColor : "transparent"; 
+            EbLabel { 
                 visible: root.needsVirtual
                 Layout.fillWidth: true
                 wrapMode: Text.Wrap
@@ -148,7 +148,7 @@ Item {
             font.pixelSize: 22
             // lowercase text: center the x-height band (not the line box) in the button
             FontMetrics { id: fm; font: go.font }
-            contentItem: Text { style: Window.window && Window.window.textShadow ? Text.Outline : Text.Normal; styleColor: Window.window && Window.window.textShadowColor ? Window.window.textShadowColor : "transparent"; 
+            contentItem: EbText { 
                 text: go.text
                 font: go.font
                 color: go.accent ? palette.highlightedText : palette.windowText

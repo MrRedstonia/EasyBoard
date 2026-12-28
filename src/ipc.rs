@@ -69,7 +69,7 @@ pub fn serve(core: Arc<Core>) -> io::Result<()> {
     Ok(())
 }
 
-/// Executes a textual command: `play ID`, `loop ARG`, `stop`, `show`, `quit`, `ping`.
+/// Executes a textual command: `play ID`, `loop ARG`, `stop`, `install-theme FILE`, `show`, `quit`, `ping`.
 pub fn handle(core: &Arc<Core>, line: &str) -> Result<String, String> {
     let (cmd, arg) = line.split_once(' ').unwrap_or((line, ""));
     match cmd {
@@ -79,6 +79,7 @@ pub fn handle(core: &Arc<Core>, line: &str) -> Result<String, String> {
         "volume" => core.volume_cmd(arg),
         "mute" => core.mute_cmd(arg),
         "stop" => Ok(core.stop_all()),
+        "install-theme" => core.queue_theme_file(arg),
         "show" => {
             core.show_counter.fetch_add(1, Ordering::SeqCst);
             Ok("showing window".into())

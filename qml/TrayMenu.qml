@@ -8,6 +8,8 @@ ApplicationWindow {
     property var mainWin
     property var backend
     property bool loopAll: false
+    property bool hearSelf: false
+    property bool canHearSelf: false
     property bool mainVisible: true
 
     transientParent: null
@@ -119,6 +121,7 @@ ApplicationWindow {
             }
             Item2 { label: qsTr("Stop All Sounds"); onClicked: menu.backend.stopAll() }
             Item2 { label: qsTr("Loop Sounds"); check: true; checked: menu.loopAll; onClicked: menu.backend.toggleLoopAll() }
+            Item2 { visible: menu.canHearSelf; label: qsTr("Hear Yourself"); check: true; checked: menu.hearSelf; onClicked: menu.backend.toggleHearSelf() }
             Rectangle {
                 Layout.fillWidth: true; Layout.preferredHeight: 1; Layout.topMargin: 2; Layout.bottomMargin: 2
                 color: Qt.rgba(palette.windowText.r, palette.windowText.g, palette.windowText.b, 0.14)

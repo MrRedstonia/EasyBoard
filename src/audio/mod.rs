@@ -13,6 +13,58 @@ use std::{
 
 pub mod apps;
 
+/// "Hear yourself": the microphone is also played on the local output.
+pub mod hear {
+    use std::{collections::VecDeque, sync::atomic::{AtomicBool, Ordering}};
+
+    static ON: AtomicBool = AtomicBool::new(false);
+    /// Microphone audio on its way to the local output (interleaved stereo, 48 kHz; Linux).
+    #[cfg(target_os = "linux")]
+    static TAP: parking_lot::Mutex<VecDeque<f32>> = parking_lot::Mutex::new(VecDeque::new());
+
+    pub fn set(on: bool) {
+        ON.store(on, Ordering::SeqCst);
+        #[cfg(target_os = "linux")]
+        TAP.lock().clear();
+    }
+
+    pub fn on() -> bool {
+        ON.load(Ordering::Relaxed)
+    }
+
+    #[cfg(target_os = "linux")]
+    pub fn push(samples: &[f32]) {
+        if !on() {
+            return;
+        }
+        let mut q = TAP.lock();
+        q.extend(samples.iter().copied());
+        // never let the delay grow: keep at most ~40 ms
+        let max = 48_000 * 2 * 40 / 1000;
+        if q.len() > max {
+            let drop = (q.len() - max / 2) & !1;
+            q.drain(..drop);
+        }
+    }
+
+    #[cfg(target_os = "linux")]
+    pub fn mix_into(buf: &mut [f32]) {
+        if !on() {
+            return;
+        }
+        let mut q = TAP.lock();
+        for s in buf.iter_mut() {
+            match q.pop_front() {
+                Some(v) => *s += v,
+                None => break,
+            }
+        }
+    }
+    #[cfg(not(target_os = "linux"))]
+    #[allow(dead_code)]
+    fn _unused(_: &VecDeque<f32>) {}
+}
+
 #[cfg(target_os = "linux")]
 mod pulse;
 #[cfg(target_os = "linux")]

@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Liquid Glass, dark: only what differs from theme.xml (the glass itself, Glass.qml, reads isDark) (see <styles> in THEMES.md) -->
+<theme>
+  <colors dark="true"
+          accent="#ffffff" highlightedText="#141416"
+          window="#16181d" background="#101216" text="#f2f3f5"
+          base="#d91d2027" button="#26ffffff" tooltip="#f21d2027"
+          sidebar="#00ffffff" panel="#14ffffff" board="#00ffffff"
+          control="#0dffffff" controlBorder="#00ffffff"
+          border="#00ffffff" selection="#33ffffff" menu="#cc1d2027" glyph="#b4bac5"/>
+  <sidebar iconColor="#b4bac5" activeColor="#33ffffff" hoverColor="#00ffffff"/>
+  <tilecolor name="default" primary="#00ffffff" secondary="#0affffff" text="#f2f3f5" progress="#b4bac5" label="#4dffffff" chip="#8c7a808c"/>
+</theme>

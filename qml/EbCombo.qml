@@ -11,6 +11,13 @@ ComboBox {
     onVisibleChanged: if (!visible) popup.close()
 
     property int arrowSize: 16
+    property int arrowMargin: 16        // between the arrow and the right edge
+    property int textPadding: 14        // between the left edge and the text
+    property bool grow: true            // false: no growing under the mouse / sinking when pressed (<controls hoverScale>)
+    property bool solid: false          // true: a plain solid drop-down and menu, in every theme (not glass, not see-through)
+    readonly property color solidBase: Window.window && Window.window.opaqueWindow ? Window.window.opaqueWindow : palette.window
+    property real cornerRadius: -1      // >= 0: this radius instead of the theme's
+    property real popupWidth: 0         // a menu wider than the drop-down itself (it ends at the drop-down's right edge)
     implicitHeight: 42
     font.pixelSize: 14
     hoverEnabled: true
@@ -19,7 +26,7 @@ ComboBox {
     // While its menu is open the drop-down keeps its normal size and doesn't animate: the menu hangs
     // from it, and a drop-down that still grows or shrinks would drag the menu along (it "shifted").
     // a theme can make it grow under the mouse and sink when pressed, like the buttons
-    scale: Window.window && Window.window.controlScale ? Window.window.controlScale(control.hovered, control.pressed, control.width) : 1
+    scale: control.grow && Window.window && Window.window.controlScale ? Window.window.controlScale(control.hovered, control.pressed, control.width) : 1
     Behavior on scale { NumberAnimation { duration: 170; easing.type: Easing.OutCubic } }
     // The menu opens from this invisible, never-moving stand-in for the control at its normal size
     // (it undoes the control's own scale), so the control may grow and sink while the menu stays put.
@@ -33,10 +40,10 @@ ComboBox {
     delegate: ItemDelegate {
         id: item
         required property int index
-        width: control.width - 8
+        width: Math.max(control.width, control.popupWidth) - 8
         height: 38
         highlighted: control.highlightedIndex === index
-        contentItem: Text { style: Window.window && Window.window.textShadow ? Text.Outline : Text.Normal; styleColor: Window.window && Window.window.textShadowColor ? Window.window.textShadowColor : "transparent"; 
+        contentItem: EbText { 
             text: control.textAt(item.index)
             font: control.font
             color: item.highlighted && !(Window.window && Window.window.themed && Window.window.theme.colors.selection) ? palette.highlightedText : palette.windowText
@@ -57,7 +64,7 @@ ComboBox {
         readonly property color ink: control.ink(0.6)
         width: Math.round(control.arrowSize * 0.75)
         height: Math.round(control.arrowSize * 0.42)
-        x: control.width - width - 16
+        x: control.width - width - control.arrowMargin
         y: Math.round((control.height - height) / 2)
         opacity: control.enabled ? 1 : 0.4
         onInkChanged: requestPaint()
@@ -76,9 +83,9 @@ ComboBox {
         }
     }
 
-    contentItem: Text { style: Window.window && Window.window.textShadow ? Text.Outline : Text.Normal; styleColor: Window.window && Window.window.textShadowColor ? Window.window.textShadowColor : "transparent"; 
-        leftPadding: 14
-        rightPadding: 38
+    contentItem: EbText { 
+        leftPadding: control.textPadding
+        rightPadding: Math.round(control.arrowSize * 0.75) + control.arrowMargin + 6      // room for the arrow
         text: control.displayText
         font: control.font
         color: control.currentIndex < 0 ? control.ink(0.45) : palette.windowText
@@ -88,10 +95,11 @@ ComboBox {
     }
 
     background: Rectangle {
-        GlassBackdrop { anchors.fill: parent; z: -1; radius: parent.radius; control: true }
-        radius: Window.window && Window.window.controlRadius ? Window.window.controlRadius(height, 10) : 10
+        ThemeSurface { anchors.fill: parent; z: -1; radius: parent.radius; control: true; visible: !control.solid }
+        radius: control.cornerRadius >= 0 ? control.cornerRadius : Window.window && Window.window.controlRadius ? Window.window.controlRadius(height, 10) : 10
         // the same fill as every other button
-        color: !Window.window || !Window.window.controlFill ? control.ink(control.hovered ? 0.13 : 0.08)
+        color: control.solid ? Qt.tint(control.solidBase, control.ink(control.pressed ? 0.26 : control.hovered ? 0.2 : 0.15))
+             : !Window.window || !Window.window.controlFill ? control.ink(control.hovered ? 0.13 : 0.08)
              : !control.enabled ? Window.window.solid(control.ink(0.05))
              : Window.window.controlFill(control.pressed ? 2 : control.hovered ? 1 : 0)
         border.width: control.visualFocus || control.popup.visible ? (Window.window && Window.window.focusEdge ? Window.window.focusEdge(2) : 2) : (Window.window && Window.window.edge ? Window.window.edge(1) : 1)
@@ -105,7 +113,8 @@ ComboBox {
         animated: control.menuAnim
         parent: popupAnchor
         y: control.height + 4
-        width: control.width
+        width: Math.max(control.width, control.popupWidth)
+        x: control.popupWidth > control.width ? control.width - width : 0
         implicitHeight: Math.min(contentItem.implicitHeight + 8, 300)
         padding: 4
         contentItem: ListView {
@@ -115,15 +124,9 @@ ComboBox {
             currentIndex: control.highlightedIndex
             ScrollIndicator.vertical: ScrollIndicator {}
         }
-        background: Rectangle {
-            GlassBackdrop { anchors.fill: parent; z: -1; radius: parent.radius }
-            Shadow { z: -2 }
-            radius: Window.window && Window.window.controlRadius ? Math.min(Window.window.controlRadius(999, 12), 20) : 12
-            // a glass theme's menus: <colors menu>, see-through over the frosted glass
-            color: Window.window && Window.window.themeColor ? Window.window.themeColor("menu", Window.window.popupFill(palette.base)) : palette.base
-            border.width: Window.window && Window.window.edge ? Window.window.edge(1) : 1
-            Sheen { anchors.fill: parent; radius: parent.radius; amount: 0.3 }
-            border.color: Window.window && Window.window.themeColor ? Window.window.themeColor("border", control.ink(0.18)) : control.ink(0.18)
+        background: EbPopupBackground {
+            kind: "menu"
+            fill: control.solid ? Qt.tint(control.solidBase, control.ink(0.12)) : undefined
         }
     }
 }

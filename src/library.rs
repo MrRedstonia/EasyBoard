@@ -10,7 +10,7 @@ use std::io::Read;
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::time::{Duration, Instant};
 
-// MyInstants' own API (https://www.myinstants.com/api/v1/, 10 requests/minute without a token).
+// The sound service: MyInstants' API (https://www.myinstants.com/api/v1/). It needs a token, so this is changing to go through our own proxy.
 const SITE: &str = "https://www.myinstants.com";
 const MAX_BYTES: u64 = 25 * 1024 * 1024;
 
@@ -284,9 +284,9 @@ struct Meta {
     edited: bool,
 }
 
-/// "sounds.json" lives in the main config folder, next to config.json.
+/// "sounds.json" lives in the data folder, next to the sounds folder.
 fn meta_path() -> std::path::PathBuf {
-    config::config_dir().join("sounds.json")
+    config::data_dir().join("sounds.json")
 }
 
 fn meta_load() -> Vec<Meta> {
@@ -314,7 +314,7 @@ fn meta_update(f: impl FnOnce(&mut Vec<Meta>)) {
     let _g = META_LOCK.lock();
     let mut v = meta_load();
     f(&mut v);
-    let _ = std::fs::create_dir_all(config::config_dir());
+    let _ = std::fs::create_dir_all(config::data_dir());
     let tmp = meta_path().with_extension("json.part");
     if let Ok(t) = serde_json::to_string_pretty(&v) {
         if std::fs::write(&tmp, t).is_ok() {
@@ -427,7 +427,7 @@ fn ext_of(url: &str) -> String {
 
 /// Downloads `url` (a direct media link, not the API) to `dest` through a ".part" file.
 /// `progress` is the id to report byte counts under.
-fn fetch_to(url: &str, dest: &std::path::Path, progress: Option<&str>) -> Result<(), String> {
+pub(crate) fn fetch_to(url: &str, dest: &std::path::Path, progress: Option<&str>) -> Result<(), String> {
     if let Some(dir) = dest.parent() {
         std::fs::create_dir_all(dir).map_err(|e| format!("Could not create the folder: {e}"))?;
     }
@@ -498,112 +498,6 @@ pub fn download(id: &str, title: &str, mp3: &str) {
             }
         }
     });
-}
-
-// ---- pictures dropped onto the key editor as a web link
-
-/// (state "" | "loading" | "done" | "error", local path, error message)
-static IMAGE_FETCH: Mutex<(String, String, String)> = Mutex::new((String::new(), String::new(), String::new()));
-/// Counts picture requests, so a slow earlier one never overwrites the answer to a newer one.
-static IMAGE_SEQ: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
-
-fn image_request() -> u64 {
-    let seq = IMAGE_SEQ.fetch_add(1, std::sync::atomic::Ordering::SeqCst) + 1;
-    *IMAGE_FETCH.lock() = ("loading".into(), String::new(), String::new());
-    seq
-}
-
-fn image_answer(seq: u64, result: Result<String, String>) {
-    let mut g = IMAGE_FETCH.lock();
-    if IMAGE_SEQ.load(std::sync::atomic::Ordering::SeqCst) != seq {
-        return;
-    }
-    *g = match result {
-        Ok(p) => ("done".into(), p, String::new()),
-        Err(e) => ("error".into(), String::new(), e),
-    };
-}
-
-/// A picture chosen or dropped from disk: used as it is when Qt can show it, otherwise converted
-/// (in the background) to a PNG copy. The answer comes through `image_fetch_state` like a download.
-pub fn prepare_image(path: &str) {
-    let seq = image_request();
-    let path = std::path::PathBuf::from(path);
-    if crate::pictures::readable(&path) {
-        image_answer(seq, Ok(path.to_string_lossy().to_string()));
-        return;
-    }
-    std::thread::spawn(move || {
-        let r = crate::pictures::displayable(&path).map(|p| p.to_string_lossy().to_string());
-        image_answer(seq, r);
-    });
-}
-
-/// File extension for picture data, judged by its first bytes ("" = not a picture we know).
-fn sniff_image(head: &[u8]) -> &'static str {
-    if head.starts_with(&[0x89, b'P', b'N', b'G']) {
-        "png"
-    } else if head.starts_with(&[0xFF, 0xD8, 0xFF]) {
-        "jpg"
-    } else if head.starts_with(b"GIF8") {
-        "gif"
-    } else if head.starts_with(b"BM") {
-        "bmp"
-    } else if head.len() >= 12 && &head[0..4] == b"RIFF" && &head[8..12] == b"WEBP" {
-        "webp"
-    } else if head.len() >= 12 && &head[4..8] == b"ftyp" {
-        // ISO media pictures: AVIF and HEIC/HEIF (judged by the brands listed in the header)
-        let size = (u32::from_be_bytes([head[0], head[1], head[2], head[3]]) as usize).clamp(12, head.len());
-        let brands: Vec<&[u8]> = std::iter::once(&head[8..12]).chain(head[16.min(size)..size].chunks_exact(4)).collect();
-        if brands.iter().any(|b| *b == b"avif" || *b == b"avis") {
-            "avif"
-        } else if brands.iter().any(|b| matches!(*b, b"heic" | b"heix" | b"heim" | b"heis" | b"hevc" | b"hevx" | b"mif1" | b"msf1")) {
-            "heic"
-        } else {
-            ""
-        }
-    } else {
-        let t = String::from_utf8_lossy(head);
-        let t = t.trim_start();
-        if t.starts_with("<svg") || (t.starts_with("<?xml") && t.contains("<svg")) { "svg" } else { "" }
-    }
-}
-
-/// Downloads the picture behind `url` into a scratch folder in the background; the key editor
-/// then uses it like a chosen file (it is copied into the images folder when the sound is saved).
-pub fn fetch_image(url: &str) {
-    let url = url.trim().to_string();
-    let seq = image_request();
-    std::thread::spawn(move || {
-        let result = (|| -> Result<String, String> {
-            if !(url.starts_with("http://") || url.starts_with("https://")) {
-                return Err("That is not a web link.".into());
-            }
-            use std::hash::{Hash, Hasher};
-            let mut h = std::collections::hash_map::DefaultHasher::new();
-            url.hash(&mut h);
-            let dir = std::env::temp_dir().join("easyboard-dropped");
-            let tmp = dir.join(format!("{:016x}.download", h.finish()));
-            fetch_to(&url, &tmp, None)?;
-            let mut head = [0u8; 512];
-            let n = std::fs::File::open(&tmp).and_then(|mut f| f.read(&mut head)).unwrap_or(0);
-            let ext = sniff_image(&head[..n]);
-            if ext.is_empty() {
-                let _ = std::fs::remove_file(&tmp);
-                return Err("That link is not a picture.".into());
-            }
-            let dest = tmp.with_extension(ext);
-            std::fs::rename(&tmp, &dest).map_err(|e| format!("Could not save the picture: {e}"))?;
-            let shown = crate::pictures::displayable(&dest)?;
-            Ok(shown.to_string_lossy().to_string())
-        })();
-        image_answer(seq, result);
-    });
-}
-
-pub fn image_fetch_state() -> String {
-    let g = IMAGE_FETCH.lock();
-    json!({ "state": g.0, "path": g.1, "error": g.2 }).to_string()
 }
 
 // ---- preview (plays through your own output only; uses the direct media link, never the API)

@@ -1,5 +1,6 @@
 import QtQuick
 import QtQuick.Controls
+import EasyBoard
 import QtQuick.Layouts
 
 
@@ -29,7 +30,9 @@ Item {
         height: 24
         visible: shown
         BusyIndicator { anchors.fill: parent; visible: sp.partUrl === ""; running: sp.shown && visible }
-        Loader { anchors.fill: parent; active: sp.shown && sp.partUrl !== ""; source: sp.partUrl }
+        readonly property bool sbx: !!(Window.window && Window.window.sandboxedParts)
+        Loader { anchors.fill: parent; active: sp.shown && sp.partUrl !== "" && !sp.sbx; source: sp.partUrl }
+        SandboxPart { anchors.fill: parent; active: sp.shown && sp.partUrl !== "" && sp.sbx; source: sp.partUrl }
     }
 
     function ink(a) { return Qt.rgba(palette.windowText.r, palette.windowText.g, palette.windowText.b, a) }
@@ -121,12 +124,12 @@ Item {
             id: col
             // the scroll bar takes 12 px from the right when it is shown (only then do the cards change size)
             readonly property bool scrollable: scroll.contentHeight > scroll.height + 0.5
-            x: 32
-            width: Math.min(scroll.width - 64 - (scrollable ? 12 : 0), 1600)
+            x: (Window.window ? Window.window.pageLeft : 32)
+            width: Math.min(scroll.width - (Window.window ? Window.window.pageLeft + Window.window.pageRight : 64) - (scrollable ? 12 : 0), 1600)
             spacing: 14
 
-            Item { Layout.preferredHeight: 14 }
-            Label { style: Window.window && Window.window.textShadow ? Text.Outline : Text.Normal; styleColor: Window.window && Window.window.textShadowColor ? Window.window.textShadowColor : "transparent"; text: qsTr("Sound library"); font.pixelSize: 30; font.weight: Font.Light }
+            Item { Layout.preferredHeight: Window.window && Window.window.newLayout ? 2 : 14 }
+            EbLabel { text: qsTr("Sound library"); font.pixelSize: Window.window && Window.window.newLayout ? 34 : 30; font.weight: Window.window ? Window.window.titleWeight : Font.Medium }
 
             // ---- sub-tabs
             RowLayout {
@@ -166,7 +169,7 @@ Item {
             }
 
             // =================== BROWSE ===================
-            Label { style: Window.window && Window.window.textShadow ? Text.Outline : Text.Normal; styleColor: Window.window && Window.window.textShadowColor ? Window.window.textShadowColor : "transparent"; 
+            EbLabel { 
                 visible: root.tab === "browse"
                 Layout.fillWidth: true
                 font.pixelSize: 17
@@ -177,7 +180,7 @@ Item {
                     : root.st.kind === "trending" ? qsTr("Trending") : qsTr("Sounds")
             }
 
-            Label { style: Window.window && Window.window.textShadow ? Text.Outline : Text.Normal; styleColor: Window.window && Window.window.textShadowColor ? Window.window.textShadowColor : "transparent"; 
+            EbLabel { 
                 Layout.fillWidth: true
                 visible: root.tab === "browse" && (root.busy || root.st.state === "error" || (root.st.state === "done" && root.st.items.length === 0))
                 wrapMode: Text.Wrap
@@ -216,7 +219,7 @@ Item {
                             anchors.margins: 14
                             spacing: 6
 
-                            Text { style: Window.window && Window.window.textShadow ? Text.Outline : Text.Normal; styleColor: Window.window && Window.window.textShadowColor ? Window.window.textShadowColor : "transparent"; 
+                            EbText { 
                                 Layout.fillWidth: true
                                 text: card.modelData.title
                                 wrapMode: Text.Wrap
@@ -226,7 +229,7 @@ Item {
                                 font.weight: Font.DemiBold
                                 color: palette.windowText
                             }
-                            Text { style: Window.window && Window.window.textShadow ? Text.Outline : Text.Normal; styleColor: Window.window && Window.window.textShadowColor ? Window.window.textShadowColor : "transparent"; 
+                            EbText { 
                                 Layout.fillWidth: true
                                 Layout.fillHeight: true
                                 visible: true
@@ -271,10 +274,19 @@ Item {
                                 readonly property string partUrl: Window.window && Window.window.part ? Window.window.part("downloadProgress") : ""
                                 Layout.fillWidth: true
                                 Layout.preferredHeight: item ? Math.max(4, item.implicitHeight) : 4
-                                active: partUrl !== "" && card.modelData.status === "loading"
+                                readonly property bool sbx: !!(Window.window && Window.window.sandboxedParts)
+                                active: partUrl !== "" && card.modelData.status === "loading" && !sbx
                                 visible: active
                                 source: partUrl
                                 Binding { target: dlPart.item; property: "progress"; value: card.modelData.progress; when: dlPart.status === Loader.Ready }
+                            }
+                            SandboxPart {
+                                Layout.fillWidth: true
+                                Layout.preferredHeight: Math.max(4, implicitHeight)
+                                visible: active
+                                active: dlPart.partUrl !== "" && card.modelData.status === "loading" && dlPart.sbx
+                                source: dlPart.partUrl
+                                values: ({ progress: card.modelData.progress })
                             }
                             Rectangle {
                                 Layout.fillWidth: true
@@ -303,7 +315,7 @@ Item {
                 onClicked: root.backend.libMore()
                 Spinner { shown: !!root.st.loadingMore }
             }
-            Label { style: Window.window && Window.window.textShadow ? Text.Outline : Text.Normal; styleColor: Window.window && Window.window.textShadowColor ? Window.window.textShadowColor : "transparent"; 
+            EbLabel { 
                 Layout.fillWidth: true
                 visible: root.tab === "browse" && root.st.state === "done" && root.st.message !== ""
                 wrapMode: Text.Wrap
@@ -312,7 +324,7 @@ Item {
             }
 
             // =================== DOWNLOADED ===================
-            Label { style: Window.window && Window.window.textShadow ? Text.Outline : Text.Normal; styleColor: Window.window && Window.window.textShadowColor ? Window.window.textShadowColor : "transparent"; 
+            EbLabel { 
                 visible: root.tab === "downloaded"
                 Layout.fillWidth: true
                 Layout.topMargin: 4
@@ -320,14 +332,14 @@ Item {
                 font.weight: Font.DemiBold
                 text: qsTr("Downloaded sounds")
             }
-            Label { style: Window.window && Window.window.textShadow ? Text.Outline : Text.Normal; styleColor: Window.window && Window.window.textShadowColor ? Window.window.textShadowColor : "transparent"; 
+            EbLabel { 
                 Layout.fillWidth: true
                 visible: root.tab === "downloaded" && root.dlFiltered.length === 0
                 opacity: 0.6
                 wrapMode: Text.Wrap
                 text: root.dl.length === 0 ? qsTr("Nothing downloaded yet. Sounds you download show up here.") : qsTr("No matches.")
             }
-            Label { style: Window.window && Window.window.textShadow ? Text.Outline : Text.Normal; styleColor: Window.window && Window.window.textShadowColor ? Window.window.textShadowColor : "transparent"; 
+            EbLabel { 
                 Layout.fillWidth: true
                 visible: root.tab === "downloaded" && root.dlError !== ""
                 wrapMode: Text.Wrap
@@ -402,7 +414,7 @@ Item {
                             anchors.margins: 14
                             spacing: 6
 
-                            Text { style: Window.window && Window.window.textShadow ? Text.Outline : Text.Normal; styleColor: Window.window && Window.window.textShadowColor ? Window.window.textShadowColor : "transparent"; 
+                            EbText { 
                                 visible: !dcard.renaming
                                 Layout.fillWidth: true
                                 Layout.rightMargin: 36      // room for the revert button
@@ -422,7 +434,7 @@ Item {
                                 text: dcard.modelData.name
                                 onAccepted: dcard.commitRename()
                             }
-                            Text { style: Window.window && Window.window.textShadow ? Text.Outline : Text.Normal; styleColor: Window.window && Window.window.textShadowColor ? Window.window.textShadowColor : "transparent"; 
+                            EbText { 
                                 Layout.fillWidth: true
                                 Layout.fillHeight: true
                                 text: dcard.modelData.description
@@ -481,14 +493,50 @@ Item {
                 }
             }
 
-            Label { style: Window.window && Window.window.textShadow ? Text.Outline : Text.Normal; styleColor: Window.window && Window.window.textShadowColor ? Window.window.textShadowColor : "transparent"; 
+            // The credit Myinstants' API terms ask for: its logo, "Powered by Myinstants", and that
+            // EasyBoard is not an official app of theirs. One line; clicking it opens their site.
+            RowLayout {
                 Layout.fillWidth: true
-                Layout.topMargin: 6
+                Layout.topMargin: 8
                 visible: root.tab === "browse"
-                wrapMode: Text.Wrap
-                opacity: 0.5
-                font.pixelSize: 12
-                text: qsTr("Sounds come from myinstants.com (through its public API). Downloads are saved in the sounds folder and show up under “Downloaded” when you pick an audio file.")
+                spacing: 0
+                Image {
+                    Layout.preferredWidth: 18
+                    Layout.preferredHeight: 18
+                    Layout.topMargin: 3          // the picture has more room above the button than below it
+                    Layout.rightMargin: 7
+                    source: root.backend ? root.backend.myinstantsLogoUrl() : ""
+                    sourceSize: Qt.size(36, 36)
+                    fillMode: Image.PreserveAspectFit
+                    smooth: true
+                }
+                EbLabel { 
+                    opacity: 0.75
+                    font.pixelSize: 12
+                    text: qsTr("Powered by ")
+                }
+                // the only clickable part: underlined, and brighter under the mouse
+                EbLabel { 
+                    id: creditLink
+                    opacity: creditMouse.containsMouse ? 1 : 0.85
+                    font.pixelSize: 12
+                    font.underline: true
+                    text: "Myinstants"
+                    MouseArea {
+                        id: creditMouse
+                        anchors.fill: parent
+                        hoverEnabled: true
+                        cursorShape: Qt.PointingHandCursor
+                        onClicked: Qt.openUrlExternally("https://www.myinstants.com")
+                    }
+                }
+                EbLabel { 
+                    Layout.fillWidth: true
+                    elide: Text.ElideRight
+                    opacity: 0.75
+                    font.pixelSize: 12
+                    text: qsTr(". EasyBoard is not affiliated with or endorsed by MyInstants.")
+                }
             }
         }
     }

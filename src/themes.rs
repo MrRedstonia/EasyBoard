@@ -11,7 +11,7 @@ use std::{
 };
 
 pub fn themes_dir() -> PathBuf {
-    crate::config::config_dir().join("themes")
+    crate::config::data_dir().join("themes")
 }
 
 /// Marks a built-in theme folder that EasyBoard manages. Delete it to keep your own edits: the
@@ -27,7 +27,8 @@ macro_rules! files {
 /// (folder, [(file, contents)])
 const BUILTIN: &[(&str, &[(&str, &[u8])])] = &[
     ("kitty", files!("kitty": "theme.xml", "Background.qml", "BoardPattern.qml", "paw.svg", "bow.svg", "cat.svg", "bow-pink.svg", "paw-pink.svg", "HeartSpinner.qml", "HeartId.qml")),
-    ("liquid-glass", files!("liquid-glass": "theme.xml", "Blobs.qml", "GlassId.qml")),
+    ("legacy", files!("legacy": "theme.xml", "light.xml")),
+    ("liquid-glass", files!("liquid-glass": "theme.xml", "dark.xml", "translucent.xml", "Blobs.qml", "GlassId.qml", "Glass.qml", "PictureGlass.qml", "glass.frag.qsb", "TileLabel.qml", "Tooltip.qml", "SwitchKnob.qml", "Rim.qml", "Shadow.qml")),
     ("oled", files!("oled": "theme.xml")),
     ("starry-night", files!("starry-night": "theme.xml", "Sky.qml", "moon.svg")),
 ];
@@ -82,6 +83,85 @@ pub fn install_builtins() {
     }
 }
 
+/// Is this usable as a theme id? Lowercase letters, digits, dots, dashes and underscores (3 to 64 characters, starting
+/// with a letter or digit): `liquidglass`, `mrredstonia.liquidglass`, `com.mrredstonia.liquidglass`.
+pub fn valid_id(id: &str) -> bool {
+    (3..=64).contains(&id.len())
+        && id.chars().next().is_some_and(|c| c.is_ascii_lowercase() || c.is_ascii_digit())
+        && id.chars().all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || matches!(c, '.' | '-' | '_'))
+}
+
+/// The id a theme.xml gives itself: None when it has none (allowed: such a theme is named by its folder), or why the one
+/// it has can't be used.
+fn id_of(root: roxmltree::Node) -> Result<Option<String>, String> {
+    match root.attribute("id").map(str::trim) {
+        None | Some("") => Ok(None),
+        Some(id) if !valid_id(id) => Err(format!("The theme's id \"{id}\" is not usable: use 3 to 64 lowercase letters, digits, dots, dashes or underscores, like \"yourname.themename\".")),
+        Some(id) => Ok(Some(id.to_string())),
+    }
+}
+
+/// The folder name for a theme without an id: the folder it was packed in (or the file's name), made safe.
+fn fallback_folder(prefix: &Path, file: &Path) -> String {
+    let name = prefix
+        .file_name()
+        .map(|n| n.to_string_lossy().into_owned())
+        .or_else(|| file.file_stem().map(|n| n.to_string_lossy().into_owned()))
+        .unwrap_or_else(|| "theme".into());
+    let name: String = name.chars().map(|c| if c.is_alphanumeric() || c == '-' || c == '_' || c == ' ' { c } else { '-' }).collect();
+    let name = name.trim().trim_start_matches('.').to_string();
+    if name.is_empty() { "theme".into() } else { name }
+}
+
+/// The folder of the installed theme with this id, if there is one.
+fn installed_with_id(base: &Path, id: &str) -> Option<PathBuf> {
+    // (folders starting with a dot are being installed, not installed)
+    fs::read_dir(base).ok()?.flatten().map(|e| e.path()).filter(|p| p.is_dir() && !p.file_name().is_some_and(|n| n.to_string_lossy().starts_with('.'))).find(|p| {
+        fs::read_to_string(p.join("theme.xml"))
+            .ok()
+            .and_then(|t| roxmltree::Document::parse(t.trim_start_matches('\u{feff}')).ok().map(|d| d.root_element().attribute("id").map(str::trim) == Some(id)))
+            .unwrap_or(false)
+    })
+}
+
+/// Where an installed theme goes. With an id: the folder of the installed theme with the same id (it is replaced), or a
+/// new folder named after the id. Without one: the folder named after where it came from, replaced if a theme without
+/// an id is already there (the older way); a built-in theme or one that has an id is never replaced that way.
+/// (the folder, whether it replaces one)
+fn plan_install(base: &Path, id: Option<&str>, fallback: &str) -> Result<(PathBuf, bool), String> {
+    let has_id = |dir: &Path| -> bool {
+        fs::read_to_string(dir.join("theme.xml"))
+            .ok()
+            .and_then(|t| roxmltree::Document::parse(t.trim_start_matches('\u{feff}')).ok().map(|d| d.root_element().attribute("id").is_some_and(|i| !i.trim().is_empty())))
+            .unwrap_or(false)
+    };
+    let name = match id {
+        Some(id) => {
+            if let Some(dir) = installed_with_id(base, id) {
+                if is_builtin(&dir) {
+                    return Err("That id belongs to one of EasyBoard's built-in themes, which can't be replaced. The theme's maker needs to choose its own id.".into());
+                }
+                return Ok((dir, true));
+            }
+            id
+        }
+        None => {
+            let dir = base.join(fallback);
+            if dir.is_dir() && !is_builtin(&dir) && !has_id(&dir) {
+                return Ok((dir, true));
+            }
+            fallback
+        }
+    };
+    let mut dir = base.join(name);
+    let mut n = 2;
+    while dir.exists() {
+        dir = base.join(format!("{name}-{n}"));
+        n += 1;
+    }
+    Ok((dir, false))
+}
+
 fn is_builtin(dir: &Path) -> bool {
     dir.join(MARKER).exists()
 }
@@ -101,8 +181,272 @@ fn inside(dir: &Path, rel: &str) -> Option<PathBuf> {
     p.exists().then_some(p)
 }
 
-fn read_xml(dir: &Path) -> Result<String, String> {
-    fs::read_to_string(dir.join("theme.xml")).map_err(|e| format!("theme.xml: {e}"))
+/// The style chosen for each theme (theme id -> style id), set from the settings.
+static STYLES: Mutex<Option<HashMap<String, String>>> = Mutex::new(None);
+
+pub fn set_styles(map: HashMap<String, String>) {
+    *STYLES.lock() = Some(map);
+}
+
+pub fn set_style(theme: &str, style: &str) {
+    STYLES.lock().get_or_insert_with(HashMap::new).insert(theme.to_string(), style.to_string());
+}
+
+fn chosen_style(theme: &str) -> String {
+    STYLES.lock().as_ref().and_then(|m| m.get(theme).cloned()).unwrap_or_default()
+}
+
+/// A bit of XML kept as a tree, so a style can be laid over the theme (themes use attributes only).
+struct Node {
+    tag: String,
+    attrs: Vec<(String, String)>,
+    children: Vec<Node>,
+}
+
+impl Node {
+    fn from(n: roxmltree::Node) -> Node {
+        Node {
+            tag: n.tag_name().name().to_string(),
+            attrs: n.attributes().map(|a| (a.name().to_string(), a.value().to_string())).collect(),
+            children: n.children().filter(|c| c.is_element()).map(Node::from).collect(),
+        }
+    }
+    fn set(&mut self, k: &str, v: &str) {
+        match self.attrs.iter_mut().find(|(n, _)| n == k) {
+            Some(a) => a.1 = v.to_string(),
+            None => self.attrs.push((k.to_string(), v.to_string())),
+        }
+    }
+    fn get(&self, k: &str) -> Option<&str> {
+        self.attrs.iter().find(|(n, _)| n == k).map(|(_, v)| v.as_str())
+    }
+    /// Lays `over` on this one: its attributes win, elements with the same tag (and the same name / area /
+    /// part, for the ones that come in several) are merged, others are added. `<element>` entries replace
+    /// the theme's own.
+    fn merge(&mut self, over: &Node) {
+        for (k, v) in &over.attrs {
+            self.set(k, v);
+        }
+        let mut cleared_elements = false;
+        for oc in over.children.iter().filter(|c| c.tag != "styles") {
+            let key = match oc.tag.as_str() {
+                "tilecolor" | "icon" => Some("name"),
+                "order" => Some("area"),
+                "replace" => Some("part"),
+                "hide" => Some("element"),
+                _ => None,
+            };
+            if oc.tag == "element" {
+                if !cleared_elements {
+                    self.children.retain(|c| c.tag != "element");
+                    cleared_elements = true;
+                }
+                self.children.push(Node { tag: oc.tag.clone(), attrs: oc.attrs.clone(), children: Vec::new() });
+                continue;
+            }
+            let same = |c: &Node| c.tag == oc.tag && key.map_or(true, |k| c.get(k) == oc.get(k));
+            match self.children.iter_mut().find(|c| same(c)) {
+                Some(base) => base.merge(oc),
+                None => self.children.push(Node { tag: oc.tag.clone(), attrs: oc.attrs.clone(), children: oc.children.iter().map(|c| Node { tag: c.tag.clone(), attrs: c.attrs.clone(), children: Vec::new() }).collect() }),
+            }
+        }
+    }
+    fn write(&self, out: &mut String) {
+        let esc = |v: &str| v.replace('&', "&amp;").replace('<', "&lt;").replace('>', "&gt;").replace('"', "&quot;");
+        out.push('<');
+        out.push_str(&self.tag);
+        for (k, v) in &self.attrs {
+            out.push_str(&format!(" {k}=\"{}\"", esc(v)));
+        }
+        if self.children.is_empty() {
+            out.push_str("/>");
+        } else {
+            out.push('>');
+            for c in &self.children {
+                c.write(out);
+            }
+            out.push_str(&format!("</{}>", self.tag));
+        }
+    }
+}
+
+/// The styles a theme offers: (id, name, file). The first one is the default; one without a `file` is
+/// theme.xml itself. See THEMES.md ("Styles").
+fn styles_in(root: roxmltree::Node) -> Vec<(String, String, Option<String>)> {
+    root.children()
+        .filter(|n| n.has_tag_name("styles"))
+        .flat_map(|v| v.children().filter(|n| n.has_tag_name("style")).collect::<Vec<_>>())
+        .filter_map(|n| {
+            let id = n.attribute("id")?.trim().to_string();
+            let name = n.attribute("name").unwrap_or(&id).to_string();
+            (!id.is_empty()).then(|| (id, name, n.attribute("file").map(|f| f.to_string())))
+        })
+        .collect()
+}
+
+/// theme.xml, with the chosen style laid over it (`style` "" or unknown: the first one).
+fn read_xml(dir: &Path, style: &str) -> Result<String, String> {
+    let text = fs::read_to_string(dir.join("theme.xml")).map_err(|e| format!("theme.xml: {e}"))?;
+    let Ok(doc) = roxmltree::Document::parse(&text) else { return Ok(text) };
+    let root = doc.root_element();
+    let styles = styles_in(root);
+    let Some(entry) = styles.iter().find(|(id, _, _)| id == style).or(styles.first()) else { return Ok(text) };
+    let Some(file) = entry.2.as_deref().and_then(|f| inside(dir, f)) else { return Ok(text) };
+    let over_text = fs::read_to_string(&file).map_err(|e| format!("{}: {e}", file.display()))?;
+    let over_doc = roxmltree::Document::parse(&over_text).map_err(|e| format!("{}: {e}", file.display()))?;
+    let mut base = Node::from(root);
+    base.merge(&Node::from(over_doc.root_element()));
+    let mut out = String::from("<?xml version=\"1.0\" encoding=\"UTF-8\"?>");
+    base.write(&mut out);
+    Ok(out)
+}
+
+/// A theme turning the sandbox off: `<sandbox enabled="false" reason="..."/>` (the old
+/// `<javascript reason="...">` still gives the reason). (opted out, the author's reason)
+fn sandbox_opt_out(root: roxmltree::Node) -> (bool, String) {
+    let sb = root.children().find(|n| n.has_tag_name("sandbox"));
+    let off = sb.and_then(|n| n.attribute("enabled")).map(|v| v.trim().eq_ignore_ascii_case("false")).unwrap_or(false);
+    let reason = sb
+        .and_then(|n| n.attribute("reason"))
+        .or_else(|| root.children().find(|n| n.has_tag_name("javascript")).and_then(|n| n.attribute("reason")))
+        .map(str::trim)
+        .unwrap_or("")
+        .to_string();
+    (off, reason)
+}
+
+/// Things in a theme's code that the sandbox cannot make harmless, because they belong to the language
+/// itself (the second engine has no way to take them away): opening links or programs, quitting the app,
+/// running code built from text, reaching the global object, opening windows. A sandboxed theme that uses
+/// one is not run; the author can turn the sandbox off instead (and the user is told).
+const SANDBOX_FORBIDDEN: &[(&str, &str)] = &[
+    ("openUrlExternally", "opens links or programs"),
+    ("Qt.quit", "quits the app"),
+    ("Qt.exit", "quits the app"),
+    ("Qt.include", "loads code by name"),
+    ("Qt.application", "reads the app's state"),
+    ("Qt.platform", "reads the system's state"),
+    ("createQmlObject", "builds code from text"),
+    ("createComponent", "loads code by name"),
+    ("eval(", "runs code built from text"),
+    ("Function(", "runs code built from text"),
+    ("globalThis", "reaches the global object"),
+    ("WorkerScript", "starts scripts of its own"),
+    ("ApplicationWindow", "opens windows"),
+];
+
+fn is_ident(c: char) -> bool {
+    c.is_alphanumeric() || c == '_' || c == '$'
+}
+
+/// The code of a QML/JS file without its comments and with the insides of its strings blanked out
+/// (what is said in a comment or a text can't do anything).
+fn code_only(text: &str) -> String {
+    let c: Vec<char> = text.chars().collect();
+    let mut out = String::with_capacity(text.len());
+    let mut i = 0;
+    while i < c.len() {
+        match c[i] {
+            '/' if c.get(i + 1) == Some(&'/') => {
+                while i < c.len() && c[i] != '\n' { i += 1; }
+            }
+            '/' if c.get(i + 1) == Some(&'*') => {
+                i += 2;
+                while i + 1 < c.len() && !(c[i] == '*' && c[i + 1] == '/') {
+                    if c[i] == '\n' { out.push('\n'); }
+                    i += 1;
+                }
+                i += 2;
+                out.push(' ');
+            }
+            q @ ('"' | '\'' | '`') => {
+                out.push(q);
+                i += 1;
+                while i < c.len() && c[i] != q {
+                    if c[i] == '\\' { i += 1; }
+                    if c.get(i) == Some(&'\n') { out.push('\n'); }
+                    i += 1;
+                }
+                out.push(q);
+                i += 1;
+            }
+            ch => { out.push(ch); i += 1; }
+        }
+    }
+    out
+}
+
+/// Everything in one file's code that the sandbox can't allow, as "file:line uses X (it ...)". (A scan of the text:
+/// it catches honest mistakes and lazy attacks; the sandbox itself is what keeps files, the network and the app out of
+/// reach.) Whole words only: `retrieval(` or `myFunction(` are fine.
+fn code_problems(name: &str, raw: &str) -> Vec<String> {
+    let text = code_only(raw);
+    let chars: Vec<char> = text.chars().collect();
+    let line_of = |idx: usize| 1 + chars[..idx.min(chars.len())].iter().filter(|c| **c == '\n').count();
+    let mut out = Vec::new();
+    let starts_at = |i: usize, w: &str| w.chars().enumerate().all(|(k, ch)| chars.get(i + k) == Some(&ch));
+    let mut i = 0;
+    while i < chars.len() {
+        let before_ok = i == 0 || !is_ident(chars[i - 1]);
+        if before_ok {
+            for (word, why) in SANDBOX_FORBIDDEN {
+                if starts_at(i, word) && (word.ends_with('(') || chars.get(i + word.chars().count()).map_or(true, |c| !is_ident(*c))) {
+                    out.push(format!("{name}:{} uses {} (it {why})", line_of(i), word.trim_end_matches('(')));
+                }
+            }
+            // `Qt` is only fine when a member is read straight from it (Qt.rgba, Qt.alpha, ...): anything else
+            // (`var q = Qt`, `Qt[...]`) could be used to reach the members above under another name.
+            if chars[i] == 'Q' && starts_at(i, "Qt") && chars.get(i + 2).map_or(true, |c| !is_ident(*c)) && !(i > 0 && chars[i - 1] == '.') {
+                let mut j = i + 2;
+                while j < chars.len() && chars[j].is_whitespace() { j += 1; }
+                if j < chars.len() && chars[j] != '.' {
+                    out.push(format!("{name}:{} uses Qt as a value (it could be used to reach what the sandbox blocks)", line_of(i)));
+                }
+            }
+            // a `Window { ... }` item opens a window of its own
+            if chars[i] == 'W' && starts_at(i, "Window") && !(i > 0 && chars[i - 1] == '.') && chars.get(i + 6).map_or(true, |c| !is_ident(*c)) {
+                let mut j = i + 6;
+                while j < chars.len() && chars[j].is_whitespace() { j += 1; }
+                if j < chars.len() && chars[j] == '{' {
+                    out.push(format!("{name}:{} opens a window (a Window {{ }} item)", line_of(i)));
+                }
+            }
+        }
+        i += 1;
+    }
+    out
+}
+
+/// All the problems in a theme folder's code (see `code_problems`); empty when it is fine for the sandbox.
+fn sandbox_problems(dir: &Path) -> Vec<String> {
+    fn scan(dir: &Path, root: &Path, depth: u32, out: &mut Vec<String>) {
+        let Ok(rd) = fs::read_dir(dir) else { return };
+        let mut entries: Vec<_> = rd.flatten().map(|e| e.path()).collect();
+        entries.sort();
+        for p in entries {
+            if p.is_dir() {
+                if depth < 8 {
+                    scan(&p, root, depth + 1, out);
+                }
+                continue;
+            }
+            let ext = p.extension().and_then(|x| x.to_str()).unwrap_or("").to_ascii_lowercase();
+            if !["qml", "js", "mjs"].contains(&ext.as_str()) {
+                continue;
+            }
+            let Ok(text) = fs::read_to_string(&p) else { continue };
+            let name = p.strip_prefix(root).unwrap_or(&p).to_string_lossy().replace('\\', "/");
+            out.extend(code_problems(&name, &text));
+        }
+    }
+    let mut out = Vec::new();
+    scan(dir, dir, 0, &mut out);
+    out
+}
+
+/// Why a sandboxed theme's code is refused, or None (the first problem).
+fn sandbox_violation(dir: &Path) -> Option<String> {
+    sandbox_problems(dir).into_iter().next()
 }
 
 /// True when a theme folder has code of its own: QML or JavaScript files (QML files run JavaScript too).
@@ -134,13 +478,16 @@ pub fn list() -> Vec<Value> {
         if !dir.is_dir() {
             continue;
         }
-        let Ok(text) = read_xml(&dir) else { continue };
+        let id = e.file_name().to_string_lossy().into_owned();
+        let chosen = chosen_style(&id);
+        let Ok(text) = read_xml(&dir, &chosen) else { continue };
         let Ok(doc) = roxmltree::Document::parse(&text) else { continue };
         let root = doc.root_element();
         if root.tag_name().name() != "theme" {
             continue;
         }
-        let id = e.file_name().to_string_lossy().into_owned();
+        let styles = styles_in(root);
+        let current = styles.iter().find(|(v, _, _)| *v == chosen).or(styles.first()).map(|(v, _, _)| v.clone()).unwrap_or_default();
         let colors = root.children().find(|n| n.has_tag_name("colors"));
         let c = |k: &str| colors.and_then(|n| n.attribute(k)).unwrap_or("").to_string();
         let preview = root
@@ -156,20 +503,19 @@ pub fn list() -> Vec<Value> {
             "description": root.attribute("description").unwrap_or(""),
             "version": root.attribute("version").unwrap_or(""),
             "builtin": is_builtin(&dir),
-            "js": !is_builtin(&dir) && has_code(&dir),
-            "jsReason": root
-                .children()
-                .find(|n| n.has_tag_name("javascript"))
-                .and_then(|n| n.attribute("reason"))
-                .map(str::trim)
-                .unwrap_or(""),
+            // code that runs outside the sandbox (a theme you added that turned it off)
+            "unsandboxed": !is_builtin(&dir) && has_code(&dir) && sandbox_opt_out(root).0,
+            "unsandboxedReason": sandbox_opt_out(root).1,
+            "blocked": if !is_builtin(&dir) && has_code(&dir) && !sandbox_opt_out(root).0 { sandbox_violation(&dir).unwrap_or_default() } else { String::new() },
             "window": c("window"),
             "accent": c("accent"),
             "text": c("text"),
             "preview": preview,
+            "styles": styles.iter().map(|(v, n, _)| json!({ "id": v, "name": n })).collect::<Vec<_>>(),
+            "style": current,
         }));
     }
-    out.sort_by_key(|v| (!v["builtin"].as_bool().unwrap_or(false), v["name"].as_str().unwrap_or("").to_lowercase()));
+    out.sort_by_key(|v| (!v["builtin"].as_bool().unwrap_or(false), v["id"] == "legacy", v["name"].as_str().unwrap_or("").to_lowercase()));
     out
 }
 
@@ -191,7 +537,7 @@ pub fn load(id: &str) -> Result<Value, String> {
         return Ok(Value::Null);
     }
     let dir = themes_dir().join(id);
-    let text = read_xml(&dir)?;
+    let text = read_xml(&dir, &chosen_style(id))?;
     let doc = roxmltree::Document::parse(&text).map_err(|e| format!("theme.xml: {e}"))?;
     let root = doc.root_element();
     if root.tag_name().name() != "theme" {
@@ -214,6 +560,7 @@ pub fn load(id: &str) -> Result<Value, String> {
 
     let font = attrs("font");
     let bg = attrs("background");
+    let win = attrs("window");
     let side = attrs("sidebar");
     let layout = attrs("layout");
     let anim = attrs("animations");
@@ -252,6 +599,24 @@ pub fn load(id: &str) -> Result<Value, String> {
         })
         .collect();
 
+    // Sandboxed (not built in, has code, did not opt out): its parts (<element>, <replace>) run in the second QML
+    // engine. Code the sandbox can't make harmless is not run at all: the parts are left out and the reason goes
+    // to the Themes page.
+    let builtin = is_builtin(&dir);
+    let sandboxed = !builtin && has_code(&dir) && !sandbox_opt_out(root).0;
+    let mut blocked = String::new();
+    let (mut elements, mut parts) = (elements, parts);
+    if sandboxed {
+        if let Some(why) = sandbox_violation(&dir) {
+            log::warn!("theme '{}': its code is not run in the sandbox: {why} (turn the sandbox off in theme.xml, or fix it; `easyboard --check-theme` lists everything)", dir.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default());
+            blocked = format!("Not run: {why}.");
+        }
+        if !blocked.is_empty() {
+            elements.clear();
+            parts.clear();
+        }
+    }
+
     // sound tiles: <tiles .../> and one <tilecolor name="red" primary=".." secondary=".." .../> per color
     let tiles = attrs("tiles");
     let tile_glyph_url = url_of(tiles.get("glyphFile").and_then(|v| v.as_str()));
@@ -280,28 +645,6 @@ pub fn load(id: &str) -> Result<Value, String> {
         }
     }
 
-    // <glass blur=".." tint=".." rim=".." highlight=".." saturation=".." brightness=".."/>
-    let glass = child("glass").map(|_| {
-        let g = attrs("glass");
-        let gs = |k: &str, d: &str| g.get(k).and_then(|v| v.as_str()).unwrap_or(d).to_string();
-        json!({
-            "blur": num(&g, "blur", 0.8).clamp(0.0, 1.0),
-            "tint": gs("tint", "#26ffffff"),
-            "rim": gs("rim", "#80ffffff"),
-            "highlight": gs("highlight", "#33ffffff"),
-            "saturation": num(&g, "saturation", 0.3).clamp(-1.0, 1.0),
-            "brightness": num(&g, "brightness", 0.0).clamp(-1.0, 1.0),
-            "lens": num(&g, "lens", 1.0).clamp(1.0, 1.5),
-            // clear glass: a band this wide (px) along the edge bends what's behind (0 = none)
-            "refraction": num(&g, "refraction", 0.0).clamp(0.0, 60.0),
-            // how far it bends (what is read into the band, relative to its size: < 1 pulls in from outside)
-            "edgeScale": num(&g, "edgeScale", 0.85).clamp(0.5, 1.0),
-            "edgeBrightness": num(&g, "edgeBrightness", 0.08).clamp(-1.0, 1.0),
-            "edgeSaturation": num(&g, "edgeSaturation", 0.5).clamp(-1.0, 1.0),
-            "shade": gs("shade", "#00000000"),
-        })
-    });
-
     let bg_s = |k: &str| bg.get(k).and_then(|v| v.as_str()).unwrap_or("").to_string();
     let side_s = |k: &str, d: &str| side.get(k).and_then(|v| v.as_str()).unwrap_or(d).to_string();
     Ok(json!({
@@ -314,6 +657,8 @@ pub fn load(id: &str) -> Result<Value, String> {
             "family": font.get("family").and_then(|v| v.as_str()).unwrap_or(""),
             "url": url_of(font.get("file").and_then(|v| v.as_str())),
             "size": num(&font, "size", 0.0),
+            // weight of the page titles (100..900; 0 = a light 300, as in EasyBoard 0.3)
+            "titleWeight": num(&font, "titleWeight", 0.0).clamp(0.0, 900.0),
         },
         "background": {
             "color": bg_s("color"),
@@ -323,6 +668,13 @@ pub fn load(id: &str) -> Result<Value, String> {
             "opacity": num(&bg, "opacity", 1.0).clamp(0.0, 1.0),
             "brightness": num(&bg, "brightness", 1.0).clamp(0.0, 2.0),
             "textShadow": bg_s("textShadow") == "true",
+        },
+        "window": {
+            // true: the system blurs what is behind the window (where it can), and the window's own background
+            // gets see-through (`opacity`); where it can't, the window stays solid
+            "blur": win.get("blur").and_then(|v| v.as_str()) == Some("true"),
+            // how solid the window's background color is while the system blurs behind it (0 = clear .. 1 = solid)
+            "opacity": num(&win, "opacity", 0.6).clamp(0.0, 1.0),
         },
         "sidebar": {
             // "left", "right", or "bottom": a floating dock of round buttons along the bottom
@@ -341,6 +693,8 @@ pub fn load(id: &str) -> Result<Value, String> {
             "tooltips": side_s("tooltips", "true") != "false",
             // false: never page names next to the icons (the sidebar / dock stays collapsed)
             "labels": side_s("labels", "true") != "false",
+            // below: (with position="bottom") each dock button has its page's name under the icon, like iOS's tab bar
+            "labelsBelow": side_s("labels", "true") == "below",
             // dock: the open page's circle slides over to the clicked one, like a drop of liquid
             "slide": side_s("slide", "false") == "true",
             "width": num(&side, "width", 50.0).clamp(40.0, 120.0),
@@ -350,10 +704,20 @@ pub fn load(id: &str) -> Result<Value, String> {
         },
         "layout": {
             "radius": num(&layout, "radius", -1.0),
+            // corners of the window itself (-1 = EasyBoard's own 12; 0 = square)
+            "windowRadius": num(&layout, "windowRadius", -1.0).clamp(-1.0, 40.0),
+            // "modern": the new look's layout (floating sidebar and one spacing everywhere); default "classic" (EasyBoard 0.3's)
+            "design": if layout.get("design").and_then(|v| v.as_str()) == Some("modern") { "modern" } else { "classic" },
             // "center": the Soundboard's search field sits in the middle of the header
             "search": layout.get("search").and_then(|v| v.as_str()).unwrap_or(""),
             // "dock": Loop / Stop sit in the bottom-left corner, next to the dock
             "boardButtons": layout.get("boardButtons").and_then(|v| v.as_str()).unwrap_or(""),
+            // "dock": the Sound editor's Preview / Reset / Loop / format / Save buttons sit on both sides of the dock
+            "editorButtons": layout.get("editorButtons").and_then(|v| v.as_str()).unwrap_or(""),
+            // gap between the round buttons of boardButtons="dock" (default 24)
+            "dockButtonGap": num(&layout, "dockButtonGap", 24.0).clamp(0.0, 60.0),
+            // Loop / Stop under the board: "text" (default: the words) or "glyph" (the two icons)
+            "boardButtonStyle": if layout.get("boardButtonStyle").and_then(|v| v.as_str()) == Some("glyph") { "glyph" } else { "text" },
             // Sound editor / App routing: "full" width (or a maximum in pixels; default 920), and
             // "left" (default) or "center" when narrower than the page
             "pageWidth": layout.get("pageWidth").and_then(|v| v.as_str()).unwrap_or(""),
@@ -362,13 +726,36 @@ pub fn load(id: &str) -> Result<Value, String> {
         // <controls radius="..."/>: corner radius of buttons, drop-downs and fields (999 = fully round)
         "controls": {
             "radius": num(&attrs("controls"), "radius", -1.0),
-            // frosted glass under buttons, drop-downs and fields (needs <glass>)
-            "glass": attrs("controls").get("glass").and_then(|v| v.as_str()) == Some("true"),
+            // the theme's surface part (<replace part="surface">) under buttons, drop-downs and fields too
+            "surface": attrs("controls").get("surface").and_then(|v| v.as_str()) == Some("true"),
+            // false: no borders on controls, boxes and menus, and none on focus / selection / open
+            "borders": attrs("controls").get("borders").and_then(|v| v.as_str()) != Some("false"),
             // grow under the mouse / sink when pressed (1 = off)
+            // the on / off switch: its track (0 = EasyBoard's 44 x 24) and the knob's width at rest (0 = round)
+            "switchWidth": num(&attrs("controls"), "switchWidth", 0.0).clamp(0.0, 90.0),
+            "switchHeight": num(&attrs("controls"), "switchHeight", 0.0).clamp(0.0, 44.0),
+            "switchKnobWidth": num(&attrs("controls"), "switchKnobWidth", 0.0).clamp(0.0, 70.0),
             "hoverScale": num(&attrs("controls"), "hoverScale", 1.0).clamp(1.0, 1.2),
             "pressScale": num(&attrs("controls"), "pressScale", 1.0).clamp(0.8, 1.0),
             // menus fade and scale in when they open
             "menuAnimation": attrs("controls").get("menuAnimation").and_then(|v| v.as_str()) == Some("true"),
+            // how the Colors button shows hidden colors: "dots" (default) or "border" (colored outline)
+            "hiddenColors": if attrs("controls").get("hiddenColors").and_then(|v| v.as_str()) == Some("border") { "border" } else { "dots" },
+        },
+        // <audio levels="lazy|accurate"/>: how often a theme's `soundLevel` updates (10 times a second, or every ~16 ms)
+        "audio": {
+            "levels": if attrs("audio").get("levels").and_then(|v| v.as_str()).is_some_and(|v| v.trim().eq_ignore_ascii_case("accurate")) { "accurate" } else { "lazy" },
+        },
+        // <frost blur="0.5" tint="#26ffffff" saturation="0.15" brightness="0" rim="#33ffffff"/>: EasyBoard's own frosted
+        // surface (what is behind is blurred, then tinted), under the same surfaces a theme's `surface` part would go
+        // under. Needs no code, so it works with the sandbox on. A theme's own `surface` part wins over it.
+        "frost": {
+            "on": child("frost").is_some() && attrs("frost").get("enabled").and_then(|v| v.as_str()) != Some("false"),
+            "blur": num(&attrs("frost"), "blur", 0.5).clamp(0.0, 1.0),
+            "tint": attrs("frost").get("tint").and_then(|v| v.as_str()).unwrap_or(""),
+            "saturation": num(&attrs("frost"), "saturation", 0.15).clamp(-1.0, 1.0),
+            "brightness": num(&attrs("frost"), "brightness", 0.0).clamp(-1.0, 1.0),
+            "rim": attrs("frost").get("rim").and_then(|v| v.as_str()).unwrap_or(""),
         },
         // <depth shadow="0.3" sheen="0.3"/>: soft shadows under tiles, boxes, buttons and the dock, and a
         // light sheen on top of them, for a raised, 3D look
@@ -380,14 +767,19 @@ pub fn load(id: &str) -> Result<Value, String> {
         },
         "tiles": {
             "radius": num(&tiles, "radius", -1.0),
+            // "inset" (default): a square picture with a margin; "cover": the picture fills the top and
+            // the sides and fades out towards the name
+            "pictureStyle": if tiles.get("pictureStyle").and_then(|v| v.as_str()) == Some("cover") { "cover" } else { "inset" },
+            // the first tile: "solid" (default) or "dashed" outline
+            "addStyle": if tiles.get("addStyle").and_then(|v| v.as_str()) == Some("dashed") { "dashed" } else { "solid" },
             "glyph": tiles.get("glyph").and_then(|v| v.as_str()).unwrap_or(""),
             "glyphUrl": tile_glyph_url,
             "glyphSize": num(&tiles, "glyphSize", 0.0),
             "glyphOpacity": num(&tiles, "glyphOpacity", -1.0),
             // every tile in the theme's "default" tile color, whatever color the sound has
             "uniform": tiles.get("uniform").and_then(|v| v.as_str()) == Some("true"),
-            // glass under each tile too (needs <glass>)
-            "glass": tiles.get("glass").and_then(|v| v.as_str()) == Some("true"),
+            // the theme's surface part under each tile too
+            "surface": tiles.get("surface").and_then(|v| v.as_str()) == Some("true"),
             // "left" (default) or "center": where the columns of tiles sit in the Soundboard's box
             // tile width in pixels (0 = the usual 190); pictures="false": no picture square, just the name;
             // ids="false": never show the sound IDs on tiles
@@ -396,6 +788,8 @@ pub fn load(id: &str) -> Result<Value, String> {
             "ids": tiles.get("ids").and_then(|v| v.as_str()) != Some("false"),
             "align": if tiles.get("align").and_then(|v| v.as_str()) == Some("center") { "center" } else { "left" },
             "hoverScale": num(&tiles, "hoverScale", 1.0).clamp(1.0, 1.3),
+            // when a GIF on a tile plays: "playing" (default: while its sound plays), "always", "hover" or "never"
+            "gifs": match tiles.get("gifs").and_then(|v| v.as_str()) { Some(m @ ("always" | "hover" | "never")) => m, _ => "playing" },
             "editButton": tiles.get("editButton").and_then(|v| v.as_str()) != Some("false"),
             // the round select button in the corner shows on hover (it still shows while selecting)
             "selectButton": tiles.get("selectButton").and_then(|v| v.as_str()) != Some("false"),
@@ -407,15 +801,16 @@ pub fn load(id: &str) -> Result<Value, String> {
         "hide": hide,
         "elements": elements,
         "parts": parts,
-        "glass": glass,
+        "sandboxed": sandboxed,
+        "blocked": blocked,
     }))
 }
 
 /// Installs a theme from a zip file (theme.xml at the top, or inside one folder). A theme with the
 /// same folder name is replaced. Returns the theme's id.
 fn open_zip(path: &Path) -> Result<zip::ZipArchive<fs::File>, String> {
-    let file = fs::File::open(path).map_err(|e| format!("Could not open the zip file: {e}"))?;
-    zip::ZipArchive::new(file).map_err(|_| "That is not a zip file.".to_string())
+    let file = fs::File::open(path).map_err(|e| format!("Could not open the theme file: {e}"))?;
+    zip::ZipArchive::new(file).map_err(|_| "That is not a theme file (.ebtheme or .zip).".to_string())
 }
 
 /// Where theme.xml is in a theme zip: "" (top level) or "folder/".
@@ -431,7 +826,7 @@ fn zip_prefix(zip: &mut zip::ZipArchive<fs::File>) -> Result<PathBuf, String> {
             }
         }
     }
-    prefix.ok_or_else(|| "The zip file has no theme.xml.".to_string())
+    prefix.ok_or_else(|| "The theme file has no theme.xml.".to_string())
 }
 
 /// What a theme zip is, read without installing it: {name, author, js, jsReason}. `js`: it has QML or
@@ -451,72 +846,172 @@ pub fn inspect_zip(path: &Path) -> Result<Value, String> {
     }
     let mut text = String::new();
     zip.by_name(&prefix.join("theme.xml").to_string_lossy().replace('\\', "/"))
-        .map_err(|_| "The zip file has no theme.xml.".to_string())?
+        .map_err(|_| "The theme file has no theme.xml.".to_string())?
         .read_to_string(&mut text)
         .map_err(|e| format!("theme.xml: {e}"))?;
     let doc = roxmltree::Document::parse(text.trim_start_matches('\u{feff}')).map_err(|e| format!("theme.xml: {e}"))?;
     let root = doc.root_element();
     let fallback = prefix.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
+    let id = id_of(root)?;
+    // an installed theme with the same id (or, without one, the same folder name) is replaced by this one
+    let (_, replaces) = plan_install(&themes_dir(), id.as_deref(), &fallback_folder(&prefix, path))?;
     Ok(json!({
+        "id": id.unwrap_or_default(),
+        "replaces": replaces,
         "name": root.attribute("name").map(str::to_string).unwrap_or(fallback),
         "author": root.attribute("author").unwrap_or(""),
-        "js": js,
-        "jsReason": root.children().find(|n| n.has_tag_name("javascript")).and_then(|n| n.attribute("reason")).map(str::trim).unwrap_or(""),
+        // code that would run outside the sandbox, so EasyBoard asks before installing it
+        "unsandboxed": js && sandbox_opt_out(root).0,
+        "unsandboxedReason": sandbox_opt_out(root).1,
     }))
 }
 
-pub fn install_zip(path: &Path) -> Result<String, String> {
-    let mut zip = open_zip(path)?;
-    let prefix = zip_prefix(&mut zip)?;
-    let id = prefix
-        .file_name()
-        .map(|n| n.to_string_lossy().into_owned())
-        .or_else(|| path.file_stem().map(|n| n.to_string_lossy().into_owned()))
-        .unwrap_or_else(|| "theme".into());
-    let id: String = id.chars().map(|c| if c.is_alphanumeric() || c == '-' || c == '_' || c == ' ' { c } else { '-' }).collect();
-    let id = id.trim().to_string();
-    if id.is_empty() || id.starts_with('.') {
-        return Err("The theme folder name is not usable.".into());
-    }
-
-    // unpack next to the themes, then swap it in
-    let base = themes_dir();
-    fs::create_dir_all(&base).map_err(|e| e.to_string())?;
-    let tmp = base.join(format!(".installing-{id}"));
-    let _ = fs::remove_dir_all(&tmp);
-    let result = (|| -> Result<(), String> {
-        for i in 0..zip.len() {
-            let mut f = zip.by_index(i).map_err(|e| e.to_string())?;
-            // enclosed_name refuses "../" and absolute paths, so nothing lands outside the folder
-            let Some(name) = f.enclosed_name() else { continue };
-            let Ok(rel) = name.strip_prefix(&prefix) else { continue };
-            if rel.as_os_str().is_empty() {
-                continue;
+/// Unpacks what is under `prefix` in a theme file into `dest`.
+fn unpack(zip: &mut zip::ZipArchive<fs::File>, prefix: &Path, dest: &Path) -> Result<(), String> {
+    for i in 0..zip.len() {
+        let mut f = zip.by_index(i).map_err(|e| e.to_string())?;
+        // enclosed_name refuses "../" and absolute paths, so nothing lands outside the folder
+        let Some(name) = f.enclosed_name() else { continue };
+        let Ok(rel) = name.strip_prefix(prefix) else { continue };
+        if rel.as_os_str().is_empty() {
+            continue;
+        }
+        let out = dest.join(rel);
+        if f.is_dir() {
+            fs::create_dir_all(&out).map_err(|e| e.to_string())?;
+        } else {
+            if let Some(p) = out.parent() {
+                fs::create_dir_all(p).map_err(|e| e.to_string())?;
             }
-            let out = tmp.join(rel);
-            if f.is_dir() {
-                fs::create_dir_all(&out).map_err(|e| e.to_string())?;
-            } else {
-                if let Some(p) = out.parent() {
-                    fs::create_dir_all(p).map_err(|e| e.to_string())?;
-                }
-                let mut buf = Vec::new();
-                f.read_to_end(&mut buf).map_err(|e| e.to_string())?;
-                fs::write(&out, buf).map_err(|e| e.to_string())?;
+            let mut buf = Vec::new();
+            f.read_to_end(&mut buf).map_err(|e| e.to_string())?;
+            fs::write(&out, buf).map_err(|e| e.to_string())?;
+        }
+    }
+    Ok(())
+}
+
+/// `easyboard --check-theme PATH`: reads a theme (a folder, an .ebtheme or a .zip) without installing it and
+/// says what EasyBoard makes of it: every problem at once, so an author doesn't have to find them one at a time.
+/// Returns the report and whether the theme is fine.
+pub fn check(path: &Path) -> (String, bool) {
+    let mut out = String::new();
+    let mut ok = true;
+    let mut say = |mark: &str, text: String| out.push_str(&format!("{mark} {text}\n"));
+    // a file is unpacked to a folder of its own first
+    let tmp = std::env::temp_dir().join(format!("easyboard-check-{}", std::process::id()));
+    let dir = if path.is_dir() {
+        path.to_path_buf()
+    } else {
+        let _ = fs::remove_dir_all(&tmp);
+        let r = open_zip(path).and_then(|mut z| {
+            let prefix = zip_prefix(&mut z)?;
+            unpack(&mut z, &prefix, &tmp)
+        });
+        if let Err(e) = r {
+            let _ = fs::remove_dir_all(&tmp);
+            return (format!("✗ {e}\n"), false);
+        }
+        tmp.clone()
+    };
+    let text = match fs::read_to_string(dir.join("theme.xml")) {
+        Ok(t) => t,
+        Err(_) => {
+            let _ = fs::remove_dir_all(&tmp);
+            return ("✗ no theme.xml\n".into(), false);
+        }
+    };
+    let doc = match roxmltree::Document::parse(text.trim_start_matches('\u{feff}')) {
+        Ok(d) => d,
+        Err(e) => {
+            let _ = fs::remove_dir_all(&tmp);
+            return (format!("✗ theme.xml: {e}\n"), false);
+        }
+    };
+    let root = doc.root_element();
+    if root.tag_name().name() != "theme" {
+        say("✗", format!("theme.xml: the top element is <{}>, not <theme>", root.tag_name().name()));
+        ok = false;
+    }
+    say("•", format!("{} by {}", root.attribute("name").unwrap_or("(no name)"), root.attribute("author").filter(|a| !a.is_empty()).unwrap_or("(no author)")));
+    match id_of(root) {
+        Ok(Some(id)) => say("✓", format!("id: {id}")),
+        Ok(None) => say("!", "no id (id=\"yourname.themename\" on <theme>): it still installs, by its folder name, but a new version can't replace it reliably and it can end up twice".into()),
+        Err(e) => {
+            ok = false;
+            say("✗", e);
+        }
+    }
+    // files that theme.xml points to
+    for n in doc.descendants().filter(|n| n.is_element()) {
+        if let Some(f) = n.attribute("file") {
+            if inside(&dir, f).map_or(true, |p| !p.exists()) {
+                say("✗", format!("<{}> points to \"{f}\", which isn't in the theme's folder", n.tag_name().name()));
+                ok = false;
             }
         }
-        let text = read_xml(&tmp)?;
-        roxmltree::Document::parse(&text).map_err(|e| format!("theme.xml: {e}"))?;
-        Ok(())
-    })();
-    if let Err(e) = result {
-        let _ = fs::remove_dir_all(&tmp);
-        return Err(e);
     }
-    let dest = base.join(&id);
+    let code = has_code(&dir);
+    let (off, reason) = sandbox_opt_out(root);
+    if !code {
+        say("✓", "no code (QML or JavaScript): nothing to warn about".into());
+    } else if off {
+        say("!", "the sandbox is turned off: people get a warning before installing it, and the theme's code can do anything they can".into());
+        if reason.is_empty() {
+            say("!", "no reason given (<sandbox enabled=\"false\" reason=\"...\"/>): the warning says the author didn't explain it, which makes most people cancel".into());
+        } else {
+            say("•", format!("reason shown to people: {reason}"));
+        }
+    } else {
+        let problems = sandbox_problems(&dir);
+        if root.children().any(|n| n.has_tag_name("replace") && n.attribute("part") == Some("surface")) {
+            ok = false;
+            say("✗", "<replace part=\"surface\"> doesn't work in the sandbox (it can't see what is behind it): use <frost .../> (no code, works in the sandbox), or turn the sandbox off".into());
+        }
+        if problems.is_empty() {
+            say("✓", "runs in the sandbox, and none of its code is refused".into());
+        } else {
+            ok = false;
+            say("✗", "runs in the sandbox, but this code is refused (the theme's parts would not be run):".into());
+            for p in problems {
+                say(" ", format!("  {p}"));
+            }
+            say("•", "fix those, or turn the sandbox off with <sandbox enabled=\"false\" reason=\"...\"/> (see THEMES.md)".into());
+        }
+    }
+    let _ = fs::remove_dir_all(&tmp);
+    (out, ok)
+}
+
+/// Installs a theme file. A theme goes by its `id` (in theme.xml, if it has one): an installed theme with the same id is
+/// replaced by the new version, whatever its folder is called. Without an id it goes by the folder name. Returns the theme's folder name and whether it replaced one.
+pub fn install_zip(path: &Path) -> Result<(String, bool), String> {
+    let mut zip = open_zip(path)?;
+    let prefix = zip_prefix(&mut zip)?;
+
+    // unpack next to the themes, read its id, then swap it in
+    let base = themes_dir();
+    fs::create_dir_all(&base).map_err(|e| e.to_string())?;
+    let tmp = base.join(format!(".installing-{}", std::process::id()));
+    let _ = fs::remove_dir_all(&tmp);
+    let result = (|| -> Result<(PathBuf, bool), String> {
+        unpack(&mut zip, &prefix, &tmp)?;
+        let text = read_xml(&tmp, "")?;
+        let doc = roxmltree::Document::parse(text.trim_start_matches('\u{feff}')).map_err(|e| format!("theme.xml: {e}"))?;
+        let id = id_of(doc.root_element())?;
+        plan_install(&base, id.as_deref(), &fallback_folder(&prefix, path))
+    })();
+    let (dest, replaced) = match result {
+        Ok(r) => r,
+        Err(e) => {
+            let _ = fs::remove_dir_all(&tmp);
+            return Err(e);
+        }
+    };
     let _ = fs::remove_dir_all(&dest);
     fs::rename(&tmp, &dest).map_err(|e| format!("Could not install the theme: {e}"))?;
-    Ok(id)
+    let folder = dest.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
+    Ok((folder, replaced))
 }
 
 /// Deletes an installed theme folder.
@@ -531,3 +1026,164 @@ pub fn remove(id: &str) -> Result<(), String> {
     fs::remove_dir_all(dir).map_err(|e| e.to_string())
 }
 
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_theme_goes_by_its_id() {
+        for good in ["liquidglass", "mrredstonia.liquidglass", "com.mrredstonia.liquid-glass", "a_b", "9lives"] {
+            assert!(valid_id(good), "{good}");
+        }
+        for bad in ["", "ab", "Liquid", "has space", ".hidden", "-x-", "a/b", "ü-theme", &"x".repeat(65)] {
+            assert!(!valid_id(bad), "{bad}");
+        }
+        let base = std::env::temp_dir().join(format!("eb-id-test-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&base);
+        // an installed theme "old-folder" has the id; a new version with that id goes into the same folder
+        fs::create_dir_all(base.join("old-folder")).unwrap();
+        fs::write(base.join("old-folder/theme.xml"), r#"<theme id="me.cool" name="Cool"/>"#).unwrap();
+        // (the folder a theme is being unpacked into doesn't count as installed)
+        fs::create_dir_all(base.join(".installing-1")).unwrap();
+        fs::write(base.join(".installing-1/theme.xml"), r#"<theme id="me.cool" name="Cool v2"/>"#).unwrap();
+        let (dir, replaced) = plan_install(&base, Some("me.cool"), "Whatever").unwrap();
+        assert!(replaced && dir.ends_with("old-folder"));
+        // a new id gets a folder of its own, named after it (and never one that is in use)
+        let (dir, replaced) = plan_install(&base, Some("me.other"), "Whatever").unwrap();
+        assert!(!replaced && dir.ends_with("me.other"));
+        fs::create_dir_all(base.join("me.other")).unwrap();
+        fs::write(base.join("me.other/theme.xml"), r#"<theme name="no id"/>"#).unwrap();
+        let (dir, replaced) = plan_install(&base, Some("me.other"), "Whatever").unwrap();
+        assert!(!replaced && dir.ends_with("me.other-2"));
+        // built-in themes can't be replaced
+        fs::create_dir_all(base.join("kitty")).unwrap();
+        fs::write(base.join("kitty/theme.xml"), r#"<theme id="easyboard.kitty" name="Kitty"/>"#).unwrap();
+        fs::write(base.join("kitty").join(MARKER), "x").unwrap();
+        assert!(plan_install(&base, Some("easyboard.kitty"), "x").is_err());
+        // a theme without an id: a theme without one in the same folder is replaced (the older way) ...
+        fs::create_dir_all(base.join("Plain")).unwrap();
+        fs::write(base.join("Plain/theme.xml"), r#"<theme name="Plain"/>"#).unwrap();
+        let (dir, replaced) = plan_install(&base, None, "Plain").unwrap();
+        assert!(replaced && dir.ends_with("Plain"));
+        // ... a new name just gets its folder ...
+        let (dir, replaced) = plan_install(&base, None, "Brand new").unwrap();
+        assert!(!replaced && dir.ends_with("Brand new"));
+        // ... and never replaces a built-in theme or one that has an id
+        let (dir, replaced) = plan_install(&base, None, "kitty").unwrap();
+        assert!(!replaced && dir.ends_with("kitty-2"));
+        let (dir, replaced) = plan_install(&base, None, "old-folder").unwrap();
+        assert!(!replaced && dir.ends_with("old-folder-2"));
+        // no id is fine; a bad one is not
+        let doc = roxmltree::Document::parse(r#"<theme name="x"/>"#).unwrap();
+        assert_eq!(id_of(doc.root_element()), Ok(None));
+        let doc = roxmltree::Document::parse(r#"<theme id="Bad Id" name="x"/>"#).unwrap();
+        assert!(id_of(doc.root_element()).is_err());
+        assert_eq!(fallback_folder(Path::new("My Theme"), Path::new("a.ebtheme")), "My Theme");
+        assert_eq!(fallback_folder(Path::new(""), Path::new("/x/cool.theme.ebtheme")), "cool-theme");
+        let _ = fs::remove_dir_all(&base);
+    }
+
+    #[test]
+    fn the_sandbox_scan_reads_whole_words_and_says_where() {
+        // names that merely contain a forbidden word are fine
+        let fine = "Item {\n  function retrieval() { return applyFunction(1) + medieval(2) }\n  property var c: Qt.rgba(1, 0, 0, 1)\n  // Qt.quit() in a comment\n  property string t: \"eval( in a text\"\n}\n";
+        assert!(code_problems("A.qml", fine).is_empty(), "{:?}", code_problems("A.qml", fine));
+        // the real thing is found, on the right line, and all of them are listed
+        let bad = "Item {\n  /* a\n  comment */\n  Component.onCompleted: eval(\"1\")\n  onClicked: Qt.quit()\n  property var q: Qt\n}\n";
+        let p = code_problems("B.qml", bad);
+        assert_eq!(p.len(), 3, "{p:?}");
+        assert!(p[0].starts_with("B.qml:4 uses eval"), "{p:?}");
+        assert!(p[1].starts_with("B.qml:5 uses Qt.quit"), "{p:?}");
+        assert!(p[2].starts_with("B.qml:6 uses Qt as a value"), "{p:?}");
+        assert_eq!(code_problems("C.qml", "Window {\n}\n").len(), 1);
+    }
+
+    #[test]
+    fn check_theme_lists_every_problem() {
+        let dir = std::env::temp_dir().join(format!("eb-check-test-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&dir);
+        fs::create_dir_all(&dir).unwrap();
+        fs::write(dir.join("theme.xml"), r#"<theme id="me.test" name="T" author="Me"><element slot="background" file="Bg.qml"/><element slot="overlay" file="Gone.qml"/></theme>"#).unwrap();
+        fs::write(dir.join("Bg.qml"), "import QtQuick\nItem { onXChanged: Qt.quit(); property var f: globalThis }\n").unwrap();
+        let (report, ok) = check(&dir);
+        assert!(!ok);
+        assert!(report.contains("Gone.qml") && report.contains("Bg.qml:2 uses Qt.quit") && report.contains("Bg.qml:2 uses globalThis"), "{report}");
+        // with the sandbox off the code is allowed, with a warning
+        fs::write(dir.join("theme.xml"), r#"<theme id="me.test" name="T" author="Me"><sandbox enabled="false" reason="Needs it."/><element slot="background" file="Bg.qml"/></theme>"#).unwrap();
+        let (report, ok) = check(&dir);
+        assert!(ok && report.contains("sandbox is turned off") && report.contains("Needs it."), "{report}");
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn style_is_laid_over_the_theme() {
+        let dir = std::env::temp_dir().join(format!("eb-style-test-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&dir);
+        fs::create_dir_all(&dir).unwrap();
+        fs::write(
+            dir.join("theme.xml"),
+            r##"<theme name="T"><styles><style id="light" name="Light"/><style id="dark" name="Dark" file="dark.xml"/></styles>
+               <colors dark="false" window="#ffffff" text="#000000"/><tilecolor name="red" primary="#ff0000"/><tilecolor name="blue" primary="#0000ff"/></theme>"##,
+        )
+        .unwrap();
+        fs::write(
+            dir.join("dark.xml"),
+            r##"<theme><colors dark="true" window="#101010"/><tilecolor name="red" primary="#aa0000"/></theme>"##,
+        )
+        .unwrap();
+        // the default (first) style is theme.xml itself
+        let light = read_xml(&dir, "").unwrap();
+        assert!(light.contains("#ffffff"));
+        let dark = read_xml(&dir, "dark").unwrap();
+        let doc = roxmltree::Document::parse(&dark).unwrap();
+        let root = doc.root_element();
+        let colors = root.children().find(|n| n.has_tag_name("colors")).unwrap();
+        assert_eq!(colors.attribute("dark"), Some("true"));
+        assert_eq!(colors.attribute("window"), Some("#101010"));
+        assert_eq!(colors.attribute("text"), Some("#000000")); // kept from theme.xml
+        let tc: Vec<_> = root.children().filter(|n| n.has_tag_name("tilecolor")).collect();
+        assert_eq!(tc.len(), 2);
+        assert_eq!(tc.iter().find(|n| n.attribute("name") == Some("red")).unwrap().attribute("primary"), Some("#aa0000"));
+        assert_eq!(tc.iter().find(|n| n.attribute("name") == Some("blue")).unwrap().attribute("primary"), Some("#0000ff"));
+        // an unknown style falls back to the first
+        assert!(read_xml(&dir, "nope").unwrap().contains("#ffffff"));
+        let _ = fs::remove_dir_all(&dir);
+    }
+}
+
+#[cfg(test)]
+mod sandbox_tests {
+    use super::*;
+
+    fn violation(file: &str, code: &str) -> Option<String> {
+        let dir = std::env::temp_dir().join(format!("eb-sbx-{}-{}", std::process::id(), file));
+        let _ = fs::remove_dir_all(&dir);
+        fs::create_dir_all(&dir).unwrap();
+        fs::write(dir.join(file), code).unwrap();
+        let r = sandbox_violation(&dir);
+        let _ = fs::remove_dir_all(&dir);
+        r
+    }
+
+    #[test]
+    fn plain_drawing_code_passes() {
+        assert!(violation("a.qml", "import QtQuick\n// Qt rendering is fine here\nItem { color: Qt.rgba(1,0,0,1); property string s: \"Qt.quit http://x\" }").is_none());
+        assert!(violation("a.qml", "import QtQuick\nItem { property real a: Window.window.animSpeed; width: Qt.alpha(\"red\", 0.5) }").is_none());
+    }
+
+    #[test]
+    fn things_the_sandbox_cannot_close_are_refused() {
+        for code in [
+            "Item { Component.onCompleted: Qt.openUrlExternally(\"x\") }",
+            "Item { Component.onCompleted: Qt.quit() }",
+            "Item { property var q: Qt }",
+            "Item { Component.onCompleted: Qt['open' + 'UrlExternally']('x') }",
+            "Item { Component.onCompleted: Qt.createQmlObject('Item {}', this) }",
+            "Item { Component.onCompleted: eval('1') }",
+            "import QtQuick.Window\nWindow { visible: true }",
+        ] {
+            assert!(violation("b.qml", code).is_some(), "{code}");
+        }
+    }
+}

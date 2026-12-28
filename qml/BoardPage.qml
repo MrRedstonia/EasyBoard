@@ -1,4 +1,6 @@
 import QtQuick
+import QtQuick.Shapes
+import QtQuick.Effects
 import QtQuick.Controls
 import QtQuick.Layouts
 import QtQml.Models
@@ -62,16 +64,25 @@ Item {
 
     // a theme can change the tiles: their width, no pictures, no IDs (<tiles width pictures ids>)
     readonly property var themeTiles: Window.window && Window.window.themed ? Window.window.theme.tiles : null
-    readonly property int tileW: themeTiles && themeTiles.width > 0 ? themeTiles.width : 190
+    // The new look spaces everything by one amount (Main.qml's `pad`): between the tiles and from them to the box.
+    // Tiles keep their size; a row holds as many as fit, starting from the left.
+    readonly property bool plainLook: !Window.window || Window.window.newLayout
+    readonly property real cellGap: plainLook ? Window.window.pad : 24
+    readonly property real cellEdge: plainLook ? Window.window.pad / 2 : 0     // a cell already leaves half a gap
+    readonly property real gridInner: gridClip.width - 2 * cellEdge
+    readonly property int tileW: themeTiles && themeTiles.width > 0 ? themeTiles.width : 175
+    readonly property int fitCols: Math.max(1, Math.floor(gridInner / (tileW + cellGap)))
+    readonly property real hGap: cellGap
     readonly property bool tilePictures: !themeTiles || themeTiles.pictures
     // Will the board need its scroll bar? Judged with the narrower (scroll bar) layout, so the answer
     // can't flip back and forth when the margin changes.
     readonly property bool scrollable: {
-        var cols = Math.max(1, Math.floor((root.width - 14 - 26 - 8) / (tileW + 24)))
+        var cols = Math.max(1, Math.floor((root.width - 14 - 26 - 8) / (tileW + cellGap)))
         var rows = Math.ceil(grid.count / cols)
-        return rows * (tileH + 24) + (selCount > 0 ? 70 : 0) > gridBg.height
+        return rows * (tileH + cellGap) + (selCount > 0 ? 70 : 0) > gridBg.height
     }
-    readonly property int tileH: tilePictures ? tileW + 68 : 92
+    readonly property bool coverTiles: !Window.window || Window.window.coverPictures
+    readonly property int tileH: tilePictures ? (coverTiles ? (plainLook ? Math.round(tileW * 1.3) : Math.round(tileW * 1.2)) : tileW + 68) : 92
     readonly property var sortKeys: ["manual", "az", "id", "len", "color", "added"]
     readonly property var sortLabels: [qsTr("Manual"), qsTr("A-Z"), qsTr("ID"), qsTr("Length"), qsTr("Color"), qsTr("Added")]
     readonly property bool canReorder: sortMode === "manual" && searchField.text.trim() === ""
@@ -177,14 +188,25 @@ Item {
         default: return "manual"
         }
     }
+    function openSortMenu() { sortPopup.open() }     // (used by the screenshot tool)
+    // how much wider (+) or narrower (-) this page has to get for `cols` columns of tiles to fit (with a little to spare)
+    readonly property real gridWidth: gridClip.width
+    function widthNeeded(cols) {
+        var cell = tileW + hGap
+        var inner = plainLook ? cols * cell + 2 * cellEdge : cols * cell + (grid.centered ? 0 : 8)
+        return inner + 24 - gridClip.width
+    }
+    // Ctrl+F: the search field gets the keyboard (with what is in it selected, so typing starts a new search)
+    function focusSearch() { searchField.forceActiveFocus(); searchField.selectAll() }
+    property bool reverseOn: false          // the "Reverse" entry at the end of the sort menu
     function syncSortUi() {
         var p = parseMode(sortMode)
         sortBox.currentIndex = sortKeys.indexOf(p.base)
-        reverseSwitch.checked = p.rev
+        if (p.base !== "manual") reverseOn = p.rev      // (Manual has no direction: the switch keeps its place for the next sort)
     }
     function applySort() {
         if (!backend) return
-        backend.setSortMode(composeMode(sortKeys[sortBox.currentIndex], reverseSwitch.checked))
+        backend.setSortMode(composeMode(sortKeys[sortBox.currentIndex], reverseOn))
     }
 
     onVisibleChanged: { if (!visible) colorPopup.close(); settled = false; if (visible) settleTimer.restart() }
@@ -195,20 +217,45 @@ Item {
     onSoundsChanged: { rebuild(); pruneSelection() }
     Component.onCompleted: { syncSortUi(); loadHidden(); rebuild() }
 
+    // true while the window is closed to the tray for a while: no tiles are kept then (less memory)
+    property bool suspended: false
+    onSuspendedChanged: rebuild()
+    // Brings the tiles up to date without making them again: a tile that is still there keeps its picture,
+    // a changed one is updated, a moved one is moved (making all of them again took long and reloaded every
+    // picture each time a sound was saved or the order changed).
     function rebuild() {
         var q = searchField.text.trim().toLowerCase()
-        soundsModel.clear()
-        // index 0 is always the "+" tile
-        soundsModel.append({ kind: "add", sid: "", sname: "", path: "", image: "",
-                             volume: 1, looping: false, hotkey: "", tcolor: "" })
-        for (var i = 0; i < sounds.length; i++) {
-            var s = sounds[i]
-            if (q !== "" && s.name.toLowerCase().indexOf(q) < 0 && s.id.indexOf(q) < 0) continue
-            if (hiddenColors[(s.color || "").toLowerCase()]) continue
-            soundsModel.append({ kind: "sound", sid: s.id, sname: s.name, path: s.path,
-                                 image: s.image, volume: s.volume, looping: s["loop"],
-                                 hotkey: s.hotkey, tcolor: s.color })
+        var want = []
+        if (!suspended) {
+            // index 0 is always the "+" tile
+            want.push({ kind: "add", sid: "", sname: "", path: "", image: "",
+                        volume: 1, looping: false, hotkey: "", tcolor: "" })
+            for (var i = 0; i < sounds.length; i++) {
+                var s = sounds[i]
+                if (q !== "" && s.name.toLowerCase().indexOf(q) < 0 && s.id.indexOf(q) < 0) continue
+                if (hiddenColors[(s.color || "").toLowerCase()]) continue
+                want.push({ kind: "sound", sid: s.id, sname: s.name, path: s.path,
+                            image: s.image || "", volume: s.volume, looping: s["loop"] === true,
+                            hotkey: s.hotkey || "", tcolor: s.color || "" })
+            }
         }
+        var keys = ["sname", "path", "image", "volume", "looping", "hotkey", "tcolor"]
+        for (var n = 0; n < want.length; n++) {
+            var w = want[n]
+            if (n < soundsModel.count && soundsModel.get(n).sid === w.sid && soundsModel.get(n).kind === w.kind) {
+                // (already in place)
+            } else {
+                var from = -1
+                for (var j = n + 1; j < soundsModel.count; j++)
+                    if (soundsModel.get(j).sid === w.sid && soundsModel.get(j).kind === w.kind) { from = j; break }
+                if (from >= 0) soundsModel.move(from, n, 1)
+                else { soundsModel.insert(n, w); continue }
+            }
+            var row = soundsModel.get(n)
+            for (var k = 0; k < keys.length; k++)
+                if (row[keys[k]] !== w[keys[k]]) soundsModel.setProperty(n, keys[k], w[keys[k]])
+        }
+        if (soundsModel.count > want.length) soundsModel.remove(want.length, soundsModel.count - want.length)
     }
 
     ListModel { id: soundsModel }
@@ -230,7 +277,13 @@ Item {
     states: State {
         when: root.searchCentered
         ParentChange { target: searchField; parent: searchCenter }
-        PropertyChanges { target: searchField; x: 0; y: 0; width: searchCenter.width }
+        // small until you click into it (or it has text); then it grows to both sides
+        PropertyChanges {
+            target: searchField
+            y: 0
+            width: searchField.activeFocus || searchField.text !== "" ? searchCenter.width : Math.max(180, Math.round(searchCenter.width * 0.6))
+            x: Math.round((searchCenter.width - searchField.width) / 2)
+        }
     }
     GridLayout {
         id: header
@@ -239,19 +292,20 @@ Item {
         anchors.left: parent.left
         anchors.right: parent.right
         anchors.top: parent.top
-        anchors.leftMargin: 24
-        anchors.rightMargin: 24
-        anchors.topMargin: 20
+        readonly property bool themed: !!(Window.window && !Window.window.newLayout)
+        anchors.leftMargin: themed ? 24 : 0
+        anchors.rightMargin: themed ? 24 : Window.window.pad
+        anchors.topMargin: themed ? 20 : Window.window.pad
         height: 46
 
 
-        Label { style: Window.window && Window.window.textShadow ? Text.Outline : Text.Normal; styleColor: Window.window && Window.window.textShadowColor ? Window.window.textShadowColor : "transparent"; 
+        EbLabel { 
             id: boardTitle
             visible: !Window.window || Window.window.shown("board.title")
             Layout.column: Window.window && Window.window.orderIndex ? Window.window.orderIndex("boardHeader", "title", root.headerOrder) : root.headerOrder.indexOf("title")
             text: qsTr("Soundboard")
-            font.pixelSize: 30
-            font.weight: Font.Light
+            font.pixelSize: Window.window && !Window.window.newLayout ? 30 : 34
+            font.weight: Window.window ? Window.window.titleWeight : Font.Medium
             elide: Text.ElideRight
             Layout.fillWidth: true
             Layout.minimumWidth: 0
@@ -261,13 +315,18 @@ Item {
             id: searchField
             visible: !Window.window || Window.window.shown("board.search")
             Layout.column: Window.window && Window.window.orderIndex ? Window.window.orderIndex("boardHeader", "search", root.headerOrder) : root.headerOrder.indexOf("search")
-            Layout.fillWidth: true
-            Layout.maximumWidth: 210
+            Layout.fillWidth: false
+            Layout.maximumWidth: 320
             Layout.minimumWidth: 110
-            Layout.preferredWidth: 190
+            // small until you use it: it grows while it has the keyboard focus (or text in it)
+            Layout.preferredWidth: activeFocus || text !== "" ? 300 : 170
+            Behavior on width { enabled: root.searchCentered; NumberAnimation { duration: Window.window && Window.window.dur ? Window.window.dur(160) : 160; easing.type: Easing.OutCubic } }
+            Behavior on Layout.preferredWidth { NumberAnimation { duration: Window.window && Window.window.dur ? Window.window.dur(160) : 160; easing.type: Easing.OutCubic } }
             implicitHeight: 42
             placeholderText: qsTr("Search sounds…")
+            clearable: true
             onTextChanged: root.rebuild()
+            Keys.onEscapePressed: function (e) { focus = false; root.forceActiveFocus(); e.accepted = true }
         }
 
         // show / hide sounds by color
@@ -282,7 +341,7 @@ Item {
                 anchors.fill: parent
                 scale: colorBtn.scale > 0 ? 1 / colorBtn.scale : 1
             }
-            GlassBackdrop { anchors.fill: parent; z: -1; radius: parent.radius; control: true }
+            ThemeSurface { anchors.fill: parent; z: -1; radius: parent.radius; control: true }
             visible: !Window.window || Window.window.shown("board.colors")
             Layout.column: Window.window && Window.window.orderIndex ? Window.window.orderIndex("boardHeader", "colors", root.headerOrder) : root.headerOrder.indexOf("colors")
             Layout.preferredHeight: 42
@@ -293,26 +352,26 @@ Item {
             // same fill as the other buttons
             color: Window.window && Window.window.controlFill ? Window.window.controlFill(colorMouse.pressed ? 2 : colorMouse.containsMouse ? 1 : 0)
                  : (colorMouse.containsMouse ? root.ink(0.13) : root.ink(0.08))
-            border.width: colorPopup.opened ? (Window.window && Window.window.focusEdge ? Window.window.focusEdge(2) : 2) : (Window.window && Window.window.edge ? Window.window.edge(1) : 1)
-            border.color: colorPopup.opened ? palette.highlight
+            border.width: colorPopup.opened && root.hiddenCount === 0 ? (Window.window && Window.window.focusEdge ? Window.window.focusEdge(2) : 2) : (Window.window && Window.window.edge ? Window.window.edge(1) : 1)
+            border.color: colorPopup.opened && root.hiddenCount === 0 ? palette.highlight
                         : Window.window && Window.window.themeColor ? Window.window.themeColor("controlBorder", root.ink(0.14)) : root.ink(0.14)
 
             Row {
                 id: colorRow
                 anchors.centerIn: parent
                 spacing: 7
-                Text { style: Window.window && Window.window.textShadow ? Text.Outline : Text.Normal; styleColor: Window.window && Window.window.textShadowColor ? Window.window.textShadowColor : "transparent"; 
+                EbText { 
                     text: qsTr("Colors")
                     color: palette.windowText
                     font.pixelSize: 14
                     anchors.verticalCenter: parent.verticalCenter
                 }
-                // one filled dot per hidden color
+                // one filled dot per hidden color (themes that don't use the colored outline)
                 Grid {
+                    visible: Window.window && !Window.window.borderHiddenColors
                     rows: root.hiddenCount > 1 ? 2 : 1
                     flow: Grid.TopToBottom
                     spacing: 3
-                    // whole pixels: a dot on a half pixel looks blurry / uneven
                     y: Math.round((parent.height - height) / 2)
                     Repeater {
                         model: root.tileColors
@@ -325,16 +384,99 @@ Item {
                         }
                     }
                 }
-                Text { style: Window.window && Window.window.textShadow ? Text.Outline : Text.Normal; styleColor: Window.window && Window.window.textShadowColor ? Window.window.textShadowColor : "transparent"; 
+                EbText { 
                     text: "▾"
                     color: root.ink(0.6)
                     font.pixelSize: 16
                     anchors.verticalCenter: parent.verticalCenter
                 }
             }
+            // The hidden colors run around the button's outline, one equal stretch of it for each.
+            Canvas {
+                id: hiddenRing
+                anchors.fill: parent
+                visible: root.hiddenCount > 0 && (!Window.window || Window.window.borderHiddenColors)
+                // the hidden colors in the menu's order, as drawn colors
+                readonly property var hues: {
+                    var out = []
+                    for (var i = 0; i < root.tileColors.length; i++) {
+                        var c = root.tileColors[i]
+                        if (!root.hiddenColors[c.toLowerCase()]) continue
+                        var shown = Window.window && Window.window.tileSwatch ? Window.window.tileSwatch(c) : c
+                        out.push(shown === "" ? String(root.ink(0.5)) : String(shown))
+                    }
+                    return out
+                }
+                onHuesChanged: requestPaint()
+                onWidthChanged: requestPaint()
+                onHeightChanged: requestPaint()
+                onPaint: {
+                    var ctx = getContext("2d")
+                    ctx.reset()
+                    var n = hues.length
+                    if (n === 0) return
+                    var lw = 3
+                    var w = width - lw, h = height - lw
+                    var r = Math.min(colorBtn.radius, Math.min(w, h) / 2)
+                    var straightX = w - 2 * r, straightY = h - 2 * r, arc = Math.PI * r / 2
+                    var total = 2 * straightX + 2 * straightY + 4 * arc
+                    // the point `d` along the outline, starting at the middle of the top edge, clockwise
+                    function at(d) {
+                        d = ((d % total) + total) % total
+                        d += straightX / 2
+                        var cx = lw / 2, cy = lw / 2
+                        var segs = [straightX - straightX / 2 + straightX / 2, 0]
+                        var steps = [
+                            { len: straightX, f: function (t) { return [cx + r + t, cy] } },
+                            { len: arc, f: function (t) { var a = -Math.PI / 2 + t / r; return [cx + w - r + r * Math.cos(a), cy + r + r * Math.sin(a)] } },
+                            { len: straightY, f: function (t) { return [cx + w, cy + r + t] } },
+                            { len: arc, f: function (t) { var a = t / r; return [cx + w - r + r * Math.cos(a), cy + h - r + r * Math.sin(a)] } },
+                            { len: straightX, f: function (t) { return [cx + w - r - t, cy + h] } },
+                            { len: arc, f: function (t) { var a = Math.PI / 2 + t / r; return [cx + r + r * Math.cos(a), cy + h - r + r * Math.sin(a)] } },
+                            { len: straightY, f: function (t) { return [cx, cy + h - r - t] } },
+                            { len: arc, f: function (t) { var a = Math.PI + t / r; return [cx + r + r * Math.cos(a), cy + r + r * Math.sin(a)] } }
+                        ]
+                        d = d % total
+                        for (var i = 0; i < steps.length; i++) {
+                            if (d <= steps[i].len) return steps[i].f(d)
+                            d -= steps[i].len
+                        }
+                        return steps[0].f(0)
+                    }
+                    ctx.lineWidth = lw
+                    ctx.lineCap = "butt"
+                    ctx.lineJoin = "round"
+                    // the colors blend into each other around the outline (a conical gradient; each color
+                    // is strongest in the middle of its share, and the seam is a mix of the last and first)
+                    function rgb(c) { var q = Qt.color(c); return [q.r, q.g, q.b] }
+                    function css(v) { return "rgb(" + Math.round(v[0] * 255) + "," + Math.round(v[1] * 255) + "," + Math.round(v[2] * 255) + ")" }
+                    if (n === 1) {
+                        ctx.strokeStyle = hues[0]
+                    } else {
+                        var g = ctx.createConicalGradient(width / 2, height / 2, -Math.PI / 2)
+                        var first = rgb(hues[0]), last = rgb(hues[n - 1])
+                        var seam = css([(first[0] + last[0]) / 2, (first[1] + last[1]) / 2, (first[2] + last[2]) / 2])
+                        g.addColorStop(0, seam)
+                        // each color holds for the middle of its share and only blends near the borders, so
+                        // the individual colors stay easy to tell apart
+                        for (var k = 0; k < n; k++) {
+                            g.addColorStop((k + 0.22) / n, hues[k])
+                            g.addColorStop((k + 0.78) / n, hues[k])
+                        }
+                        g.addColorStop(1, seam)
+                        ctx.strokeStyle = g
+                    }
+                    ctx.beginPath()
+                    var p0 = at(0)
+                    ctx.moveTo(p0[0], p0[1])
+                    for (var d = 1.5; d < total; d += 1.5) { var q = at(d); ctx.lineTo(q[0], q[1]) }
+                    ctx.closePath()
+                    ctx.stroke()
+                }
+            }
             ToolTip.visible: colorMouse.containsMouse && !colorPopup.opened
             ToolTip.delay: 500
-            ToolTip.text: qsTr("Hide specific colors")
+            ToolTip.text: root.hiddenCount > 0 ? qsTr("Hide specific colors (%1 hidden)").arg(root.hiddenCount) : qsTr("Hide specific colors")
             MouseArea {
                 id: colorMouse
                 anchors.fill: parent
@@ -352,17 +494,9 @@ Item {
                 padding: 6
                 // pressing the button itself must not count as "outside", so its click can close the menu
                 focus: true
-                closePolicy: Popup.CloseOnEscape | Popup.CloseOnPressOutsideParent
+                closePolicy: Popup.CloseOnEscape | Popup.CloseOnReleaseOutsideParent
                 // the same background as the Sort menu
-                background: Rectangle {
-                    GlassBackdrop { anchors.fill: parent; z: -1; radius: parent.radius }
-                    Shadow { z: -2 }
-                    radius: Window.window && Window.window.controlRadius ? Math.min(Window.window.controlRadius(999, 12), 20) : 12
-                    color: Window.window && Window.window.themeColor ? Window.window.themeColor("menu", Window.window.popupFill(palette.base)) : palette.base
-                    border.width: Window.window && Window.window.edge ? Window.window.edge(1) : 1
-                    Sheen { anchors.fill: parent; radius: parent.radius; amount: 0.3 }
-                    border.color: Window.window && Window.window.themeColor ? Window.window.themeColor("border", root.ink(0.18)) : root.ink(0.18)
-                }
+                background: EbPopupBackground { kind: "menu"; maxRadius: 20 }
                 // only one of the two menus is ever open
                 onAboutToShow: sortBox.popup.close()
                 contentItem: ColumnLayout {
@@ -395,18 +529,18 @@ Item {
                                     border.width: 1; border.color: root.ink(0.25)
                                     opacity: row.shown ? 1 : 0.35
                                 }
-                                Text { style: Window.window && Window.window.textShadow ? Text.Outline : Text.Normal; styleColor: Window.window && Window.window.textShadowColor ? Window.window.textShadowColor : "transparent"; 
+                                EbText { 
                                     x: 28; anchors.verticalCenter: parent.verticalCenter
                                     text: root.colorNames[row.index] || row.modelData
                                     color: palette.windowText
                                     font.pixelSize: 12
                                     opacity: row.shown ? 1 : 0.45
                                 }
-                                Text { style: Window.window && Window.window.textShadow ? Text.Outline : Text.Normal; styleColor: Window.window && Window.window.textShadowColor ? Window.window.textShadowColor : "transparent"; 
+                                EbText { 
                                     anchors.right: parent.right; anchors.rightMargin: 8
                                     anchors.verticalCenter: parent.verticalCenter
                                     text: row.shown ? "✓" : ""
-                                    color: palette.highlight
+                                    color: Window.window && Window.window.surfaceOn ? palette.windowText : palette.highlight   // (a glass theme's accent is white)
                                     font.pixelSize: 13
                                 }
                                 MouseArea {
@@ -430,28 +564,151 @@ Item {
             }
         }
 
-        EbCombo {
+        // the sort menu: the direction on top (a switch), then the orders
+        Rectangle {
             id: sortBox
-            // only one of the two menus is ever open
-            Connections { target: sortBox.popup; function onAboutToShow() { colorPopup.close() } }
+            property int currentIndex: 0
+            readonly property var popup: sortPopup
+            readonly property bool sorted: root.sortKeys[currentIndex] !== "manual"
+            scale: Window.window && Window.window.controlScale ? Window.window.controlScale(sortMouse.containsMouse, sortMouse.pressed, width) : 1
+            Behavior on scale { NumberAnimation { duration: 170; easing.type: Easing.OutCubic } }
+            Item {
+                id: sortAnchor
+                anchors.fill: parent
+                scale: sortBox.scale > 0 ? 1 / sortBox.scale : 1
+            }
+            ThemeSurface { anchors.fill: parent; z: -1; radius: parent.radius; control: true }
             visible: !Window.window || Window.window.shown("board.sort")
             Layout.column: Window.window && Window.window.orderIndex ? Window.window.orderIndex("boardHeader", "sort", root.headerOrder) : root.headerOrder.indexOf("sort")
-            Layout.preferredWidth: 140
-            model: root.sortLabels
-            ToolTip.visible: hovered
+            Layout.preferredHeight: 42
+            Layout.preferredWidth: 150
+            radius: Window.window && Window.window.controlRadius ? Window.window.controlRadius(height, 10) : 10
+            Shadow { z: -2; lift: 3; opacity: strength * 0.6 }
+            Sheen { anchors.fill: parent; radius: parent.radius }
+            color: Window.window && Window.window.controlFill ? Window.window.controlFill(sortMouse.pressed ? 2 : sortMouse.containsMouse ? 1 : 0)
+                 : (sortMouse.containsMouse ? root.ink(0.13) : root.ink(0.08))
+            border.width: sortPopup.opened ? (Window.window && Window.window.focusEdge ? Window.window.focusEdge(2) : 2) : (Window.window && Window.window.edge ? Window.window.edge(1) : 1)
+            border.color: sortPopup.opened ? palette.highlight
+                        : Window.window && Window.window.themeColor ? Window.window.themeColor("controlBorder", root.ink(0.14)) : root.ink(0.14)
+            EbText {
+                anchors.left: parent.left
+                anchors.leftMargin: 14
+                anchors.right: sortArrow.left
+                anchors.rightMargin: 6
+                anchors.verticalCenter: parent.verticalCenter
+                text: qsTr("Sort: %1").arg(root.sortLabels[sortBox.currentIndex]) + (sortBox.sorted ? (root.reverseOn ? " ↓" : " ↑") : "")
+                color: palette.windowText
+                font.pixelSize: 14
+                elide: Text.ElideRight
+            }
+            EbText {
+                id: sortArrow
+                anchors.right: parent.right
+                anchors.rightMargin: 14
+                anchors.verticalCenter: parent.verticalCenter
+                text: "▾"
+                color: root.ink(0.6)
+                font.pixelSize: 16
+            }
+            ToolTip.visible: sortMouse.containsMouse && !sortPopup.opened
             ToolTip.delay: 500
             ToolTip.text: qsTr("Sort the board")
-            onActivated: root.applySort()
-        }
+            MouseArea {
+                id: sortMouse
+                anchors.fill: parent
+                hoverEnabled: true
+                onClicked: { if (sortPopup.opened) sortPopup.close(); else { colorPopup.close(); sortPopup.open() } }
+            }
 
-        EbSwitch {
-            id: reverseSwitch
-            text: qsTr("Reverse")
-            enabled: root.sortKeys[sortBox.currentIndex] !== "manual"
-            opacity: enabled ? 1 : 0.4
-            onToggled: root.applySort()
+            LiquidPopup {
+                id: sortPopup
+                animated: root.menuAnim
+                parent: sortAnchor
+                y: sortBox.height + 6
+                x: sortBox.width - width
+                width: 176
+                padding: 6
+                focus: true
+                closePolicy: Popup.CloseOnEscape | Popup.CloseOnReleaseOutsideParent
+                background: EbPopupBackground { kind: "menu"; maxRadius: 20 }
+                // only one of the two menus is ever open
+                onAboutToShow: colorPopup.close()
+                contentItem: ColumnLayout {
+                    spacing: 4
+                    // the direction
+                    Rectangle {
+                        Layout.fillWidth: true
+                        Layout.preferredHeight: 34
+                        radius: 7
+                        opacity: sortBox.sorted ? 1 : 0.4
+                        color: revMouse.containsMouse && sortBox.sorted ? root.ink(0.10) : "transparent"
+                        EbText {
+                            id: revLabel
+                            x: 10; anchors.verticalCenter: parent.verticalCenter
+                            text: qsTr("Reverse order")
+                            color: palette.windowText
+                            font.pixelSize: 13
+                        }
+                        EbSwitch {
+                            id: revSwitch
+                            width: 44          // just the switch itself (no label beside it)
+                            x: revLabel.x + revLabel.width + 12
+                            anchors.verticalCenter: parent.verticalCenter
+                            enabled: sortBox.sorted
+                            checked: root.reverseOn
+                            onToggled: { root.reverseOn = checked; root.applySort() }
+                        }
+                        MouseArea {
+                            id: revMouse
+                            anchors.fill: parent
+                            hoverEnabled: true
+                            z: -1
+                            enabled: sortBox.sorted
+                            onClicked: { root.reverseOn = !root.reverseOn; root.applySort() }
+                        }
+                    }
+                    // a divider that stops short of the menu's sides
+                    Rectangle {
+                        Layout.fillWidth: true
+                        Layout.leftMargin: 12
+                        Layout.rightMargin: 12
+                        Layout.preferredHeight: 1
+                        color: root.ink(0.14)
+                    }
+                    Repeater {
+                        model: [qsTr("Manually"), qsTr("Alphabetically"), qsTr("By ID"), qsTr("By Sound Length"), qsTr("By Color"), qsTr("By Date Added")]
+                        Rectangle {
+                            id: srow
+                            required property int index
+                            required property string modelData
+                            Layout.fillWidth: true
+                            Layout.preferredHeight: 30
+                            radius: 7
+                            color: smouse.containsMouse ? root.ink(0.10) : "transparent"
+                            EbText {
+                                x: 10; anchors.verticalCenter: parent.verticalCenter
+                                text: srow.modelData
+                                color: palette.windowText
+                                font.pixelSize: 13
+                            }
+                            EbText {
+                                anchors.right: parent.right; anchors.rightMargin: 10
+                                anchors.verticalCenter: parent.verticalCenter
+                                text: srow.index === sortBox.currentIndex ? "✓" : ""
+                                color: Window.window && Window.window.surfaceOn ? palette.windowText : palette.highlight
+                                font.pixelSize: 13
+                            }
+                            MouseArea {
+                                id: smouse
+                                anchors.fill: parent
+                                hoverEnabled: true
+                                onClicked: { sortBox.currentIndex = srow.index; root.applySort() }
+                            }
+                        }
+                    }
+                }
+            }
         }
-
     }
 
     // ----- right-click menu of a tile: Edit, Rename, Delete, Cancel
@@ -479,15 +736,7 @@ Item {
         padding: 5
         focus: true
         closePolicy: Popup.CloseOnEscape | Popup.CloseOnPressOutside
-        background: Rectangle {
-            GlassBackdrop { anchors.fill: parent; z: -1; radius: parent.radius }
-            Shadow { z: -2 }
-            radius: Window.window && Window.window.controlRadius ? Math.min(Window.window.controlRadius(999, 12), 16) : 10
-            color: Window.window && Window.window.themeColor ? Window.window.themeColor("menu", Window.window.popupFill(palette.base)) : palette.base
-            border.width: Window.window && Window.window.edge ? Window.window.edge(1) : 1
-            Sheen { anchors.fill: parent; radius: parent.radius; amount: 0.3 }
-            border.color: Window.window && Window.window.themeColor ? Window.window.themeColor("border", root.ink(0.18)) : root.ink(0.18)
-        }
+        background: EbPopupBackground { kind: "menu"; maxRadius: 16 }
         component MenuEntry: Rectangle {
             id: entry
             property alias text: lbl.text
@@ -497,7 +746,7 @@ Item {
             implicitHeight: 28
             radius: 6
             color: entryMouse.containsMouse ? (entry.danger ? Qt.rgba(0.9, 0.28, 0.3, 0.22) : root.ink(0.12)) : "transparent"
-            Text { style: Window.window && Window.window.textShadow ? Text.Outline : Text.Normal; styleColor: Window.window && Window.window.textShadowColor ? Window.window.textShadowColor : "transparent"; 
+            EbText { 
                 id: lbl
                 anchors.verticalCenter: parent.verticalCenter
                 anchors.left: parent.left
@@ -546,15 +795,10 @@ Item {
         closePolicy: Popup.CloseOnEscape | Popup.CloseOnPressOutside
         Overlay.modal: Rectangle { color: Qt.rgba(0, 0, 0, 0.5) }
         enter: Transition { NumberAnimation { property: "opacity"; from: 0; to: 1; duration: 120 } }
-        background: Rectangle {
-            radius: 18
-            color: Window.window && Window.window.popupFill ? Window.window.popupFill(Qt.tint(Window.window.opaqueWindow, root.ink(0.05))) : Qt.tint(palette.window, root.ink(0.05))
-            border.width: 1
-            border.color: root.ink(0.16)
-        }
+        background: EbPopupBackground { kind: "dialog" }
         contentItem: ColumnLayout {
             spacing: 14
-            Label { style: Window.window && Window.window.textShadow ? Text.Outline : Text.Normal; styleColor: Window.window && Window.window.textShadowColor ? Window.window.textShadowColor : "transparent"; text: qsTr("Rename sound"); font.pixelSize: 20; font.weight: Font.DemiBold }
+            EbLabel { text: qsTr("Rename sound"); font.pixelSize: 20; font.weight: Font.DemiBold }
             EbField {
                 id: renameField
                 Layout.fillWidth: true
@@ -571,7 +815,7 @@ Item {
     }
 
     // ----- drop audio files anywhere on the board to add them (no picture)
-    function isAudioFile(p) { return /\.(mp3|wav|flac|ogg|oga|opus|m4a|aac|mp4|mkv|webm|aif|aiff|caf)$/i.test(p) }
+    function isAudioFile(p) { return /\.(mp3|wav|flac|ogg|oga|opus|m4a|aac|aif|aiff|caf)$/i.test(p) }
     property int dropCount: 0
     DropArea {
         id: fileDrop
@@ -602,24 +846,32 @@ Item {
     // ----- board
     EbWheel { anchors.fill: gridBg; flick: grid; rowHeight: grid.cellHeight }
 
+    // the board is a little brighter than the window around it
+    // where the tile box ends on the right (page coordinates): the sound flyout lines up with it
+    readonly property real gridRight: gridBg.x + gridBg.width
+    readonly property real gridTop: gridBg.y
+    readonly property real gridHeight: gridBg.height
+    readonly property color boardBase: Window.window && Window.window.themed ? Qt.darker(palette.window, 1.12)
+        : Window.window && Window.window.isDark ? Qt.lighter(palette.window, 1.4) : Qt.lighter(palette.window, 1.04)
     Rectangle {
         id: gridBg
         anchors.top: header.bottom
-        anchors.topMargin: 14
+        anchors.topMargin: Window.window && !Window.window.newLayout ? 14 : Window.window.pad
         anchors.left: parent.left
         anchors.right: parent.right
         anchors.bottom: parent.bottom
-        anchors.leftMargin: 14
-        anchors.rightMargin: root.scrollable ? 26 : 14   // room for the 12 px scroll bar only when there is one
-        anchors.bottomMargin: 6
+        // the new look: the content area already starts one gap right of the sidebar, and the window edge is one gap away
+        anchors.leftMargin: Window.window && !Window.window.newLayout ? 14 : 0
+        anchors.rightMargin: Window.window && !Window.window.newLayout ? (root.scrollable ? 22 : 14) : Window.window.pad
+        anchors.bottomMargin: Window.window && !Window.window.newLayout ? 6 : 0
         radius: Window.window && Window.window.themed && Window.window.theme.layout.radius >= 0 ? Window.window.theme.layout.radius : 16
-        // a theme's "board" color; picture behind the app: dark glass over it; picture only here: drawn inside this box
+        // a theme's "board" color; picture behind the app: a dark layer over it; picture only here: drawn inside this box
         color: Window.window && Window.window.themed && Window.window.theme.colors.board ? Window.window.theme.colors.board
              : Window.window && Window.window.wallpaperBehind ? Qt.rgba(0, 0, 0, 0.45)
-             : (Window.window && Window.window.tintOn) ? Window.window.tinted(Qt.darker(palette.window, 1.12), 0.22) : Qt.darker(palette.window, 1.12)
-        border.width: (Window.window && Window.window.edge ? Window.window.edge(1) : 1)
-        border.color: Window.window && Window.window.themeColor ? Window.window.themeColor("border", root.ink(0.06)) : root.ink(0.06)
-        GlassBackdrop { anchors.fill: parent; z: -1; radius: gridBg.radius }
+             : (Window.window && Window.window.tintOn) ? Window.window.tinted(root.boardBase, 0.22) : root.boardBase
+        border.width: Window.window && Window.window.newLayout ? 0 : (Window.window && Window.window.edge ? Window.window.edge(1) : 1)     // (none in the new look)
+        border.color: Window.window && Window.window.themeColor ? Window.window.themeColor("border", Window.window.themed ? root.ink(0.06) : root.ink(0.12)) : root.ink(0.12)
+        ThemeSurface { anchors.fill: parent; z: -1; radius: gridBg.radius }
         Shadow { z: -2 }
         Wallpaper {
             anchors.fill: parent
@@ -636,7 +888,7 @@ Item {
             Repeater {
                 model: Window.window && Window.window.themeElements ? Window.window.themeElements("boardBackground") : []
                 // only while the Soundboard is the page on screen
-                Loader { required property string modelData; anchors.fill: parent; active: root.visible && (!Window.window || Window.window.animate); source: modelData }
+                ThemeSlot { required property string modelData; anchors.fill: parent; active: root.visible && (!Window.window || Window.window.animate); source: modelData }
             }
         }
     }
@@ -647,34 +899,53 @@ Item {
         id: gridClip
         anchors.fill: gridBg
         clip: true
+        // the tiles follow the box's rounded corners instead of being cut off square
+        layer.enabled: true
+        layer.effect: MultiEffect {
+            maskEnabled: true
+            maskSource: gridMask
+            maskThresholdMin: 0.5
+            maskSpreadAtMin: 0.5
+        }
+    }
+    Item {
+        id: gridMask
+        anchors.fill: gridBg
+        visible: false
+        layer.enabled: true
+        Rectangle { anchors.fill: parent; radius: gridBg.radius; color: "black" }
     }
     GridView {
         id: grid
         parent: gridClip
         // <tiles align="center">: the columns are centered in the box; otherwise they start on the left
-        readonly property bool centered: !!(Window.window && Window.window.themed && Window.window.theme.tiles.align === "center")
-        readonly property int columns: Math.max(1, Math.floor((gridClip.width - (centered ? 0 : 8)) / cellWidth))
-        x: centered ? Math.max(0, Math.floor((gridClip.width - columns * cellWidth) / 2)) : 8
+        readonly property bool centered: !Window.window || !Window.window.themed || Window.window.theme.tiles.align === "center"
+        readonly property int columns: root.plainLook ? root.fitCols : Math.max(1, Math.floor((centered ? gridClip.width : gridClip.width - 8) / cellWidth))
+        x: root.plainLook ? root.cellEdge
+           : centered ? Math.max(0, Math.floor((gridClip.width - columns * cellWidth) / 2)) : 8
         // centered columns glide to their new place (e.g. while the key editor slides open) instead of
         // jumping; not while the board comes back into view (a theme was changed on another page)
-        Behavior on x { enabled: grid.centered && root.settled; NumberAnimation { duration: 220; easing.type: Easing.OutCubic } }
-        y: 0
+        Behavior on x { enabled: grid.centered && !root.plainLook && root.settled; NumberAnimation { duration: 220; easing.type: Easing.OutCubic } }
+        y: root.cellEdge
         width: centered ? columns * cellWidth : gridClip.width - 8
-        height: gridClip.height
+        height: gridClip.height - root.cellEdge
         clip: false
-        cellWidth: root.tileW + 24
-        cellHeight: root.tileH + 24
+        cellWidth: root.tileW + root.hGap
+        cellHeight: root.tileH + root.cellGap
         model: visualModel
         boundsBehavior: Flickable.StopAtBounds
         boundsMovement: Flickable.StopAtBounds
         rebound: Transition { NumberAnimation { properties: "x,y"; duration: 0 } }
         flickDeceleration: 4000
         maximumFlickVelocity: 2500
-        bottomMargin: root.selCount > 0 ? 70 : 0
+        bottomMargin: root.cellEdge + (root.selCount > 0 ? 70 : 0)
         interactive: false          // no click-and-drag scrolling; wheel + scroll bar only
+        // keep every tile alive: a tile that scrolls or reflows out of view and back would load its picture
+        // again, which shows as a flash
+        cacheBuffer: 100000
     }
 
-    Label { style: Window.window && Window.window.textShadow ? Text.Outline : Text.Normal; styleColor: Window.window && Window.window.textShadowColor ? Window.window.textShadowColor : "transparent"; 
+    EbLabel { 
         anchors.centerIn: gridClip
         anchors.verticalCenterOffset: 60
         visible: searchField.text.trim() !== "" && soundsModel.count <= 1
@@ -694,16 +965,16 @@ Item {
         width: bulkRow.implicitWidth + 28
         height: 50
         radius: Window.window && Window.window.controlRadius ? Math.min(Window.window.controlRadius(50, 14), 25) : 14
-        color: Window.window && Window.window.glassOn ? Window.window.themeColor("menu", palette.toolTipBase) : palette.toolTipBase
+        color: Window.window && Window.window.themeColor ? Window.window.themeColor("menu", palette.toolTipBase) : palette.toolTipBase
         border.width: Window.window && Window.window.edge ? Window.window.edge(1) : 1
         border.color: palette.mid
-        GlassBackdrop { anchors.fill: parent; z: -1; radius: parent.radius }
+        ThemeSurface { anchors.fill: parent; z: -1; radius: parent.radius }
         Shadow { z: -2 }
         RowLayout {
             id: bulkRow
             anchors.centerIn: parent
             spacing: 8
-            Label { style: Window.window && Window.window.textShadow ? Text.Outline : Text.Normal; styleColor: Window.window && Window.window.textShadowColor ? Window.window.textShadowColor : "transparent"; 
+            EbLabel { 
                 text: qsTr("%1 selected").arg(root.selCount)
                 color: palette.toolTipText
                 Layout.rightMargin: 6
@@ -728,15 +999,7 @@ Item {
                     margins: 4
                     focus: true
                     closePolicy: Popup.CloseOnEscape | Popup.CloseOnPressOutsideParent
-                    background: Rectangle {
-                        GlassBackdrop { anchors.fill: parent; z: -1; radius: parent.radius }
-                        Shadow { z: -2 }
-                        radius: Window.window && Window.window.controlRadius ? Math.min(Window.window.controlRadius(999, 12), 20) : 12
-                        color: Window.window && Window.window.themeColor ? Window.window.themeColor("menu", Window.window.popupFill(palette.base)) : palette.base
-                        border.width: Window.window && Window.window.edge ? Window.window.edge(1) : 1
-                        Sheen { anchors.fill: parent; radius: parent.radius; amount: 0.3 }
-                        border.color: Window.window && Window.window.themeColor ? Window.window.themeColor("border", root.ink(0.18)) : root.ink(0.18)
-                    }
+                    background: EbPopupBackground { kind: "menu"; maxRadius: 20 }
                     contentItem: ColumnLayout {
                         spacing: 0
                         Repeater {
@@ -759,13 +1022,13 @@ Item {
                                     color: shown === "" ? root.ink(0.12) : shown
                                     border.width: 1; border.color: root.ink(0.25)
                                 }
-                                Text { style: Window.window && Window.window.textShadow ? Text.Outline : Text.Normal; styleColor: Window.window && Window.window.textShadowColor ? Window.window.textShadowColor : "transparent"; 
+                                EbText { 
                                     x: 28; anchors.verticalCenter: parent.verticalCenter
                                     text: root.colorNames[pick.index] || pick.modelData
                                     color: palette.windowText
                                     font.pixelSize: 12
                                 }
-                                Text { style: Window.window && Window.window.textShadow ? Text.Outline : Text.Normal; styleColor: Window.window && Window.window.textShadowColor ? Window.window.textShadowColor : "transparent"; 
+                                EbText { 
                                     anchors.right: parent.right; anchors.rightMargin: 8
                                     anchors.verticalCenter: parent.verticalCenter
                                     visible: bulkColorPopup.visible && root.sounds && root.selCount > 0 && root.selectionColor() === pick.modelData.toLowerCase()
@@ -809,24 +1072,52 @@ Item {
 
             // "+" tile
             Rectangle {
+                id: add
                 visible: model.kind === "add"
                 anchors.horizontalCenter: parent.horizontalCenter
                 anchors.verticalCenter: parent.verticalCenter
                 width: root.tileW
                 height: root.tileH
-                radius: Window.window && Window.window.themed && Window.window.theme.tiles.radius >= 0 ? Window.window.theme.tiles.radius : 18
-                GlassBackdrop { anchors.fill: parent; z: -1; radius: parent.radius; tile: true }
+                radius: Window.window && Window.window.themed && Window.window.theme.tiles.radius >= 0 ? Window.window.theme.tiles.radius : 12
+                ThemeSurface { anchors.fill: parent; z: -1; radius: parent.radius; tile: true }
                 Shadow { z: -2 }
                 Sheen { anchors.fill: parent; radius: parent.radius }
                 color: addArea.containsMouse ? root.ink(0.13) : root.ink(0.07)
-                border.width: (Window.window && Window.window.edge ? Window.window.edge(1) : 1)
+                readonly property bool dashed: !Window.window || Window.window.dashedAdd
+                border.width: dashed ? 0 : (Window.window && Window.window.edge ? Window.window.edge(1) : 1)
                 border.color: addArea.containsMouse ? palette.highlight : root.ink(0.18)
+                // a thick dashed outline (a Rectangle can't be dashed)
+                Shape {
+                    id: dash
+                    // the dashes are fitted to the outline's length, so they are all the same and the last one
+                    // meets the first without a short or long one
+                    readonly property real sw: 2.5
+                    readonly property real r: Math.max(0, add.radius - sw / 2)
+                    readonly property real perimeter: 2 * (width - sw + height - sw) - 8 * r + 2 * Math.PI * r
+                    readonly property real period: perimeter / Math.max(1, Math.round(perimeter / 17.5))   // pixels per dash + gap
+                    visible: add.dashed
+                    anchors.fill: parent
+                    preferredRendererType: Shape.CurveRenderer
+                    ShapePath {
+                        fillColor: "transparent"
+                        strokeWidth: dash.sw
+                        strokeColor: addArea.containsMouse ? palette.highlight : root.ink(0.35)
+                        strokeStyle: ShapePath.DashLine
+                        dashPattern: [dash.period * 4 / 7 / dash.sw, dash.period * 3 / 7 / dash.sw]
+                        capStyle: ShapePath.FlatCap
+                        PathRectangle {
+                            x: 1.25; y: 1.25
+                            width: dash.width - 2.5; height: dash.height - 2.5
+                            radius: Math.max(0, add.radius - 1.25)
+                        }
+                    }
+                }
                 Behavior on color { ColorAnimation { duration: 100 } }
 
                 Column {
                     anchors.centerIn: parent
                     spacing: 6
-                    Text { style: Window.window && Window.window.textShadow ? Text.Outline : Text.Normal; styleColor: Window.window && Window.window.textShadowColor ? Window.window.textShadowColor : "transparent"; 
+                    EbText { 
                         anchors.horizontalCenter: parent.horizontalCenter
                         text: "+"
                         font.pixelSize: 80
@@ -834,7 +1125,7 @@ Item {
                         color: palette.windowText
                         opacity: 0.8
                     }
-                    Text { style: Window.window && Window.window.textShadow ? Text.Outline : Text.Normal; styleColor: Window.window && Window.window.textShadowColor ? Window.window.textShadowColor : "transparent"; 
+                    EbText { 
                         anchors.horizontalCenter: parent.horizontalCenter
                         text: qsTr("Add sound")
                         font.pixelSize: 14
@@ -853,6 +1144,7 @@ Item {
 
             SoundTile {
                 id: tile
+                boardColor: gridBg.color
                 visible: model.kind === "sound"
                 anchors.horizontalCenter: parent.horizontalCenter
                 anchors.verticalCenter: parent.verticalCenter
@@ -907,7 +1199,7 @@ Item {
         color: Qt.rgba(palette.highlight.r, palette.highlight.g, palette.highlight.b, 0.18)
         border.width: 3
         border.color: palette.highlight
-        Text { style: Window.window && Window.window.textShadow ? Text.Outline : Text.Normal; styleColor: Window.window && Window.window.textShadowColor ? Window.window.textShadowColor : "transparent"; 
+        EbText { 
             anchors.centerIn: parent
             text: root.dropCount === 1 ? qsTr("Drop to import 1 sound") : qsTr("Drop to import %1 sounds").arg(root.dropCount)
             color: palette.windowText

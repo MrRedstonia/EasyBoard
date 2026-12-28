@@ -14,7 +14,7 @@ Item {
         anchors.fill: parent
         active: root.strength > 0
         sourceComponent: Item {
-            // light from above, and a soft reflection along the bottom (not a dark shade: that grays glass)
+            // light from above, and a soft reflection along the bottom (not a dark shade: that grays see-through surfaces)
             Rectangle {
                 anchors.fill: parent
                 radius: root.radius

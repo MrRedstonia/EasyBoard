@@ -45,6 +45,7 @@ fn main() {
         .qt_module("Quick")
         .qt_module("QuickControls2")
         .qt_module("Widgets")
+        .qt_module("Network")
         .qml_module(QmlModule {
             uri: "EasyBoard",
             version_major: 1,
@@ -52,12 +53,19 @@ fn main() {
             rust_files: &["src/ui/backend.rs"],
             qml_files: &[
                 "qml/Main.qml",
+                "qml/FrostSurface.qml",
                 "qml/SetupWizard.qml",
                 "qml/BoardPage.qml",
                 "qml/SoundTile.qml",
                 "qml/EditorPanel.qml",
                 "qml/SettingsPage.qml",
                 "qml/EbButton.qml",
+                "qml/DockRound.qml",
+                "qml/EbLabel.qml",
+                "qml/EbTitleBar.qml",
+                "qml/EbTip.qml",
+                "qml/EbResizeEdges.qml",
+                "qml/EbText.qml",
                 "qml/EbField.qml",
                 "qml/EbCombo.qml",
                 "qml/EbSlider.qml",
@@ -73,19 +81,27 @@ fn main() {
                 "qml/AppRoutingPage.qml",
                 "qml/Wallpaper.qml",
                 "qml/ThemesPage.qml",
+                "qml/ThemeSlot.qml",
                 "qml/EbFileDialog.qml",
-                "qml/GlassBackdrop.qml",
-                "qml/GlassSurface.qml",
+                "qml/ThemeSurface.qml",
                 "qml/Shadow.qml",
                 "qml/Sheen.qml",
                 "qml/Rim.qml",
                 "qml/LiquidPopup.qml",
-                "qml/GlassTip.qml",
+                "qml/EbPopupBackground.qml",
             ],
+            qrc_files: &["qml/rounded.frag.qsb"],
             ..Default::default()
         })
+        .qobject_header("cpp/sandbox.h")
         .cc_builder(|cc| {
             cc.file("cpp/shim.cpp");
+            cc.file("cpp/sandbox.cpp");
+            cc.file("cpp/blur.cpp");
+            // sandbox.cpp draws into the window's own graphics device (QRhi, a Qt header without a stable API)
+            for dir in qt_private_gui_dirs() {
+                cc.include(dir);
+            }
             // App routing on Windows (WASAPI process loopback)
             if target_os == "windows" {
                 cc.file("cpp/apptap_win.cpp");
@@ -94,7 +110,35 @@ fn main() {
         .build();
 
     println!("cargo:rerun-if-changed=cpp/shim.cpp");
+    println!("cargo:rerun-if-changed=cpp/sandbox.cpp");
+    println!("cargo:rerun-if-changed=cpp/blur.cpp");
+    println!("cargo:rerun-if-changed=cpp/sandbox.h");
     println!("cargo:rerun-if-changed=assets/app_icon.png");
     println!("cargo:rerun-if-changed=assets/tray_icon.png");
     println!("cargo:rerun-if-changed=assets/tray_icon_light.png");
+}
+
+/// Where Qt keeps QtGui's private headers (<qt>/include/QtGui/<version>/QtGui), found through qmake.
+fn qt_private_gui_dirs() -> Vec<std::path::PathBuf> {
+    use std::path::PathBuf;
+    let qmake = std::env::var("QMAKE").unwrap_or_else(|_| {
+        ["qmake6", "qmake"].iter().find(|q| std::process::Command::new(q).arg("-v").output().is_ok()).unwrap_or(&"qmake").to_string()
+    });
+    let query = |k: &str| -> String {
+        std::process::Command::new(&qmake)
+            .args(["-query", k])
+            .output()
+            .map(|o| String::from_utf8_lossy(&o.stdout).trim().to_string())
+            .unwrap_or_default()
+    };
+    let (headers, version, libs) = (query("QT_INSTALL_HEADERS"), query("QT_VERSION"), query("QT_INSTALL_LIBS"));
+    let mut out = Vec::new();
+    for base in [PathBuf::from(&headers).join("QtGui"), PathBuf::from(&libs).join("QtGui.framework/Headers")] {
+        let d = base.join(&version);
+        if d.join("QtGui/rhi/qrhi.h").exists() {
+            out.push(d.join("QtGui"));
+            out.push(d);
+        }
+    }
+    out
 }

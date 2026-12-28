@@ -2,8 +2,9 @@
 Type=Application
 Name=EasyBoard
 Comment=Soundboard with a virtual microphone input
-Exec=easyboard
+Exec=easyboard %f
 Icon=easyboard
 Terminal=false
 Categories=AudioVideo;Audio;
 StartupWMClass=easyboard
+MimeType=application/x-ebtheme;

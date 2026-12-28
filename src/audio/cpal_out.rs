@@ -12,7 +12,8 @@ use crate::{
 };
 use cpal::{
     traits::{DeviceTrait, HostTrait, StreamTrait},
-    Device, FromSample, SampleFormat, SizedSample, Stream, StreamConfig,
+    BufferSize, Device, FromSample, SampleFormat, SizedSample, Stream, StreamConfig, SupportedBufferSize,
+    SupportedStreamConfig,
 };
 use parking_lot::Mutex;
 use std::{
@@ -79,6 +80,9 @@ pub fn get_mutes() -> Option<[bool; 3]> {
 pub fn changes() -> Option<u64> {
     None
 }
+
+/// What the local output plays when "hear yourself" is on.
+static HEAR_BUF: std::sync::LazyLock<MicBuffer> = std::sync::LazyLock::new(MicBuffer::default);
 
 static MIC_GAIN: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(0x3f80_0000); // 1.0
 
@@ -236,20 +240,41 @@ fn run_output(
     }
 }
 
+/// The stream settings to try, best first: a small fixed buffer (about 10 ms; EASYBOARD_BUFFER_FRAMES
+/// changes it, 0 = the system's own choice), then the system's default buffer.
+fn configs(supported: &SupportedStreamConfig) -> Vec<StreamConfig> {
+    let base: StreamConfig = supported.config();
+    let wanted: u32 = std::env::var("EASYBOARD_BUFFER_FRAMES").ok().and_then(|v| v.parse().ok()).unwrap_or(480);
+    let mut v = Vec::new();
+    if let (true, SupportedBufferSize::Range { min, max }) = (wanted > 0, supported.buffer_size()) {
+        let mut c = base.clone();
+        c.buffer_size = BufferSize::Fixed(wanted.clamp(*min, *max));
+        v.push(c);
+    }
+    v.push(base);
+    v
+}
+
 fn open_output(dev: &Device, mixer: Arc<Mixer>, out: usize, mic: Option<Arc<MicBuffer>>, health: Arc<Health>) -> Option<Stream> {
     let supported = dev.default_output_config().ok()?;
-    let config: StreamConfig = supported.config();
-    let stream = match supported.sample_format() {
-        SampleFormat::F32 => build::<f32>(dev, &config, mixer, out, mic, health),
-        SampleFormat::I16 => build::<i16>(dev, &config, mixer, out, mic, health),
-        SampleFormat::U16 => build::<u16>(dev, &config, mixer, out, mic, health),
-        other => {
-            log::error!("unsupported sample format {other:?}");
-            None
+    for config in configs(&supported) {
+        let stream = match supported.sample_format() {
+            SampleFormat::F32 => build::<f32>(dev, &config, mixer.clone(), out, mic.clone(), health.clone()),
+            SampleFormat::I16 => build::<i16>(dev, &config, mixer.clone(), out, mic.clone(), health.clone()),
+            SampleFormat::U16 => build::<u16>(dev, &config, mixer.clone(), out, mic.clone(), health.clone()),
+            other => {
+                log::error!("unsupported sample format {other:?}");
+                None
+            }
+        };
+        if let Some(stream) = stream {
+            if stream.play().is_ok() {
+                log::info!("output {out}: buffer {:?}", config.buffer_size);
+                return Some(stream);
+            }
         }
-    }?;
-    stream.play().ok()?;
-    Some(stream)
+    }
+    None
 }
 
 fn build<T>(
@@ -276,6 +301,9 @@ where
                 let frames = data.len() / channels;
                 scratch.resize(frames * 2, 0.0);
                 mixer.render(out, &mut scratch, rate);
+                if out == OUT_LOCAL && super::hear::on() {
+                    HEAR_BUF.mix_into(&mut scratch, rate);
+                }
                 if let Some(mic) = &mic {
                     // the virtual cable (what others hear): microphone + routed apps
                     mic.mix_into(&mut scratch, rate);
@@ -323,10 +351,11 @@ impl MicBuffer {
         let mut g = self.inner.lock();
         g.in_rate = in_rate;
         g.queue.extend(stereo.iter().copied());
-        let max = in_rate as usize * 2 / 5; // ~200 ms of stereo samples
-        while g.queue.len() > max {
-            g.queue.pop_front();
-            g.queue.pop_front();
+        // far too much has piled up (the output stalled for a moment): keep only the newest ~40 ms
+        let (max, keep) = (in_rate as usize * 2 / 10, in_rate as usize * 2 * 4 / 100); // 100 ms / 40 ms of stereo samples
+        if g.queue.len() > max {
+            let drop = (g.queue.len() - keep) & !1;
+            g.queue.drain(..drop);
         }
     }
 
@@ -336,7 +365,12 @@ impl MicBuffer {
         if g.in_rate == 0 {
             return;
         }
-        let step = g.in_rate as f64 / out_rate as f64;
+        // The microphone and the output run on two clocks that never agree exactly. Aim for about 30 ms
+        // in the queue: reading a hair faster when it grows and slower when it shrinks keeps the delay
+        // from creeping up (at most 1% in pitch, which nobody can hear).
+        let queued = (g.queue.len() / 2) as f64 / g.in_rate as f64; // seconds
+        let adjust = 1.0 + ((queued - 0.030) * 0.2).clamp(-0.01, 0.01);
+        let step = g.in_rate as f64 / out_rate as f64 * adjust;
         let gain = f32::from_bits(MIC_GAIN.load(Ordering::Relaxed));
         for frame in buf.chunks_exact_mut(2) {
             if g.queue.len() < 4 {
@@ -383,15 +417,20 @@ fn run_mic(name: String, mic: Arc<MicBuffer>, stop: Arc<AtomicBool>) {
 
 fn open_input(device: &Device, mic: Arc<MicBuffer>, health: Arc<Health>) -> Option<Stream> {
     let supported = device.default_input_config().ok()?;
-    let config: StreamConfig = supported.config();
-    let stream = match supported.sample_format() {
-        SampleFormat::F32 => build_in::<f32>(device, &config, mic, health),
-        SampleFormat::I16 => build_in::<i16>(device, &config, mic, health),
-        SampleFormat::U16 => build_in::<u16>(device, &config, mic, health),
-        _ => None,
-    }?;
-    stream.play().ok()?;
-    Some(stream)
+    for config in configs(&supported) {
+        let stream = match supported.sample_format() {
+            SampleFormat::F32 => build_in::<f32>(device, &config, mic.clone(), health.clone()),
+            SampleFormat::I16 => build_in::<i16>(device, &config, mic.clone(), health.clone()),
+            SampleFormat::U16 => build_in::<u16>(device, &config, mic.clone(), health.clone()),
+            _ => None,
+        };
+        if let Some(stream) = stream {
+            if stream.play().is_ok() {
+                return Some(stream);
+            }
+        }
+    }
+    None
 }
 
 fn build_in<T>(device: &Device, config: &StreamConfig, mic: Arc<MicBuffer>, health: Arc<Health>) -> Option<Stream>
@@ -414,6 +453,9 @@ where
                     let r = if channels > 1 { f32::from_sample_(frame[1]) } else { l };
                     tmp.push(l);
                     tmp.push(r);
+                }
+                if super::hear::on() {
+                    HEAR_BUF.push(&tmp, rate);
                 }
                 mic.push(&tmp, rate);
             },
@@ -493,4 +535,30 @@ where
             None,
         )
         .ok()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// The microphone's clock runs 0.2% faster than the output's: the queue must settle near its
+    /// 30 ms target instead of growing (it used to climb to 200 ms and stay there).
+    #[test]
+    fn mic_queue_stays_small_when_the_clocks_differ() {
+        let mic = MicBuffer::default();
+        let input = vec![0.1f32; 480 * 2]; // 10 ms from the microphone
+        let mut out = vec![0f32; 479 * 2]; // the output takes slightly less per round
+        let mut worst = 0usize;
+        for round in 0..30_000 {
+            mic.push(&input, 48_000);
+            mic.mix_into(&mut out, 48_000);
+            if round > 3_000 {
+                worst = worst.max(mic.inner.lock().queue.len() / 2);
+            }
+        }
+        let ms = worst as f64 / 48.0;
+        assert!(ms < 60.0, "the microphone queue reached {ms:.0} ms");
+        let last = mic.inner.lock().queue.len() as f64 / 2.0 / 48.0;
+        assert!(last > 5.0, "the queue ran dry ({last:.0} ms)");
+    }
 }

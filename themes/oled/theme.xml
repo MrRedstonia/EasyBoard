@@ -11,6 +11,9 @@
   <hide element="board.colors"/>
   <hide element="editor.color"/>
   <!-- every tile black, whatever color the sound has -->
-  <tiles uniform="true"/>
+  <tiles uniform="true" pictureStyle="cover" addStyle="dashed"/>
+  <layout design="modern" boardButtonStyle="glyph"/>
+  <font titleWeight="600"/>
+  <controls hiddenColors="border"/>
   <tilecolor name="default" primary="#0d0d0d" secondary="#000000" text="#f2f2f2"/>
 </theme>

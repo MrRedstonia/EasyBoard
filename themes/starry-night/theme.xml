@@ -8,7 +8,10 @@
           base="#141a3a" button="#1b2250" tooltip="#1b2250"
           sidebar="#b3080c1f" panel="#e60c1230" board="#59070b20" control="#33aab4ff"/>
   <background mode="behind"/>
-  <layout radius="18"/>
+  <layout design="modern" radius="18" boardButtonStyle="glyph"/>
+  <font titleWeight="600"/>
+  <controls hiddenColors="border"/>
+  <tiles pictureStyle="cover" addStyle="dashed"/>
   <!-- space colors: planets, nebulae and auroras; progress in starlight gold -->
   <tilecolor name="default"    primary="#1b2350" secondary="#121838" text="#e8ecff" progress="#f2c46d"/>
   <tilecolor name="red"        primary="#a8323e" secondary="#6e1f33" text="#ffeef0" progress="#ffd0a0"/>

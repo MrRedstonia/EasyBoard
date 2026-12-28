@@ -54,12 +54,36 @@ pub struct Cli {
     #[arg(long = "list", value_name = "full|sort=KEY", num_args = 0..=2)]
     pub list: Option<Vec<String>>,
 
+    /// For theme makers: checks a theme (a folder, .ebtheme or .zip) and lists what is wrong with it.
+    #[arg(long = "check-theme", value_name = "PATH", hide = true)]
+    pub check_theme: Option<String>,
+
     /// Stops all playing audio.
     #[arg(short = 's', long = "stop")]
     pub stop: bool,
+
+    /// A theme file (.ebtheme, or the older .zip) to open: what a double click on one in the file manager runs. It only
+    /// shows the install prompt in the window (themes are installed in the app), so it isn't listed in the help.
+    #[arg(value_name = "THEME_FILE", hide = true)]
+    pub files: Vec<String>,
 }
 
 impl Cli {
+    /// The theme files given on the command line, as full paths.
+    pub fn theme_files(&self) -> Vec<String> {
+        self.files
+            .iter()
+            .map(|f| {
+                std::fs::canonicalize(f)
+                    .or_else(|_| std::env::current_dir().map(|d| d.join(f)))
+                    .unwrap_or_else(|_| f.into())
+                    .to_string_lossy()
+                    .trim_start_matches(r"\\?\")
+                    .to_string()
+            })
+            .collect()
+    }
+
     /// The actions as IPC command lines, in a sensible order
     /// (loop settings first, then stop, then plays).
     pub fn commands(&self) -> Result<Vec<String>, String> {
@@ -114,5 +138,21 @@ impl Cli {
         }
         v.extend(self.play.iter().map(|id| format!("play {id}")));
         Ok(v)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_theme_file_is_taken_as_a_file_not_a_command() {
+        let cli = Cli::try_parse_from(["easyboard", "My Theme.ebtheme"]).unwrap();
+        assert_eq!(cli.files, vec!["My Theme.ebtheme".to_string()]);
+        assert!(cli.commands().unwrap().is_empty());
+        assert!(cli.theme_files()[0].ends_with("My Theme.ebtheme"));
+        let cli = Cli::try_parse_from(["easyboard", "-p", "01", "a.zip"]).unwrap();
+        assert_eq!(cli.commands().unwrap(), vec!["play 01".to_string()]);
+        assert_eq!(cli.files.len(), 1);
     }
 }

@@ -2,7 +2,7 @@
 ; Normally run through build-installer.ps1, which stages the files in ..\..\dist\EasyBoard first.
 
 #ifndef AppVersion
-  #define AppVersion "0.3.2"
+  #define AppVersion "0.4.0-rc"
 #endif
 
 [Setup]
@@ -31,6 +31,8 @@ ArchitecturesInstallIn64BitMode=x64compatible
 CloseApplications=yes
 ; the PATH change (see [Registry]) reaches new terminals right away
 ChangesEnvironment=yes
+; .ebtheme files (theme files) open with EasyBoard (see [Registry])
+ChangesAssociations=yes
 
 [Tasks]
 Name: "desktopicon"; Description: "Create a desktop shortcut"; Flags: unchecked
@@ -39,6 +41,13 @@ Name: "addtopath"; Description: "Add EasyBoard to PATH (to use ""easyboard"" in 
 [Registry]
 ; the user's own PATH (no admin needed); taken out again on uninstall (see [Code])
 Root: HKCU; Subkey: "Environment"; ValueType: expandsz; ValueName: "Path"; ValueData: "{olddata};{app}"; Tasks: addtopath; Check: NeedsAddPath(ExpandConstant('{app}'))
+
+; .ebtheme (theme files): double click -> EasyBoard offers to install the theme (per user, no admin needed)
+Root: HKCU; Subkey: "Software\Classes\.ebtheme"; ValueType: string; ValueName: ""; ValueData: "EasyBoard.Theme"; Flags: uninsdeletevalue
+Root: HKCU; Subkey: "Software\Classes\.ebtheme"; ValueType: string; ValueName: "Content Type"; ValueData: "application/x-ebtheme"
+Root: HKCU; Subkey: "Software\Classes\EasyBoard.Theme"; ValueType: string; ValueName: ""; ValueData: "EasyBoard theme"; Flags: uninsdeletekey
+Root: HKCU; Subkey: "Software\Classes\EasyBoard.Theme\DefaultIcon"; ValueType: string; ValueName: ""; ValueData: "{app}\easyboard.exe,0"
+Root: HKCU; Subkey: "Software\Classes\EasyBoard.Theme\shell\open\command"; ValueType: string; ValueName: ""; ValueData: """"{app}\easyboard.exe"" ""%1"""
 
 [Files]
 Source: "..\..\dist\EasyBoard\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs

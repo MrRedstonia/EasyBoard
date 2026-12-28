@@ -4,33 +4,37 @@
      glossy rim and a bright inner edge. -->
 <theme name="Liquid Glass" author="EasyBoard" version="3.0"
        description="Frosted glass with a floating dock and soft drifting shapes.">
+  <!-- the light look is this file; "Dark" lays dark.xml over it. "Translucent" is Dark on a window the system blurs behind. -->
+  <styles>
+    <style id="light" name="Light"/>
+    <style id="dark" name="Dark" file="dark.xml"/>
+    <style id="translucent" name="Translucent (EXPERIMENTAL)" file="translucent.xml"/>
+  </styles>
   <colors dark="false"
           accent="#ffffff" highlightedText="#141416"
           window="#e9ebef" background="#e4e6ea" text="#141416"
           base="#d9ffffff" button="#b3ffffff" tooltip="#f2ffffff"
-          sidebar="#00ffffff" panel="#14ffffff" board="#00ffffff"
+          sidebar="#00ffffff" panel="#00ffffff" board="#00ffffff"
           control="#0dffffff" controlBorder="#00ffffff"
-          border="#00ffffff" selection="#4dffffff" menu="#26ffffff" glyph="#6b707a"/>
+          border="#00ffffff" selection="#4dffffff" menu="#26ffffff" glyph="#6b707a" scrollbar="#4dffffff"
+          switchOn="system"/>
   <background mode="all"/>
-  <!-- the frosted glass under the sidebar, the side panel, the big boxes and the menus -->
-  <glass blur="0" tint="#00ffffff" highlight="#12ffffff" shade="#00000000"
-         saturation="0" brightness="0.02" lens="1.0"
-         refraction="16" edgeScale="0.82" edgeBrightness="0.04" edgeSaturation="-0.35"/>
   <!-- no sidebar: a floating glass dock at the bottom. White glass for hover and the open page, no color. -->
-  <sidebar position="bottom" iconColor="#6b707a" activeColor="#80ffffff" hoverColor="#59ffffff" hoverScale="1.18"
-           tooltips="false" slide="true" labels="false"/>
+  <sidebar position="bottom" iconColor="#6b707a" activeIconColor="system" activeColor="#80ffffff" hoverColor="#00ffffff"
+           tooltips="false" slide="true" labels="below"/>
   <hide element="board.colors"/>
   <hide element="editor.color"/>
   <hide element="sidebar.toggle"/>
   <!-- round corners; the search in the middle; Loop / Stop down next to the dock -->
-  <layout radius="26" search="center" boardButtons="dock" pageWidth="full" pageAlign="center"/>
+  <layout radius="26" search="center" boardButtons="dock" pageWidth="full" pageAlign="center" dockButtonGap="16" editorButtons="dock" boardButtonStyle="glyph"/>
   <!-- round, raised glass for every control: frosted glass underneath, they grow under the mouse and sink
        when pressed, and menus fade and grow in. Soft shadows, light on top, rims that pick up the colors behind. -->
-  <controls radius="999" glass="true" hoverScale="1.04" pressScale="0.96" menuAnimation="true"/>
+  <controls radius="999" surface="true" borders="false" hoverScale="1.04" pressScale="0.96" menuAnimation="true"
+            switchWidth="46" switchHeight="26" switchKnobWidth="30"/>
   <depth shadow="0.2" sheen="0" waveShadow="0.75"/>
 
   <!-- every tile the same clear glass; no pencil, they just grow a little under the mouse -->
-  <tiles radius="24" uniform="true" glass="true" align="center" hoverScale="1.04" editButton="false" selectButton="false"/>
+  <tiles radius="24" uniform="true" surface="true" align="center" hoverScale="1.04" editButton="false" selectButton="false"/>
   <tilecolor name="default"    primary="#00ffffff" secondary="#0affffff" text="#141416" progress="#9aa0aa"
              label="#4dffffff" chip="#8c7a808c"/>
   <tilecolor name="red"        primary="#b3ff5a6e" secondary="#4dffffff" text="#ffffff" progress="#ffffff"/>
@@ -48,4 +52,10 @@
   <element slot="background" file="Blobs.qml"/>
   <!-- sound IDs on little raised glass pills -->
   <replace part="soundId" file="GlassId.qml"/>
+  <!-- the glass itself: under every surface, and the pictures of the tiles -->
+  <replace part="surface" file="Glass.qml"/>
+  <replace part="pictureFrame" file="PictureGlass.qml"/>
+  <replace part="tileLabel" file="TileLabel.qml"/>
+  <replace part="tooltip" file="Tooltip.qml"/>
+  <replace part="switchKnob" file="SwitchKnob.qml"/>
 </theme>

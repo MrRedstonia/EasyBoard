@@ -11,16 +11,19 @@ Source and license: https://www.qt.io/licensing/ and https://download.qt.io/offi
 
 ## FFmpeg (LGPL v2.1+)
 `ffmpeg` (`ffmpeg.exe` on Windows) is a separate program that EasyBoard starts to save sounds as
-MP3, OGG, FLAC, Opus or M4A. EasyBoard is not linked against it.
+MP3, OGG, FLAC, Opus or M4A, and to take the sound out of video files (the video itself is never
+decoded). EasyBoard is not linked against it.
 
 It is our own minimal build of FFmpeg 7.1.1, made the same way for every platform, **without**
 `--enable-gpl` and `--enable-nonfree`:
 
 ```
 --disable-everything --disable-autodetect --disable-network --enable-small
---enable-protocol=file,pipe --enable-demuxer=wav --enable-decoder=pcm_s16le,pcm_s24le,pcm_f32le
+--enable-protocol=file,pipe
+--enable-demuxer=wav,mov,matroska,avi,mpegts,mpegps,flv,asf,ogg,mp3,aac,flac,ac3,eac3
+--enable-decoder=pcm_s16le,pcm_s24le,pcm_s32le,pcm_f32le,pcm_u8,pcm_alaw,pcm_mulaw,aac,aac_latm,mp3float,mp3,opus,vorbis,flac,ac3,eac3,wmav1,wmav2,adpcm_ima_qt,alac
 --enable-encoder=libmp3lame,libvorbis,libopus,flac,aac,pcm_s16le
---enable-muxer=mp3,ogg,opus,flac,ipod,adts,wav --enable-parser=aac,flac,opus,vorbis
+--enable-muxer=mp3,ogg,opus,flac,ipod,adts,wav --enable-parser=aac,aac_latm,flac,opus,vorbis,mpegaudio,ac3
 --enable-filter=aresample,aformat,anull,atrim
 --enable-libmp3lame --enable-libvorbis --enable-libopus
 ```

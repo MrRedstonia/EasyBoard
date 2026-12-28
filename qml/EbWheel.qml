@@ -84,7 +84,7 @@ MouseArea {
         color: palette.window
         border.width: 1
         border.color: Qt.rgba(palette.windowText.r, palette.windowText.g, palette.windowText.b, 0.5)
-        Text { style: Window.window && Window.window.textShadow ? Text.Outline : Text.Normal; styleColor: Window.window && Window.window.textShadowColor ? Window.window.textShadowColor : "transparent"; anchors.centerIn: parent; text: "↕"; font.pixelSize: 16; color: palette.windowText }
+        EbText { anchors.centerIn: parent; text: "↕"; font.pixelSize: 16; color: palette.windowText }
     }
     onWheel: function (w) {
         autoScroll = false

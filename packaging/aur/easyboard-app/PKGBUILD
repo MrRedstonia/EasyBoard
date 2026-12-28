@@ -39,6 +39,7 @@ package() {
   cd "EasyBoard-$pkgver"
   install -Dm755 target/release/easyboard "$pkgdir/usr/bin/easyboard"
   install -Dm644 packaging/easyboard.desktop "$pkgdir/usr/share/applications/easyboard.desktop"
+  install -Dm644 packaging/linux/easyboard-mime.xml "$pkgdir/usr/share/mime/packages/easyboard.xml"
   install -Dm644 assets/app_icon.png "$pkgdir/usr/share/icons/hicolor/512x512/apps/easyboard.png"
   install -Dm644 LICENSE "$pkgdir/usr/share/licenses/$pkgname/LICENSE"
   install -Dm644 THIRD-PARTY.md "$pkgdir/usr/share/licenses/$pkgname/THIRD-PARTY.md"

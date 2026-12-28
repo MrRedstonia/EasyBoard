@@ -18,7 +18,7 @@ Item {
         Layout.preferredWidth: 32
         Layout.preferredHeight: 32
         radius: Window.window && Window.window.controlRadius ? Window.window.controlRadius(32, 8) : 8
-        GlassBackdrop { anchors.fill: parent; z: -1; radius: parent.radius; control: true }
+        ThemeSurface { anchors.fill: parent; z: -1; radius: parent.radius; control: true }
         scale: Window.window && Window.window.controlScale ? Window.window.controlScale(mbMouse.containsMouse, mbMouse.pressed, width) : 1
         Behavior on scale { NumberAnimation { duration: 170; easing.type: Easing.OutCubic } }
         Shadow { z: -2; lift: 3; opacity: strength * 0.6 }
@@ -209,17 +209,12 @@ Item {
         focus: true
         padding: 24
         Overlay.modal: Rectangle { color: Qt.rgba(0, 0, 0, 0.5) }
-        background: Rectangle {
-            radius: 18
-            color: Window.window && Window.window.popupFill ? Window.window.popupFill(Qt.tint(Window.window.opaqueWindow, root.ink(0.05))) : Qt.tint(palette.window, root.ink(0.05))
-            border.width: 1
-            border.color: root.ink(0.16)
-        }
+        background: EbPopupBackground { kind: "dialog" }
         contentItem: ColumnLayout {
             spacing: 12
             RowLayout {
                 Layout.fillWidth: true
-                Label { style: Window.window && Window.window.textShadow ? Text.Outline : Text.Normal; styleColor: Window.window && Window.window.textShadowColor ? Window.window.textShadowColor : "transparent"; text: qsTr("Release notes"); font.pixelSize: 20; font.weight: Font.DemiBold; Layout.fillWidth: true }
+                EbLabel { text: qsTr("Release notes"); font.pixelSize: 20; font.weight: Font.DemiBold; Layout.fillWidth: true }
                 EbButton { text: qsTr("Close"); implicitHeight: 34; onClicked: notesPopup.close() }
             }
             Item {
@@ -234,7 +229,7 @@ Item {
                     interactive: false
                     boundsBehavior: Flickable.StopAtBounds
                     ScrollBar.vertical: EbScrollBar {}
-                    Label { style: Window.window && Window.window.textShadow ? Text.Outline : Text.Normal; styleColor: Window.window && Window.window.textShadowColor ? Window.window.textShadowColor : "transparent"; 
+                    EbLabel { 
                         id: notesText
                         width: notesFlick.width - 16
                         wrapMode: Text.Wrap
@@ -296,38 +291,38 @@ Item {
 
         ColumnLayout {
             id: col
-            x: 32
-            width: Math.min(scroll.availableWidth - 64, 620)
+            x: (Window.window ? Window.window.pageLeft : 32)
+            width: Math.min(scroll.availableWidth - (Window.window ? Window.window.pageLeft + Window.window.pageRight : 64), 620)
             spacing: 14
 
-            Item { Layout.preferredHeight: 14 }
+            Item { Layout.preferredHeight: Window.window && Window.window.newLayout ? 2 : 14 }
 
-            Label { style: Window.window && Window.window.textShadow ? Text.Outline : Text.Normal; styleColor: Window.window && Window.window.textShadowColor ? Window.window.textShadowColor : "transparent"; text: qsTr("Settings"); font.pixelSize: 30; font.weight: Font.Light }
+            EbLabel { text: qsTr("Settings"); font.pixelSize: Window.window && Window.window.newLayout ? 34 : 30; font.weight: Window.window ? Window.window.titleWeight : Font.Medium }
 
             // -------- volumes
-            Label { style: Window.window && Window.window.textShadow ? Text.Outline : Text.Normal; styleColor: Window.window && Window.window.textShadowColor ? Window.window.textShadowColor : "transparent"; text: qsTr("Volumes"); font.pixelSize: 17; font.weight: Font.DemiBold; Layout.topMargin: 8 }
+            EbLabel { text: qsTr("Volumes"); font.pixelSize: 17; font.weight: Font.DemiBold; Layout.topMargin: 8 }
 
             RowLayout {
                 Layout.fillWidth: true
-                Label { style: Window.window && Window.window.textShadow ? Text.Outline : Text.Normal; styleColor: Window.window && Window.window.textShadowColor ? Window.window.textShadowColor : "transparent"; text: qsTr("Personal volume"); Layout.preferredWidth: 210 }
+                EbLabel { text: qsTr("Personal volume"); Layout.preferredWidth: 210 }
                 EbSlider { id: localSlider; Layout.fillWidth: true; enabled: !root.muted[0]; from: 0; to: 1.5; value: 1; onMoved: root.apply() }
                 MuteButton { which: 0 }
-                Label { style: Window.window && Window.window.textShadow ? Text.Outline : Text.Normal; styleColor: Window.window && Window.window.textShadowColor ? Window.window.textShadowColor : "transparent"; text: Math.round(localSlider.value * 100) + "%"; opacity: root.muted[0] ? 0.4 : 1; Layout.preferredWidth: 40; horizontalAlignment: Text.AlignRight }
+                EbLabel { text: Math.round(localSlider.value * 100) + "%"; opacity: root.muted[0] ? 0.4 : 1; Layout.preferredWidth: 40; horizontalAlignment: Text.AlignRight }
             }
             RowLayout {
                 Layout.fillWidth: true
-                Label { style: Window.window && Window.window.textShadow ? Text.Outline : Text.Normal; styleColor: Window.window && Window.window.textShadowColor ? Window.window.textShadowColor : "transparent"; 
+                EbLabel { 
                     text: Qt.platform.os === "linux" ? qsTr("EasyBoard Sink volume") : qsTr("Soundboard volume")
                     Layout.preferredWidth: 210
                 }
                 EbSlider { id: virtualSlider; Layout.fillWidth: true; enabled: !root.muted[1]; from: 0; to: 1.5; value: 1; onMoved: root.apply() }
                 MuteButton { which: 1 }
-                Label { style: Window.window && Window.window.textShadow ? Text.Outline : Text.Normal; styleColor: Window.window && Window.window.textShadowColor ? Window.window.textShadowColor : "transparent"; text: Math.round(virtualSlider.value * 100) + "%"; opacity: root.muted[1] ? 0.4 : 1; Layout.preferredWidth: 40; horizontalAlignment: Text.AlignRight }
+                EbLabel { text: Math.round(virtualSlider.value * 100) + "%"; opacity: root.muted[1] ? 0.4 : 1; Layout.preferredWidth: 40; horizontalAlignment: Text.AlignRight }
             }
             RowLayout {
                 Layout.fillWidth: true
                 visible: inputBox.currentIndex > 0
-                Label { style: Window.window && Window.window.textShadow ? Text.Outline : Text.Normal; styleColor: Window.window && Window.window.textShadowColor ? Window.window.textShadowColor : "transparent"; text: root.needsVirtual ? qsTr("Microphone volume") : qsTr("EasyBoard Mic volume"); Layout.preferredWidth: 210 }
+                EbLabel { text: root.needsVirtual ? qsTr("Microphone volume") : qsTr("EasyBoard Mic volume"); Layout.preferredWidth: 210 }
                 EbSlider {
                     id: micSlider
                     Layout.fillWidth: true
@@ -336,11 +331,11 @@ Item {
                     onMoved: { if (!root.loading && root.backend) root.backend.setMicVolume(value) }
                 }
                 MuteButton { which: 2 }
-                Label { style: Window.window && Window.window.textShadow ? Text.Outline : Text.Normal; styleColor: Window.window && Window.window.textShadowColor ? Window.window.textShadowColor : "transparent"; text: Math.round(micSlider.value * 100) + "%"; opacity: root.muted[2] ? 0.4 : 1; Layout.preferredWidth: 40; horizontalAlignment: Text.AlignRight }
+                EbLabel { text: Math.round(micSlider.value * 100) + "%"; opacity: root.muted[2] ? 0.4 : 1; Layout.preferredWidth: 40; horizontalAlignment: Text.AlignRight }
             }
 
             // -------- devices
-            Label { style: Window.window && Window.window.textShadow ? Text.Outline : Text.Normal; styleColor: Window.window && Window.window.textShadowColor ? Window.window.textShadowColor : "transparent"; text: qsTr("Microphone"); font.pixelSize: 17; font.weight: Font.DemiBold; Layout.topMargin: 16 }
+            EbLabel { text: qsTr("Microphone"); font.pixelSize: 17; font.weight: Font.DemiBold; Layout.topMargin: 16 }
             EbCombo {
                 id: inputBox
                 Layout.fillWidth: true
@@ -349,7 +344,7 @@ Item {
                 displayText: currentIndex < 0 ? qsTr("Please Select Your Input") : currentText
                 onActivated: root.apply()
             }
-            Label { style: Window.window && Window.window.textShadow ? Text.Outline : Text.Normal; styleColor: Window.window && Window.window.textShadowColor ? Window.window.textShadowColor : "transparent"; 
+            EbLabel { 
                 visible: root.needsVirtual
                 Layout.fillWidth: true
                 wrapMode: Text.Wrap
@@ -361,7 +356,7 @@ Item {
             }
 
             // Only shown when the virtual cable (VB-Cable) was not found automatically.
-            Label { style: Window.window && Window.window.textShadow ? Text.Outline : Text.Normal; styleColor: Window.window && Window.window.textShadowColor ? Window.window.textShadowColor : "transparent"; text: qsTr("Virtual cable output"); font.pixelSize: 17; font.weight: Font.DemiBold; visible: root.askVirtual; Layout.topMargin: 16 }
+            EbLabel { text: qsTr("Virtual cable output"); font.pixelSize: 17; font.weight: Font.DemiBold; visible: root.askVirtual; Layout.topMargin: 16 }
             EbCombo {
                 id: virtualBox
                 visible: root.askVirtual
@@ -370,7 +365,7 @@ Item {
                 displayText: currentIndex < 0 ? qsTr("Select your virtual cable output") : currentText
                 onActivated: root.apply()
             }
-            Label { style: Window.window && Window.window.textShadow ? Text.Outline : Text.Normal; styleColor: Window.window && Window.window.textShadowColor ? Window.window.textShadowColor : "transparent"; 
+            EbLabel { 
                 visible: root.askVirtual
                 Layout.fillWidth: true
                 wrapMode: Text.Wrap
@@ -385,7 +380,7 @@ Item {
             }
 
             // -------- behavior
-            Label { style: Window.window && Window.window.textShadow ? Text.Outline : Text.Normal; styleColor: Window.window && Window.window.textShadowColor ? Window.window.textShadowColor : "transparent"; text: qsTr("Behavior"); font.pixelSize: 17; font.weight: Font.DemiBold; Layout.topMargin: 16 }
+            EbLabel { text: qsTr("Behavior"); font.pixelSize: 17; font.weight: Font.DemiBold; Layout.topMargin: 16 }
             EbSwitch {
                 id: launchBox
                 text: qsTr("Launch on startup")
@@ -405,36 +400,36 @@ Item {
             }
 
             // -------- hotkeys
-            Label { style: Window.window && Window.window.textShadow ? Text.Outline : Text.Normal; styleColor: Window.window && Window.window.textShadowColor ? Window.window.textShadowColor : "transparent"; text: qsTr("Hotkeys"); font.pixelSize: 17; font.weight: Font.DemiBold; Layout.topMargin: 16 }
+            EbLabel { text: qsTr("Hotkeys"); font.pixelSize: 17; font.weight: Font.DemiBold; Layout.topMargin: 16 }
             RowLayout {
                 Layout.fillWidth: true
-                Label { style: Window.window && Window.window.textShadow ? Text.Outline : Text.Normal; styleColor: Window.window && Window.window.textShadowColor ? Window.window.textShadowColor : "transparent"; text: qsTr("Stop all sounds"); Layout.preferredWidth: 210 }
+                EbLabel { text: qsTr("Stop all sounds"); Layout.preferredWidth: 210 }
                 EbHotkey { id: stopHk; Layout.fillWidth: true; onEdited: root.applyHotkeys() }
             }
             RowLayout {
                 Layout.fillWidth: true
-                Label { style: Window.window && Window.window.textShadow ? Text.Outline : Text.Normal; styleColor: Window.window && Window.window.textShadowColor ? Window.window.textShadowColor : "transparent"; text: qsTr("Loop all sounds"); Layout.preferredWidth: 210 }
+                EbLabel { text: qsTr("Loop all sounds"); Layout.preferredWidth: 210 }
                 EbHotkey { id: loopHk; Layout.fillWidth: true; onEdited: root.applyHotkeys() }
             }
             RowLayout {
                 Layout.fillWidth: true
-                Label { style: Window.window && Window.window.textShadow ? Text.Outline : Text.Normal; styleColor: Window.window && Window.window.textShadowColor ? Window.window.textShadowColor : "transparent"; text: qsTr("Mute Personal volume"); Layout.preferredWidth: 210 }
+                EbLabel { text: qsTr("Mute Personal volume"); Layout.preferredWidth: 210 }
                 EbHotkey { id: mutePersonalHk; Layout.fillWidth: true; onEdited: root.applyHotkeys() }
             }
             RowLayout {
                 Layout.fillWidth: true
-                Label { style: Window.window && Window.window.textShadow ? Text.Outline : Text.Normal; styleColor: Window.window && Window.window.textShadowColor ? Window.window.textShadowColor : "transparent"; text: Qt.platform.os === "linux" ? qsTr("Mute EasyBoard Sink") : qsTr("Mute Soundboard volume"); Layout.preferredWidth: 210 }
+                EbLabel { text: Qt.platform.os === "linux" ? qsTr("Mute EasyBoard Sink") : qsTr("Mute Soundboard volume"); Layout.preferredWidth: 210 }
                 EbHotkey { id: muteSinkHk; Layout.fillWidth: true; onEdited: root.applyHotkeys() }
             }
             RowLayout {
                 Layout.fillWidth: true
-                Label { style: Window.window && Window.window.textShadow ? Text.Outline : Text.Normal; styleColor: Window.window && Window.window.textShadowColor ? Window.window.textShadowColor : "transparent"; text: root.needsVirtual ? qsTr("Mute Microphone volume") : qsTr("Mute EasyBoard Mic"); Layout.preferredWidth: 210 }
+                EbLabel { text: root.needsVirtual ? qsTr("Mute Microphone volume") : qsTr("Mute EasyBoard Mic"); Layout.preferredWidth: 210 }
                 EbHotkey { id: muteMicHk; Layout.fillWidth: true; onEdited: root.applyHotkeys() }
             }
 
             // -------- appearance
-            Label { style: Window.window && Window.window.textShadow ? Text.Outline : Text.Normal; styleColor: Window.window && Window.window.textShadowColor ? Window.window.textShadowColor : "transparent"; text: qsTr("Appearance"); font.pixelSize: 17; font.weight: Font.DemiBold; Layout.topMargin: 16 }
-            Label { style: Window.window && Window.window.textShadow ? Text.Outline : Text.Normal; styleColor: Window.window && Window.window.textShadowColor ? Window.window.textShadowColor : "transparent"; 
+            EbLabel { text: qsTr("Appearance"); font.pixelSize: 17; font.weight: Font.DemiBold; Layout.topMargin: 16 }
+            EbLabel { 
                 visible: root.themed
                 Layout.fillWidth: true
                 wrapMode: Text.Wrap
@@ -514,7 +509,7 @@ Item {
                         radius: wpDropBox.radius - 1
                         settings: Window.window ? Window.window.wallpaper : ({ url: "", blur: 0, opacity: 1, brightness: 1 })
                     }
-                    Label { style: Window.window && Window.window.textShadow ? Text.Outline : Text.Normal; styleColor: Window.window && Window.window.textShadowColor ? Window.window.textShadowColor : "transparent"; 
+                    EbLabel { 
                         anchors.centerIn: parent
                         visible: root.fetchingWallpaper || !root.wallpaperSet
                         text: root.fetchingWallpaper ? qsTr("Downloading…") : qsTr("Drop a picture here")
@@ -545,7 +540,7 @@ Item {
                         spacing: 6
                         // clear the current picture (a backspace key, as for sound files)
                         EbButton {
-                            glass: true             // see-through over the picture, whatever the mode below
+                            translucent: true       // see-through over the picture, whatever the mode below
                             visible: root.wallpaperSet
                             implicitWidth: 34
                             implicitHeight: 34
@@ -561,7 +556,7 @@ Item {
                             ToolTip.visible: hovered; ToolTip.delay: 500; ToolTip.text: qsTr("Clear picture")
                         }
                         EbButton {
-                            glass: true
+                            translucent: true
                             implicitHeight: 34
                             text: root.wallpaperSet ? qsTr("Change picture…") : qsTr("Choose picture…")
                             onClicked: wpDialog.openDialog()
@@ -569,7 +564,7 @@ Item {
                     }
                 }
 
-                Label { style: Window.window && Window.window.textShadow ? Text.Outline : Text.Normal; styleColor: Window.window && Window.window.textShadowColor ? Window.window.textShadowColor : "transparent"; text: qsTr("Picture should appear"); Layout.topMargin: 4 }
+                EbLabel { text: qsTr("Picture should appear"); Layout.topMargin: 4 }
                 // the three choices side by side, as wide as the sliders together; long names wrap onto two lines
                 RowLayout {
                     Layout.preferredWidth: root.wpWidth
@@ -601,23 +596,23 @@ Item {
                     Layout.preferredWidth: root.wpWidth
                     Layout.maximumWidth: root.wpWidth
                     Layout.topMargin: 4
-                    Label { style: Window.window && Window.window.textShadow ? Text.Outline : Text.Normal; styleColor: Window.window && Window.window.textShadowColor ? Window.window.textShadowColor : "transparent"; text: qsTr("Blur"); Layout.preferredWidth: 80 }
+                    EbLabel { text: qsTr("Blur"); Layout.preferredWidth: 80 }
                     EbSlider { id: wpBlur; Layout.fillWidth: true; from: 0; to: 1; value: 0; onMoved: root.applyWallpaper() }
-                    Label { style: Window.window && Window.window.textShadow ? Text.Outline : Text.Normal; styleColor: Window.window && Window.window.textShadowColor ? Window.window.textShadowColor : "transparent"; text: Math.round(wpBlur.value * 100) + "%"; Layout.preferredWidth: 40; horizontalAlignment: Text.AlignRight }
+                    EbLabel { text: Math.round(wpBlur.value * 100) + "%"; Layout.preferredWidth: 40; horizontalAlignment: Text.AlignRight }
                 }
                 RowLayout {
                     Layout.preferredWidth: root.wpWidth
                     Layout.maximumWidth: root.wpWidth
-                    Label { style: Window.window && Window.window.textShadow ? Text.Outline : Text.Normal; styleColor: Window.window && Window.window.textShadowColor ? Window.window.textShadowColor : "transparent"; text: qsTr("Opacity"); Layout.preferredWidth: 80 }
+                    EbLabel { text: qsTr("Opacity"); Layout.preferredWidth: 80 }
                     EbSlider { id: wpOpacity; Layout.fillWidth: true; from: 0; to: 1; value: 1; onMoved: root.applyWallpaper() }
-                    Label { style: Window.window && Window.window.textShadow ? Text.Outline : Text.Normal; styleColor: Window.window && Window.window.textShadowColor ? Window.window.textShadowColor : "transparent"; text: Math.round(wpOpacity.value * 100) + "%"; Layout.preferredWidth: 40; horizontalAlignment: Text.AlignRight }
+                    EbLabel { text: Math.round(wpOpacity.value * 100) + "%"; Layout.preferredWidth: 40; horizontalAlignment: Text.AlignRight }
                 }
                 RowLayout {
                     Layout.preferredWidth: root.wpWidth
                     Layout.maximumWidth: root.wpWidth
-                    Label { style: Window.window && Window.window.textShadow ? Text.Outline : Text.Normal; styleColor: Window.window && Window.window.textShadowColor ? Window.window.textShadowColor : "transparent"; text: qsTr("Brightness"); Layout.preferredWidth: 80 }
+                    EbLabel { text: qsTr("Brightness"); Layout.preferredWidth: 80 }
                     EbSlider { id: wpBright; Layout.fillWidth: true; from: 0; to: 2; value: 1; onMoved: root.applyWallpaper() }
-                    Label { style: Window.window && Window.window.textShadow ? Text.Outline : Text.Normal; styleColor: Window.window && Window.window.textShadowColor ? Window.window.textShadowColor : "transparent"; text: Math.round(wpBright.value * 100) + "%"; Layout.preferredWidth: 40; horizontalAlignment: Text.AlignRight }
+                    EbLabel { text: Math.round(wpBright.value * 100) + "%"; Layout.preferredWidth: 40; horizontalAlignment: Text.AlignRight }
                 }
                 EbSwitch {
                     id: wpShadow
@@ -627,7 +622,7 @@ Item {
             }
 
             // -------- updates
-            Label { style: Window.window && Window.window.textShadow ? Text.Outline : Text.Normal; styleColor: Window.window && Window.window.textShadowColor ? Window.window.textShadowColor : "transparent"; text: qsTr("Updates"); font.pixelSize: 17; font.weight: Font.DemiBold; Layout.topMargin: 16 }
+            EbLabel { text: qsTr("Updates"); font.pixelSize: 17; font.weight: Font.DemiBold; Layout.topMargin: 16 }
             EbSwitch {
                 id: updBox
                 text: qsTr("Check for updates on startup")
@@ -641,7 +636,7 @@ Item {
                     enabled: !root.checking
                     onClicked: { root.updateText = ""; root.checking = true; root.backend.startUpdateCheck() }
                 }
-                Label { style: Window.window && Window.window.textShadow ? Text.Outline : Text.Normal; styleColor: Window.window && Window.window.textShadowColor ? Window.window.textShadowColor : "transparent"; 
+                EbLabel { 
                     Layout.fillWidth: true
                     wrapMode: Text.Wrap
                     textFormat: Text.StyledText
@@ -652,14 +647,14 @@ Item {
             }
 
             // -------- about
-            Label { style: Window.window && Window.window.textShadow ? Text.Outline : Text.Normal; styleColor: Window.window && Window.window.textShadowColor ? Window.window.textShadowColor : "transparent"; text: qsTr("About"); font.pixelSize: 17; font.weight: Font.DemiBold; Layout.topMargin: 16 }
-            Label { style: Window.window && Window.window.textShadow ? Text.Outline : Text.Normal; styleColor: Window.window && Window.window.textShadowColor ? Window.window.textShadowColor : "transparent"; 
+            EbLabel { text: qsTr("About"); font.pixelSize: 17; font.weight: Font.DemiBold; Layout.topMargin: 16 }
+            EbLabel { 
                 Layout.fillWidth: true
                 wrapMode: Text.Wrap
                 text: "EasyBoard " + (root.backend ? JSON.parse(root.backend.settings()).version : "") + "\nMrRedstonia · contact@mrredstonia.com"
                 opacity: 0.55
             }
-            Label { style: Window.window && Window.window.textShadow ? Text.Outline : Text.Normal; styleColor: Window.window && Window.window.textShadowColor ? Window.window.textShadowColor : "transparent"; 
+            EbLabel { 
                 id: repoLink
                 Layout.fillWidth: true
                 textFormat: Text.RichText

@@ -10,6 +10,7 @@ mod config;
 mod core;
 mod decode;
 mod editor;
+mod fileassoc;
 mod fx;
 mod hotkeys;
 mod ipc;
@@ -17,9 +18,11 @@ mod library;
 mod mixer;
 mod notes;
 mod pictures;
+mod stream;
 mod themes;
 mod ui;
 mod update;
+mod web_image;
 
 use clap::Parser;
 use cxx_qt_lib::{QQmlApplicationEngine, QUrl};
@@ -30,6 +33,7 @@ extern "C" {
     fn easyboard_set_quit_on_last_window_closed(on: bool);
     fn easyboard_set_app_names();
     fn easyboard_create_app();
+    fn easyboard_register_sandbox();
     fn easyboard_exec() -> i32;
     fn easyboard_install_theme();
     fn easyboard_set_theme(follow: bool, dark: bool);
@@ -69,6 +73,7 @@ fn main() {
     #[cfg(windows)]
     attach_console();
     env_logger::Builder::from_env(env_logger::Env::default().default_filter_or("warn")).init();
+    config::migrate_to_data_dir();
     let cli = cli::Cli::parse();
     if let Some(opts) = &cli.list {
         let mut full = false;
@@ -93,6 +98,11 @@ fn main() {
         }
         return;
     }
+    if let Some(path) = &cli.check_theme {
+        let (report, ok) = themes::check(std::path::Path::new(path));
+        print!("{report}");
+        std::process::exit(if ok { 0 } else { 1 });
+    }
     let commands = match cli.commands() {
         Ok(c) => c,
         Err(e) => {
@@ -102,8 +112,10 @@ fn main() {
     };
 
     // ---- Another instance already running: forward everything to it. ----
+    let theme_files = cli.theme_files();
     if ipc::instance_running() {
-        let mut cmds = commands;
+        let mut cmds: Vec<String> = theme_files.iter().map(|f| format!("install-theme {f}")).collect();
+        cmds.extend(commands);
         if cmds.is_empty() && !cli.no_gui {
             cmds.push("show".into());
         }
@@ -161,8 +173,10 @@ fn main() {
     core.start_audio();
     notes::refresh();
     themes::install_builtins();
+    fx::prune_video_audio(&core.cfg.lock().sounds.iter().map(|s| s.path.clone()).collect::<Vec<_>>());
     // activate the theme's icons before the window loads
     let theme = core.cfg.lock().theme.clone();
+    themes::set_styles(core.cfg.lock().theme_styles.clone().into_iter().collect());
     if let Err(e) = themes::load(&theme) {
         log::warn!("theme '{theme}': {e}");
     }
@@ -172,6 +186,13 @@ fn main() {
             Err(e) => eprintln!("error: {e}"),
         }
     }
+    for f in &theme_files {
+        if let Err(e) = core.queue_theme_file(f) {
+            eprintln!("error: {e}");
+        }
+    }
+    // double clicking a .ebtheme file opens EasyBoard (set up in the background; best effort)
+    std::thread::spawn(fileassoc::register);
 
     // Follow the system theme with a style that honors the platform palette.
     if std::env::var_os("QT_QUICK_CONTROLS_STYLE").is_none() {
@@ -190,8 +211,10 @@ fn main() {
         std::env::set_var("QT_LOGGING_RULES", "qt.qpa.wayland.warning=false");
     }
 
+
     unsafe {
         easyboard_create_app();
+        easyboard_register_sandbox();
         easyboard_set_app_names();
         easyboard_set_quit_on_last_window_closed(false);
         easyboard_install_theme();

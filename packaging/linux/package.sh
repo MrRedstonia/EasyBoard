@@ -68,15 +68,18 @@ TAR="EasyBoard-$VERSION-linux-x86_64"
 rm -rf "$WORK/$TAR"
 cp -a "$APPDIR/usr" "$WORK/$TAR"
 cp packaging/easyboard.desktop "$WORK/$TAR/"
+cp packaging/linux/easyboard-mime.xml "$WORK/$TAR/"
 cp "$WORK/easyboard.png" "$WORK/$TAR/"
 tar -czf "dist/$TAR.tar.gz" -C "$WORK" "$TAR"
 
 # --- .deb and .rpm: everything under /opt/easyboard, plus a launcher, an icon and /usr/bin/easyboard
 ROOT="$WORK/pkgroot"
-mkdir -p "$ROOT/opt" "$ROOT/usr/bin" "$ROOT/usr/share/applications" "$ROOT/usr/share/icons/hicolor/512x512/apps"
+mkdir -p "$ROOT/opt" "$ROOT/usr/bin" "$ROOT/usr/share/applications" "$ROOT/usr/share/mime/packages" "$ROOT/usr/share/icons/hicolor/512x512/apps"
 cp -a "$APPDIR/usr" "$ROOT/opt/easyboard"
 ln -s /opt/easyboard/bin/easyboard "$ROOT/usr/bin/easyboard"
 cp packaging/easyboard.desktop "$ROOT/usr/share/applications/easyboard.desktop"
+# .ebtheme files (theme files) open with EasyBoard
+cp packaging/linux/easyboard-mime.xml "$ROOT/usr/share/mime/packages/easyboard.xml"
 cp "$WORK/easyboard.png" "$ROOT/usr/share/icons/hicolor/512x512/apps/easyboard.png"
 
 COMMON=(-s dir -n easyboard -v "$VERSION" --license MIT --maintainer "MrRedstonia <contact@mrredstonia.com>"

@@ -7,9 +7,13 @@ Rectangle {
     implicitWidth: label.implicitWidth + 14
     implicitHeight: 19
     radius: height / 2
-    color: "#b3ffffff"
+    color: "transparent"
+    gradient: Gradient {
+        GradientStop { position: 0.0; color: "#80ffffff" }
+        GradientStop { position: 1.0; color: "#33ffffff" }
+    }
     border.width: 1
-    border.color: "#e6ffffff"
+    border.color: "#8cffffff"
     Text {
         id: label
         anchors.centerIn: parent

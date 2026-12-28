@@ -1,7 +1,7 @@
 import QtQuick
 
 // A soft drop shadow around a surface, for themes with <depth shadow="..."/>. Put it inside the surface
-// with `z: -2` (under a GlassBackdrop, which uses -1). A blurred picture stretched around the edges, so
+// with `z: -2` (under a ThemeSurface, which uses -1). A blurred picture stretched around the edges, so
 // it costs nothing per frame. The surface's own area is cut out of it, so see-through surfaces stay
 // clear, and it follows the surface's corner rounding (`radius`, taken from the parent by default).
 Item {

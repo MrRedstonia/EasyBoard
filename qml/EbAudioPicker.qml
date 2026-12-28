@@ -18,7 +18,7 @@ EbButton {
     rightPadding: 26
     implicitWidth: Math.max(84, labelMetrics.advanceWidth + 12 + 26)
     TextMetrics { id: labelMetrics; font: root.font; text: root.text }
-    Text { style: Window.window && Window.window.textShadow ? Text.Outline : Text.Normal; styleColor: Window.window && Window.window.textShadowColor ? Window.window.textShadowColor : "transparent"; 
+    EbText { 
         anchors.right: parent.right
         anchors.rightMargin: 9
         anchors.verticalCenter: parent.verticalCenter
@@ -76,19 +76,14 @@ EbButton {
         // pressing the button itself must not count as "outside", so its click can close the menu
         focus: true
         closePolicy: Popup.CloseOnEscape | Popup.CloseOnPressOutsideParent
-        background: Rectangle {
-            radius: 12
-            // a glass theme's menu color over glass, like the other menus
-            color: Window.window && Window.window.glassOn ? Window.window.themeColor("menu", palette.base)
-                 : Window.window && Window.window.popupFill ? Window.window.popupFill(Qt.tint(Window.window.opaqueWindow, root.ink(0.08))) : Qt.tint(palette.window, root.ink(0.08))
-            border.width: Window.window && Window.window.edge ? Window.window.edge(1) : 1
-            GlassBackdrop { anchors.fill: parent; z: -1; radius: parent.radius }
-            Shadow { z: -2 }
-            border.color: root.ink(0.16)
+        background: EbPopupBackground {
+            kind: "menu"
+            menuFallback: Qt.tint(Window.window ? Window.window.opaqueWindow : "#202020", root.ink(0.08))
+            menuBorder: root.ink(0.16)
         }
         contentItem: ColumnLayout {
             spacing: 8
-            Label { style: Window.window && Window.window.textShadow ? Text.Outline : Text.Normal; styleColor: Window.window && Window.window.textShadowColor ? Window.window.textShadowColor : "transparent"; text: qsTr("Downloaded"); font.weight: Font.DemiBold; opacity: 0.75 }
+            EbLabel { text: qsTr("Downloaded"); font.weight: Font.DemiBold; opacity: 0.75 }
             EbField {
                 id: search
                 Layout.fillWidth: true
@@ -113,7 +108,7 @@ EbButton {
                         height: 32
                         radius: 8
                         color: rowMouse.containsMouse ? root.ink(0.10) : "transparent"
-                        Text { style: Window.window && Window.window.textShadow ? Text.Outline : Text.Normal; styleColor: Window.window && Window.window.textShadowColor ? Window.window.textShadowColor : "transparent"; 
+                        EbText { 
                             anchors.left: parent.left; anchors.leftMargin: 8
                             anchors.right: parent.right; anchors.rightMargin: 8
                             anchors.verticalCenter: parent.verticalCenter
@@ -131,7 +126,7 @@ EbButton {
                     }
                 }
                 EbWheel { anchors.fill: parent; flick: list; rowHeight: 32; rowsPerNotch: 1.5 }
-                Label { style: Window.window && Window.window.textShadow ? Text.Outline : Text.Normal; styleColor: Window.window && Window.window.textShadowColor ? Window.window.textShadowColor : "transparent"; 
+                EbLabel { 
                     anchors.centerIn: parent
                     visible: root.filtered.length === 0
                     opacity: 0.5
@@ -139,7 +134,7 @@ EbButton {
                 }
             }
             Rectangle { Layout.fillWidth: true; Layout.preferredHeight: 1; color: root.ink(0.14) }
-            Label { style: Window.window && Window.window.textShadow ? Text.Outline : Text.Normal; styleColor: Window.window && Window.window.textShadowColor ? Window.window.textShadowColor : "transparent"; text: qsTr("Custom"); font.weight: Font.DemiBold; opacity: 0.75 }
+            EbLabel { text: qsTr("Custom"); font.weight: Font.DemiBold; opacity: 0.75 }
             EbButton {
                 Layout.fillWidth: true
                 implicitHeight: 36

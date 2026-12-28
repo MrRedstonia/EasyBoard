@@ -1,9 +1,14 @@
+#include <cstdlib>
+#ifdef __GLIBC__
+#include <malloc.h>
+#endif
 #include <QApplication>
 #include <QGuiApplication>
 #include <QIcon>
 #include <QTimer>
 #include <QQuickWindow>
 #include <QQuickItem>
+#include <QQmlEngine>
 #include <QMouseEvent>
 #include <QDateTime>
 #include <QCursor>
@@ -20,6 +25,7 @@
 #include <QMimeData>
 #include <QUrl>
 #include <QFileInfo>
+#include <QFileOpenEvent>
 #include <QFileIconProvider>
 #include <cstring>
 #include <QImage>
@@ -46,11 +52,28 @@ static char g_arg0[] = "easyboard";
 static char *g_argv[] = {g_arg0, nullptr};
 static QApplication *g_app = nullptr;
 
+extern "C" void easyboard_theme_file_opened(const char *path);
+
 // Clicking anywhere outside a text field takes the keyboard focus away from it.
 class FocusFilter : public QObject {
 public:
     using QObject::QObject;
     bool eventFilter(QObject *o, QEvent *e) override {
+        // the system asks us to open a file (macOS: double click on a .ebtheme in Finder, also while we are running)
+        if (e->type() == QEvent::FileOpen) {
+            const QByteArray f = static_cast<QFileOpenEvent *>(e)->file().toUtf8();
+            if (!f.isEmpty())
+                easyboard_theme_file_opened(f.constData());
+            return true;
+        }
+        // a window that is closed to the tray gives its graphics memory back (it is made again when it opens)
+        if (e->type() == QEvent::Show) {
+            if (auto *w = qobject_cast<QQuickWindow *>(o)) {
+                w->setPersistentGraphics(false);
+                w->setPersistentSceneGraph(false);
+            }
+            return false;
+        }
         if (e->type() != QEvent::MouseButtonPress)
             return false;
         auto *w = qobject_cast<QQuickWindow *>(o);
@@ -83,8 +106,25 @@ extern "C" void easyboard_create_app() {
 #endif
     if (!qEnvironmentVariableIsSet("QT_LOGGING_RULES"))
         qputenv("QT_LOGGING_RULES", "qt.qpa.wayland.warning=false");
+#ifdef __GLIBC__
+    // Every thread gets its own malloc arena by default, and memory freed in one stays reserved for that
+    // thread: with the audio, decoding and UI threads that adds up. Two arenas, and memory that is free is
+    // handed back to the system every so often.
+    mallopt(M_ARENA_MAX, 2);
+#endif
     if (!g_app)
         g_app = new QApplication(g_argc, g_argv);
+#ifdef __GLIBC__
+    {
+        auto *trim = new QTimer(g_app);
+        trim->setInterval(15000);
+        QObject::connect(trim, &QTimer::timeout, [] { malloc_trim(0); });
+        trim->start();
+        QTimer::singleShot(4000, g_app, [] { malloc_trim(0); });
+    }
+#endif
+    // an alpha channel in the window surface, so the window can have rounded (see-through) corners
+    QQuickWindow::setDefaultAlphaBuffer(true);
     QQuickStyle::setStyle(QStringLiteral("Fusion"));
     g_app->installEventFilter(new FocusFilter(g_app));
 }
@@ -405,6 +445,39 @@ extern "C" bool easyboard_app_icon(const char *spec, const char *out_path) {
     if (img.width() != 64 || img.height() != 64)
         img = img.scaled(64, 64, Qt::KeepAspectRatio, Qt::SmoothTransformation);
     return img.save(QString::fromUtf8(out_path), "PNG");
+}
+
+// Forgets every QML file the engine has loaded, so a reinstalled theme's files are read again instead
+// of the old copies (same file URL). Call it on the UI thread, before the theme is applied.
+extern "C" void easyboard_clear_qml_cache() {
+    for (QWindow *w : QGuiApplication::topLevelWindows())
+        if (QQmlEngine *e = qmlEngine(w))
+            e->clearComponentCache();
+}
+
+// Gives back what the UI engine can spare while the window is closed to the tray: collects garbage,
+// drops the QML files nothing uses, and hands the freed heap back to the system.
+extern "C" void easyboard_release_memory() {
+    for (QWindow *w : QGuiApplication::topLevelWindows()) {
+        if (auto *q = qobject_cast<QQuickWindow *>(w))
+            q->releaseResources();
+        if (QQmlEngine *e = qmlEngine(w)) {
+            e->collectGarbage();
+            e->trimComponentCache();
+        }
+    }
+#ifdef __GLIBC__
+    malloc_trim(0);
+#endif
+}
+
+// Developer aid (EASYBOARD_SCREENSHOT): the main window as a PNG, rendered by Qt (synchronous).
+extern "C" bool easyboard_save_screenshot(const char *path) {
+    for (QWindow *w : QGuiApplication::topLevelWindows())
+        if (auto *q = qobject_cast<QQuickWindow *>(w))
+            if (q->isVisible())
+                return q->grabWindow().save(QString::fromUtf8(path));
+    return false;
 }
 
 // Height the window manager adds around EasyBoard's window (title bar + bottom border), so the

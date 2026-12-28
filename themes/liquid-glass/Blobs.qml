@@ -13,11 +13,20 @@ Item {
     // your system's accent color (not the theme's): used very lightly
     readonly property color accent: Window.window && Window.window.systemAccent ? Window.window.systemAccent : "#3daee9"
 
+    // the dark style (<styles>) draws the same shapes in dark grays
+    readonly property bool dark: Window.window && Window.window.isDark === true
+    // in the Translucent style, while the system blurs what is behind the window (<window blur="true">, see
+    // translucent.xml) the window is see-through: what is behind it is the background, so these shapes are not
+    // drawn (or animated) at all
+    readonly property bool seeThrough: Window.window && Window.window.windowBlurActive === true
+    visible: !seeThrough
+    function shade(light, dim) { return root.dark ? dim : light }
+    
     Rectangle {
         anchors.fill: parent
         gradient: Gradient {
-            GradientStop { position: 0.0; color: "#e3e6eb" }
-            GradientStop { position: 1.0; color: Qt.tint("#c9cdd5", Qt.rgba(root.accent.r, root.accent.g, root.accent.b, 0.05)) }
+            GradientStop { position: 0.0; color: root.shade("#e2e9f6", "#1b1e25") }
+            GradientStop { position: 1.0; color: Qt.tint(root.shade("#c9d3ea", "#0f1116"), Qt.rgba(root.accent.r, root.accent.g, root.accent.b, 0.05)) }
         }
     }
 
@@ -31,14 +40,14 @@ Item {
         Repeater {
             // color ("a" = your accent at that strength), size (fraction of the window), path (x0,y0) → (x1,y1)
             model: [
-                { c: "#ffffff", s: 0.46, x0: -0.06, y0: -0.10, x1: 0.16, y1: 0.06, d: 23000 },
-                { c: "#b9bfca", s: 0.40, x0: 0.58, y0: 0.00, x1: 0.38, y1: 0.20, d: 27000 },
-                { a: 0.15,      s: 0.44, x0: 0.12, y0: 0.52, x1: 0.40, y1: 0.40, d: 25000 },
-                { c: "#cfd4dc", s: 0.36, x0: 0.70, y0: 0.58, x1: 0.54, y1: 0.70, d: 30000 },
-                { c: "#ffffff", s: 0.30, x0: 0.40, y0: 0.16, x1: 0.14, y1: 0.34, d: 21000 },
-                { c: "#aeb4bf", s: 0.28, x0: 0.80, y0: 0.22, x1: 0.62, y1: 0.46, d: 26000 },
-                { a: 0.11,      s: 0.32, x0: 0.48, y0: 0.78, x1: 0.68, y1: 0.62, d: 28000 },
-                { c: "#ffffff", s: 0.26, x0: 0.04, y0: 0.30, x1: 0.24, y1: 0.18, d: 24000 }
+                { c: "#dfe9ff", d: "#2c3a5e", s: 0.46, x0: -0.06, y0: -0.10, x1: 0.16, y1: 0.06, dd: 23000 },
+                { c: "#b8c8f0", d: "#232a40", s: 0.40, x0: 0.58, y0: 0.00, x1: 0.38, y1: 0.20, dd: 27000 },
+                { a: 0.15,      s: 0.44, x0: 0.12, y0: 0.52, x1: 0.40, y1: 0.40, dd: 25000 },
+                { c: "#f3d6e6", d: "#3a2a3f", s: 0.36, x0: 0.70, y0: 0.58, x1: 0.54, y1: 0.70, dd: 30000 },
+                { c: "#e3dcff", d: "#34304f", s: 0.30, x0: 0.40, y0: 0.16, x1: 0.14, y1: 0.34, dd: 21000 },
+                { c: "#a9d8e6", d: "#1f3340", s: 0.28, x0: 0.80, y0: 0.22, x1: 0.62, y1: 0.46, dd: 26000 },
+                { a: 0.11,      s: 0.32, x0: 0.48, y0: 0.78, x1: 0.68, y1: 0.62, dd: 28000 },
+                { c: "#ffeed9", d: "#40342c", s: 0.26, x0: 0.04, y0: 0.30, x1: 0.24, y1: 0.18, dd: 24000 }
             ]
             Shape {
                 id: drop
@@ -46,7 +55,8 @@ Item {
                 readonly property real d: root.m * modelData.s
                 // the accent drops are gray with only a wash of the accent in them
                 readonly property color tone: modelData.a !== undefined
-                    ? Qt.tint("#cfd4dc", Qt.rgba(root.accent.r, root.accent.g, root.accent.b, modelData.a)) : modelData.c
+                    ? Qt.tint(root.shade("#cfd8ee", "#343a47"), Qt.rgba(root.accent.r, root.accent.g, root.accent.b, modelData.a))
+                    : (root.dark ? modelData.d : modelData.c)
                 readonly property real strength: 1
                 width: d
                 height: d
@@ -65,14 +75,16 @@ Item {
                     PathAngleArc { centerX: drop.d / 2; centerY: drop.d / 2; radiusX: drop.d / 2; radiusY: drop.d / 2; startAngle: 0; sweepAngle: 360 }
                 }
                 SequentialAnimation on x {
+                    running: !root.seeThrough
                     loops: Animation.Infinite
-                    NumberAnimation { to: drop.modelData.x1 * root.width; duration: drop.modelData.d / root.speed; easing.type: Easing.InOutSine }
-                    NumberAnimation { to: drop.modelData.x0 * root.width; duration: drop.modelData.d / root.speed; easing.type: Easing.InOutSine }
+                    NumberAnimation { to: drop.modelData.x1 * root.width; duration: drop.modelData.dd / root.speed; easing.type: Easing.InOutSine }
+                    NumberAnimation { to: drop.modelData.x0 * root.width; duration: drop.modelData.dd / root.speed; easing.type: Easing.InOutSine }
                 }
                 SequentialAnimation on y {
+                    running: !root.seeThrough
                     loops: Animation.Infinite
-                    NumberAnimation { to: drop.modelData.y1 * root.height; duration: drop.modelData.d * 1.3 / root.speed; easing.type: Easing.InOutSine }
-                    NumberAnimation { to: drop.modelData.y0 * root.height; duration: drop.modelData.d * 1.3 / root.speed; easing.type: Easing.InOutSine }
+                    NumberAnimation { to: drop.modelData.y1 * root.height; duration: drop.modelData.dd * 1.3 / root.speed; easing.type: Easing.InOutSine }
+                    NumberAnimation { to: drop.modelData.y0 * root.height; duration: drop.modelData.dd * 1.3 / root.speed; easing.type: Easing.InOutSine }
                 }
             }
         }

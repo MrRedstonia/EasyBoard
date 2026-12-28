@@ -418,6 +418,100 @@ fn ffmpeg_command() -> Option<std::process::Command> {
     Some(c)
 }
 
+/// File types that are videos (their sound is taken out with ffmpeg before it is used).
+const VIDEO_EXTS: [&str; 15] = [
+    "mp4", "m4v", "mov", "mkv", "webm", "avi", "flv", "wmv", "ts", "mts", "m2ts", "mpg", "mpeg", "3gp", "ogv",
+];
+
+pub fn is_video(path: &Path) -> bool {
+    path.extension()
+        .and_then(|e| e.to_str())
+        .map(|e| VIDEO_EXTS.contains(&e.to_ascii_lowercase().as_str()))
+        .unwrap_or(false)
+}
+
+/// Where the sound of a video is kept: a FLAC file next to the program's other data, named after the video
+/// and a short mark of the file it came from (so adding the same video twice reuses the first copy).
+fn extracted_path(video: &Path) -> Result<std::path::PathBuf, String> {
+    use std::hash::{Hash, Hasher};
+    let meta = std::fs::metadata(video).map_err(|e| format!("cannot read {}: {e}", video.display()))?;
+    let mut h = std::collections::hash_map::DefaultHasher::new();
+    video.hash(&mut h);
+    meta.len().hash(&mut h);
+    meta.modified().ok().hash(&mut h);
+    let stem: String = video
+        .file_stem()
+        .and_then(|s| s.to_str())
+        .unwrap_or("video")
+        .chars()
+        .map(|c| if c.is_alphanumeric() || c == ' ' || c == '-' || c == '_' { c } else { '_' })
+        .collect();
+    let stem: String = stem.chars().take(60).collect();
+    Ok(crate::config::video_audio_dir().join(format!("{stem}-{:08x}.flac", h.finish() as u32)))
+}
+
+/// Takes the sound out of a video as a lossless FLAC file and returns its path. Slow for long videos (it
+/// is decoded once, here); a second call for the same video returns the first copy at once.
+pub fn extract_audio(video: &Path) -> Result<std::path::PathBuf, String> {
+    let dest = extracted_path(video)?;
+    extract_to(video, &dest)?;
+    Ok(dest)
+}
+
+fn extract_to(video: &Path, dest: &Path) -> Result<(), String> {
+    if dest.is_file() {
+        return Ok(());
+    }
+    if let Err(why) = ffmpeg_probe() {
+        return Err(format!("Taking the sound from a video needs ffmpeg: {why}"));
+    }
+    std::fs::create_dir_all(dest.parent().unwrap_or(Path::new("."))).map_err(|e| e.to_string())?;
+    let tmp = dest.with_extension("part.flac");
+    let mut cmd = ffmpeg_command().ok_or("ffmpeg was not found")?;
+    let out = cmd
+        .args(["-nostdin", "-y", "-v", "error", "-i"])
+        .arg(video)
+        .args(["-vn", "-map", "0:a:0", "-c:a", "flac"])
+        .arg(&tmp)
+        .stdout(std::process::Stdio::null())
+        .stderr(std::process::Stdio::piped())
+        .output()
+        .map_err(|e| format!("could not run ffmpeg: {e}"))?;
+    if !out.status.success() {
+        let _ = std::fs::remove_file(&tmp);
+        let err = String::from_utf8_lossy(&out.stderr);
+        if err.contains("matches no streams") || err.contains("does not contain any stream") {
+            return Err("This video has no sound.".into());
+        }
+        let last = err.lines().last().unwrap_or("ffmpeg failed").trim();
+        return Err(format!("Could not take the sound from this video: {last}"));
+    }
+    std::fs::rename(&tmp, dest).map_err(|e| format!("cannot write {}: {e}", dest.display()))
+}
+
+/// Removes sound taken out of videos that no sound on the board uses and that is over a day old (the sound
+/// editor leaves its copies behind). Called once at startup.
+pub fn prune_video_audio(in_use: &[String]) {
+    let Ok(rd) = std::fs::read_dir(crate::config::video_audio_dir()) else { return };
+    let day = std::time::Duration::from_secs(24 * 3600);
+    for e in rd.flatten() {
+        let p = e.path();
+        let old = e.metadata().and_then(|m| m.modified()).ok().and_then(|t| t.elapsed().ok()).map(|a| a > day).unwrap_or(false);
+        if old && !in_use.iter().any(|u| Path::new(u) == p) {
+            let _ = std::fs::remove_file(&p);
+        }
+    }
+}
+
+/// The file to use for a chosen sound: videos are replaced by the extracted sound, everything else stays.
+pub fn audio_source(path: &str) -> Result<String, String> {
+    let p = Path::new(path);
+    if is_video(p) && p.is_file() {
+        return extract_audio(p).map(|d| d.to_string_lossy().into_owned());
+    }
+    Ok(path.to_string())
+}
+
 /// Runs `ffmpeg -version`; the error says what was tried.
 pub fn ffmpeg_probe() -> Result<(), String> {
     let found = ffmpeg_path();
@@ -481,4 +575,55 @@ pub fn write_audio(path: &Path, d: &Decoded) -> Result<(), String> {
         return Err(format!("ffmpeg failed: {}", String::from_utf8_lossy(&out.stderr).trim()));
     }
     std::fs::rename(&tmp_out, path).map_err(|e| format!("cannot write {}: {e}", path.display()))
+}
+
+#[cfg(test)]
+mod video_tests {
+    use super::*;
+    use std::process::Command;
+
+    fn make(dir: &Path, name: &str, args: &[&str]) -> Option<std::path::PathBuf> {
+        let out = dir.join(name);
+        let ok = Command::new(ffmpeg_path()?)
+            .args(["-v", "error", "-y"])
+            .args(args)
+            .arg(&out)
+            .status()
+            .ok()?
+            .success();
+        ok.then_some(out)
+    }
+
+    #[test]
+    fn sound_is_taken_out_of_videos() {
+        if !ffmpeg_available() {
+            return; // (nothing to test with)
+        }
+        let dir = std::env::temp_dir().join(format!("eb-video-test-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        let video = ["-f", "lavfi", "-i", "testsrc=duration=2:size=64x64:rate=10"];
+        let tone = ["-f", "lavfi", "-i", "sine=frequency=440:duration=2"];
+        // one video per container; encoders that this ffmpeg lacks are skipped
+        let mp4 = make(&dir, "a.mp4", &[video, tone].concat().iter().copied().chain(["-c:v", "mpeg4", "-c:a", "aac", "-shortest"]).collect::<Vec<_>>());
+        let mkv = make(&dir, "b.mkv", &[video, tone].concat().iter().copied().chain(["-c:v", "mpeg4", "-c:a", "libopus", "-shortest"]).collect::<Vec<_>>());
+        let silent = make(&dir, "c.mp4", &video.iter().copied().chain(["-c:v", "mpeg4"]).collect::<Vec<_>>());
+        let mut tried = 0;
+        for v in [mp4, mkv].into_iter().flatten() {
+            tried += 1;
+            let dest = dir.join(format!("{}.flac", v.file_stem().unwrap().to_string_lossy()));
+            extract_to(&v, &dest).unwrap();
+            let d = crate::decode::decode_file(&dest).unwrap();
+            let secs = d.frames() as f64 / d.rate as f64;
+            assert!((secs - 2.0).abs() < 0.2, "{} is {secs} s", v.display());
+            // the same video again is served from the first copy
+            assert!(extract_to(&v, &dest).is_ok());
+        }
+        if let Some(v) = silent {
+            let err = extract_to(&v, &dir.join("silent.flac")).unwrap_err();
+            assert!(err.contains("no sound"), "{err}");
+        }
+        eprintln!("{tried} videos with sound tried");
+        let _ = std::fs::remove_dir_all(&dir);
+    }
 }

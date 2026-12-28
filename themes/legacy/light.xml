@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Legacy, light: only what differs from theme.xml (see <styles> in THEMES.md) -->
+<theme>
+  <colors dark="false"
+          window="#f3f3f3" background="#f3f3f3" text="#1b1b1b"
+          base="#ffffff" button="#fbfbfb" tooltip="#ffffff"
+          sidebar="#e6e6e6" board="#e0e0e0"/>
+</theme>

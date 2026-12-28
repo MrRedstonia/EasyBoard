@@ -9,9 +9,11 @@
           sidebar="#ffcfe2" panel="#f2fff0f6" board="#b3fff3f8" control="#ffffd6e7"/>
   <background mode="behind"/>
   <sidebar radius="16"/>
-  <layout radius="22"/>
+  <layout design="modern" radius="22" boardButtonStyle="glyph"/>
+  <font titleWeight="600"/>
+  <controls hiddenColors="border"/>
   <!-- pastel tiles with dark plum text; a little cat instead of the ♪ -->
-  <tiles radius="22" glyphFile="cat.svg" glyphSize="64" glyphOpacity="0.9"/>
+  <tiles radius="22" pictureStyle="cover" addStyle="dashed" glyphFile="cat.svg" glyphSize="64" glyphOpacity="0.9"/>
   <tilecolor name="default"    primary="#fff0f6" secondary="#ffe0ec" text="#5a2340" progress="#ff5fa2"/>
   <tilecolor name="red"        primary="#ffb7bd" secondary="#ffa0a8" text="#5a2340" progress="#e0456a"/>
   <tilecolor name="orange"     primary="#ffd3b0" secondary="#ffc196" text="#5a2340" progress="#e57a3c"/>

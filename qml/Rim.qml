@@ -1,9 +1,9 @@
 import QtQuick
 import QtQuick.Shapes
 
-// The light edge of a glass surface: a thin ring, bright along the top, almost gone on the sides and
+// The light edge of a surface: a thin ring, bright along the top, almost gone on the sides and
 // catching a soft reflection again along the bottom, so it blends into the surface instead of being a
-// flat white line. Also used (fully opaque) as the mask for GlassBackdrop's reflecting rim.
+// flat white line. Also used (fully opaque) as a mask.
 Shape {
     id: root
     property real radius: 0

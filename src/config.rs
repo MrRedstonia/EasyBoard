@@ -44,10 +44,30 @@ pub struct AppRoute {
     pub enabled: bool,
 }
 
+/// Where the window was when EasyBoard last ran (logical pixels; `x` / `y` are only used where the system lets an
+/// app place its window) and whether it was maximized or full screen. The size and place are the ones of the normal
+/// (not maximized) window, so un-maximizing goes back to them.
+#[derive(Clone, Debug, Default, Serialize, Deserialize)]
+pub struct WindowGeometry {
+    pub x: i32,
+    pub y: i32,
+    pub width: i32,
+    pub height: i32,
+    /// "", "maximized" or "fullscreen"
+    #[serde(default)]
+    pub state: String,
+}
+
 #[derive(Clone, Debug, Serialize, Deserialize)]
 pub struct Config {
     #[serde(default)]
     pub setup_done: bool,
+    /// "I understand" ticked in the warning at the top of the Themes page: only then can themes be installed.
+    #[serde(default)]
+    pub theme_warning_ack: bool,
+    /// The warning was closed with its X (only possible after ticking "I understand").
+    #[serde(default)]
+    pub theme_warning_closed: bool,
     /// Name of the microphone chosen in the setup wizard.
     #[serde(default)]
     pub input_device: String,
@@ -112,6 +132,13 @@ pub struct Config {
     /// Active theme: folder name in `themes/` ("" = EasyBoard's own look).
     #[serde(default)]
     pub theme: String,
+    /// The style chosen for each theme that has some (theme folder -> style id).
+    #[serde(default)]
+    #[serde(alias = "theme_variants")]
+    pub theme_styles: std::collections::BTreeMap<String, String>,
+    /// The window's last place, size and state (None until it has been moved or resized once).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub window: Option<WindowGeometry>,
     /// Background picture: file name inside `images/` (always "wallpaper.<ext>").
     #[serde(default)]
     pub wallpaper: Option<String>,
@@ -154,6 +181,8 @@ impl Default for Config {
     fn default() -> Self {
         Self {
             setup_done: false,
+            theme_warning_ack: false,
+            theme_warning_closed: false,
             input_device: String::new(),
             mix_mic: true,
             volume_local: 1.0,
@@ -178,6 +207,8 @@ impl Default for Config {
             tint: false,
             show_ids: true,
             theme: String::new(),
+            theme_styles: Default::default(),
+            window: None,
             wallpaper: None,
             wallpaper_on: false,
             wallpaper_mode: "board".into(),
@@ -206,9 +237,92 @@ pub fn config_dir() -> PathBuf {
         .unwrap_or_else(|| PathBuf::from(".easyboard"))
 }
 
-pub fn images_dir() -> PathBuf { config_dir().join("images") }
+/// Where everything except config.json lives (sounds, pictures, themes, ...). On Linux that is the
+/// XDG data folder (~/.local/share/easyboard); on Windows and macOS it is the same folder as config.json.
+pub fn data_dir() -> PathBuf {
+    #[cfg(target_os = "linux")]
+    {
+        if let Some(d) = ProjectDirs::from("com", "MrRedstonia", "EasyBoard") {
+            return d.data_dir().to_path_buf();
+        }
+    }
+    config_dir()
+}
+
+/// Moves what older versions kept in the config folder (everything except config.json) into
+/// `data_dir()`, and points the sounds' paths in config.json at their new place. Safe to run on every
+/// start: it does nothing once everything has moved. Linux only.
+pub fn migrate_to_data_dir() {
+    let (old, new) = (config_dir(), data_dir());
+    if old == new || !old.is_dir() {
+        return;
+    }
+    let mut moved = false;
+    if let Ok(rd) = fs::read_dir(&old) {
+        for e in rd.flatten() {
+            let name = e.file_name();
+            let n = name.to_string_lossy();
+            if n == "config.json" || n == "config.json.tmp" {
+                continue;
+            }
+            // icons older versions wrote here: they are made in the temporary folder now
+            if n == "app_icon.png" || n.starts_with("tray_icon") {
+                let _ = fs::remove_file(e.path());
+                continue;
+            }
+            let target = new.join(&name);
+            if target.exists() {
+                continue; // never overwrite
+            }
+            let _ = fs::create_dir_all(&new);
+            if fs::rename(e.path(), &target).is_ok() {
+                moved = true;
+            } else if copy_all(&e.path(), &target).is_ok() {
+                let _ = if e.path().is_dir() { fs::remove_dir_all(e.path()) } else { fs::remove_file(e.path()) };
+                moved = true;
+            } else {
+                log::warn!("could not move {} to {}", e.path().display(), target.display());
+            }
+        }
+    }
+    // sounds in the library folder are stored in config.json by their full path
+    let file = config_file();
+    if let Ok(text) = fs::read_to_string(&file) {
+        let esc = |p: &Path| {
+            let q = serde_json::to_string(&p.join("sounds").to_string_lossy()).unwrap_or_default();
+            q.trim_matches('"').to_string()
+        };
+        let (from, to) = (esc(&old), esc(&new));
+        if moved || text.contains(&format!("{from}/")) {
+            let fixed = text.replace(&format!("{from}/"), &format!("{to}/"));
+            if fixed != text {
+                let tmp = old.join("config.json.tmp");
+                if fs::write(&tmp, fixed).is_ok() {
+                    let _ = fs::rename(&tmp, &file);
+                }
+            }
+        }
+    }
+}
+
+fn copy_all(from: &Path, to: &Path) -> io::Result<()> {
+    if from.is_dir() {
+        fs::create_dir_all(to)?;
+        for e in fs::read_dir(from)? {
+            let e = e?;
+            copy_all(&e.path(), &to.join(e.file_name()))?;
+        }
+        Ok(())
+    } else {
+        fs::copy(from, to).map(|_| ())
+    }
+}
+
+pub fn images_dir() -> PathBuf { data_dir().join("images") }
 /// Where sounds downloaded from the Sound Library are stored.
-pub fn library_dir() -> PathBuf { config_dir().join("sounds") }
+pub fn library_dir() -> PathBuf { data_dir().join("sounds") }
+/// The sound taken out of videos (see fx::extract_audio).
+pub fn video_audio_dir() -> PathBuf { data_dir().join("video-audio") }
 fn config_file() -> PathBuf { config_dir().join("config.json") }
 
 const OLD_BLUE: &str = "#0090ff";
