@@ -1,0 +1,39 @@
+name = "easyboard-library"
+main = "src/index.js"
+compatibility_date = "2025-06-01"
+
+# No request logs or traces: what people search for is nobody's business.
+[observability]
+enabled = false
+
+# One Durable Object holds the cache and the hourly budget for everybody, so a search that anyone made is
+# answered for everyone, and the upstream limit is counted in one place.
+[[durable_objects.bindings]]
+name = "GATE"
+class_name = "Gate"
+
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["Gate"]
+
+# Per person (IP address) limit, so one client can't use up everybody's share.
+[[ratelimits]]
+name = "RATE_LIMITER"
+namespace_id = "1001"
+simple = { limit = 15, period = 60 }
+
+# Every third day: the first sounds of the Browse list are fetched again, so Browse never costs a visitor a request.
+[triggers]
+crons = ["17 4 */3 * *"]
+
+[vars]
+UPSTREAM = "https://www.myinstants.com"
+# MyInstants allows 100 requests an hour; stay under it.
+BUDGET_PER_HOUR = "90"
+# How many sounds of the Browse list that job keeps ready (MyInstants gives 10 a page).
+WARM_SOUNDS = "200"
+# How many times one person may make this proxy ask MyInstants in an hour (what is already in the cache is free).
+# One person alone can't use up everybody's share.
+CLIENT_MISSES_PER_HOUR = "20"
+
+# The token is a secret, never put it in this file:   npx wrangler secret put MYINSTANTS_TOKEN

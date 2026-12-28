@@ -1,0 +1,15 @@
+{
+  "name": "easyboard-library-proxy",
+  "private": true,
+  "version": "1.0.0",
+  "description": "Caching proxy between EasyBoard's Sound Library and the MyInstants API (keeps the API token out of the app).",
+  "type": "module",
+  "scripts": {
+    "dev": "wrangler dev",
+    "deploy": "wrangler deploy",
+    "test": "node test/smoke.mjs"
+  },
+  "devDependencies": {
+    "wrangler": "^4.0.0"
+  }
+}

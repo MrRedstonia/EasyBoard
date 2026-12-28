@@ -8,9 +8,13 @@ use serde_json::{json, Value};
 use std::collections::HashMap;
 use std::io::Read;
 use std::sync::atomic::{AtomicU64, Ordering};
-use std::time::{Duration, Instant};
+use std::time::Duration;
 
-// The sound service: MyInstants' API (https://www.myinstants.com/api/v1/). It needs a token, so this is changing to go through our own proxy.
+// The sound service is MyInstants. Its API needs a token, which an app can't keep secret, so searches go through
+// EasyBoard's own proxy (see proxy/): it holds the token, caches what people look for and keeps to MyInstants' limits.
+// `EASYBOARD_LIBRARY_URL` points the app at another one (a copy of proxy/ you run yourself, or a test server).
+const PROXY: &str = "https://easyboard-library.mrredstonia.workers.dev";
+// MyInstants' own site: sounds and the links to their pages are there.
 const SITE: &str = "https://www.myinstants.com";
 const MAX_BYTES: u64 = 25 * 1024 * 1024;
 
@@ -43,37 +47,9 @@ static PROGRESS: Mutex<Option<HashMap<String, (u64, u64)>>> = Mutex::new(None); 
 static META_LOCK: Mutex<()> = Mutex::new(());
 static GENERATION: AtomicU64 = AtomicU64::new(0);
 
-/// When the 10-per-minute limit is hit, until when requests are being held back (for the UI message).
-static RATE_UNTIL: Mutex<Option<Instant>> = Mutex::new(None);
-
-/// Be polite: at most one request every 400 ms and at most 10 per minute (the anonymous limit).
-fn throttle() {
-    static WINDOW: Mutex<Vec<Instant>> = Mutex::new(Vec::new());
-    let mut w = WINDOW.lock();
-    let now = Instant::now();
-    w.retain(|t| now.duration_since(*t) < Duration::from_secs(60));
-    let mut wait = Duration::ZERO;
-    if let Some(t) = w.last() {
-        wait = wait.max(Duration::from_millis(400).saturating_sub(now.duration_since(*t)));
-    }
-    if w.len() >= 10 {
-        let limit = Duration::from_secs(60).saturating_sub(now.duration_since(w[0])) + Duration::from_millis(200);
-        *RATE_UNTIL.lock() = Some(now + limit);
-        wait = wait.max(limit);
-    }
-    if !wait.is_zero() {
-        std::thread::sleep(wait);
-    }
-    w.push(Instant::now());
-}
-
-/// "Rate limit" note for the UI while requests are being held back.
-fn rate_note() -> String {
-    let until = *RATE_UNTIL.lock();
-    match until.and_then(|u| u.checked_duration_since(Instant::now())) {
-        Some(left) => format!("Rate limit reached (10 requests per minute). Continuing in {} s.", left.as_secs() + 1),
-        None => String::new(),
-    }
+/// Where the proxy is.
+fn service() -> String {
+    std::env::var("EASYBOARD_LIBRARY_URL").ok().filter(|u| !u.trim().is_empty()).unwrap_or_else(|| PROXY.to_string()).trim_end_matches('/').to_string()
 }
 
 fn str_of(v: &Value) -> String {
@@ -88,7 +64,7 @@ fn first(o: &Value, keys: &[&str]) -> String {
     keys.iter().map(|k| str_of(&o[*k])).find(|v| !v.is_empty()).unwrap_or_default()
 }
 
-/// Reads the official API's answer (`results: [{...}]`; field names are matched loosely).
+/// Reads MyInstants' answer, as the proxy passes it on (`results: [{...}]`; field names are matched loosely).
 fn parse_items(body: &Value) -> Vec<Item> {
     let arr = body["results"].as_array().cloned().unwrap_or_default();
     arr.iter()
@@ -122,33 +98,41 @@ fn user_agent() -> String {
 }
 
 fn fetch(path_and_query: &str) -> Result<(Vec<Item>, bool), String> {
-    throttle();
-    let url = format!("{SITE}{path_and_query}");
-    // Without this header the official API answers with its HTML "browsable API" page.
+    let url = format!("{}{path_and_query}", service());
     let r = ureq::get(&url)
         .set("User-Agent", &user_agent())
         .set("Accept", "application/json")
-        .timeout(Duration::from_secs(15))
+        .timeout(Duration::from_secs(20))
         .call();
     match r {
         Ok(resp) => {
             let text = resp.into_string().map_err(|e| format!("Could not read the sound service's answer: {e}"))?;
-            let v: Value = serde_json::from_str(&text).map_err(|_| {
-                if text.trim_start().starts_with('<') {
-                    "The sound service returned a web page instead of data (it may be blocking apps).".to_string()
-                } else {
-                    "The sound service sent an answer EasyBoard could not read.".to_string()
-                }
-            })?;
+            let v: Value = serde_json::from_str(&text).map_err(|_| "The sound service sent an answer EasyBoard could not read.".to_string())?;
             let has_next = v["has_next"].as_bool().unwrap_or_else(|| v["next"].as_str().map(|n| !n.is_empty()).unwrap_or(false));
             Ok((parse_items(&v), has_next))
         }
-        Err(ureq::Error::Status(429, _)) => {
-            *RATE_UNTIL.lock() = Some(Instant::now() + Duration::from_secs(30));
-            Err("Rate limit reached: the sound service is getting too many requests. Wait a moment and try again.".into())
-        }
-        Err(ureq::Error::Status(c, _)) => Err(format!("The sound service answered with status {c}.")),
+        // the proxy says what is wrong in its own words ({"error": ..., "message": ...})
+        Err(ureq::Error::Status(code, resp)) => Err(status_message(code, &resp.into_string().unwrap_or_default())),
         Err(e) => Err(format!("Could not reach the sound service: {e}")),
+    }
+}
+
+/// What to tell the user about an error answer from the proxy.
+fn status_message(code: u16, body: &str) -> String {
+    let v: Value = serde_json::from_str(body).unwrap_or(Value::Null);
+    let said = v["message"].as_str().unwrap_or("");
+    match code {
+        429 => "You are searching too fast. Wait a minute and try again.".into(),
+        503 => {
+            let wait = v["retry_after"].as_u64().unwrap_or(0);
+            if wait >= 120 {
+                format!("The sound service is busy right now (it only allows so many searches an hour). Try again in about {} minutes.", wait.div_ceil(60))
+            } else {
+                "The sound service is busy right now. Try again in a little while.".into()
+            }
+        }
+        _ if !said.is_empty() => said.to_string(),
+        _ => format!("The sound service answered with status {code}."),
     }
 }
 
@@ -234,12 +218,12 @@ pub fn search(query: &str) {
     if q.is_empty() {
         trending();
     } else {
-        run("search", q.to_string(), format!("/api/v1/instants/?name={}", encode(q)));
+        run("search", q.to_string(), format!("/v1/instants?name={}", encode(q)));
     }
 }
 
 pub fn trending() {
-    run("browse", String::new(), "/api/v1/instants/?name=".to_string());
+    run("browse", String::new(), "/v1/instants?name=".to_string());
 }
 
 fn clean_title(t: &str) -> String {
@@ -815,8 +799,22 @@ pub fn state() -> String {
                     "mp3": i.mp3, "status": status, "error": error, "preview": preview, "progress": progress })
         })
         .collect();
-    let message = if v.message.is_empty() { rate_note() } else { v.message.clone() };
+    let message = v.message.clone();
     json!({ "state": v.state, "kind": v.kind, "query": v.query, "message": message, "items": items,
             "hasNext": v.has_next, "loadingMore": v.loading_more })
     .to_string()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_proxys_errors_are_told_in_plain_words() {
+        assert!(status_message(429, "{}").contains("too fast"));
+        assert!(status_message(503, r#"{"error":"busy","retry_after":1500}"#).contains("25 minutes"));
+        assert!(status_message(503, r#"{"error":"busy","retry_after":30}"#).contains("busy"));
+        assert_eq!(status_message(502, r#"{"message":"The sound service could not be reached."}"#), "The sound service could not be reached.");
+        assert!(status_message(500, "not json").contains("500"));
+    }
 }
