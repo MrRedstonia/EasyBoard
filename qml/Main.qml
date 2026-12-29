@@ -411,7 +411,7 @@ ApplicationWindow {
     // After an update the release notes pop up once, the first time the window is shown
     property bool notesChecked: false
     function maybeShowNotes() {
-        if (notesChecked || !visible || !setupDone) return
+        if (notesChecked || !visible) return
         notesChecked = true
         if (backend.notesDue()) { updateNotes.show(backend.releaseNotes()); backend.notesShown() }
     }

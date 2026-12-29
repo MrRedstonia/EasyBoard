@@ -587,8 +587,8 @@ impl Core {
         let _ = cfg.save();
     }
 
-    /// Whether the release notes should pop up: the first start with the window after an update (not on a
-    /// new install, which is remembered here too).
+    /// Whether the release notes should pop up: the first start with the window after an update. A new install
+    /// (setup not done yet) never gets them: this start is remembered as seen, so finishing the setup later doesn't show them.
     pub fn notes_due(&self) -> bool {
         let version = env!("CARGO_PKG_VERSION");
         let mut cfg = self.cfg.lock();
