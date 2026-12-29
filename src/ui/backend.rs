@@ -70,20 +70,48 @@ fn mac_exe() -> Option<String> {
     Some(exe.to_string_lossy().replace('\\', "\\\\").replace('"', "\\\"").replace('$', "\\$").replace('`', "\\`"))
 }
 
-static DEVICES: std::sync::Mutex<Option<(String, String)>> = std::sync::Mutex::new(None);
+/// The audio devices as JSON lists (and the names of the system's defaults), cached.
+#[derive(Clone)]
+struct Devices {
+    inputs: String,
+    virtuals: String,
+    outputs: String,
+    default_input: String,
+    default_output: String,
+}
+
+static DEVICES: std::sync::Mutex<Option<Devices>> = std::sync::Mutex::new(None);
 static DEVICES_BUSY: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
 
-fn refresh_devices_now() -> (String, String) {
-    let list: Vec<_> = audio::list_inputs()
-        .into_iter()
-        .map(|d| serde_json::json!({ "id": d.id, "label": d.label }))
-        .collect();
-    let d = (
-        serde_json::to_string(&list).unwrap_or_else(|_| "[]".into()),
-        serde_json::to_string(&audio::list_virtual_candidates()).unwrap_or_else(|_| "[]".into()),
-    );
+fn device_list(list: Vec<audio::InputDevice>) -> String {
+    let list: Vec<_> = list.into_iter().map(|d| serde_json::json!({ "id": d.id, "label": d.label })).collect();
+    serde_json::to_string(&list).unwrap_or_else(|_| "[]".into())
+}
+
+fn refresh_devices_now() -> Devices {
+    let d = Devices {
+        inputs: device_list(audio::list_inputs()),
+        virtuals: serde_json::to_string(&audio::list_virtual_candidates()).unwrap_or_else(|_| "[]".into()),
+        outputs: device_list(audio::list_outputs()),
+        default_input: audio::default_input_name(),
+        default_output: audio::default_output_name(),
+    };
     *DEVICES.lock().unwrap() = Some(d.clone());
     d
+}
+
+/// The cached lists (the first call waits for them); `refresh` also starts a new look in the background.
+fn cached_devices(refresh: bool) -> Devices {
+    let cached = DEVICES.lock().unwrap().clone();
+    match cached {
+        Some(d) => {
+            if refresh {
+                refresh_devices_later();
+            }
+            d
+        }
+        None => refresh_devices_now(),
+    }
 }
 
 fn refresh_devices_later() {
@@ -151,6 +179,11 @@ pub mod qobject {
         #[qinvokable]
         fn inputs(self: &Backend) -> QString;
         #[qinvokable]
+        fn outputs(self: &Backend) -> QString;
+        #[qinvokable]
+        #[cxx_name = "defaultDevices"]
+        fn default_devices(self: &Backend) -> QString;
+        #[qinvokable]
         #[cxx_name = "virtualCandidates"]
         fn virtual_candidates(self: &Backend) -> QString;
         #[qinvokable]
@@ -194,7 +227,10 @@ pub mod qobject {
 
         #[qinvokable]
         #[cxx_name = "finishSetup"]
-        fn finish_setup(self: &Backend, input: &QString, mix_mic: bool, virtual_device: &QString);
+        fn finish_setup(self: &Backend, input: &QString, output: &QString, mix_mic: bool, virtual_device: &QString);
+        #[qinvokable]
+        #[cxx_name = "setOutputDevice"]
+        fn set_output_device(self: &Backend, output: &QString);
         #[qinvokable]
         #[cxx_name = "applySettings"]
         fn apply_settings(
@@ -341,6 +377,9 @@ pub mod qobject {
         #[qinvokable]
         #[cxx_name = "trayIconUrl"]
         fn tray_icon_url(self: &Backend, light: bool) -> QString;
+        #[qinvokable]
+        #[cxx_name = "appIconUrl"]
+        fn app_icon_url_qml(self: &Backend) -> QString;
         #[qinvokable]
         #[cxx_name = "librarySounds"]
         fn library_sounds(self: &Backend) -> QString;
@@ -986,6 +1025,7 @@ impl qobject::Backend {
         let cfg = c.cfg.lock();
         let v = serde_json::json!({
             "input": cfg.input_device,
+            "output": cfg.output_device,
             "mixMic": cfg.mix_mic,
             "virtualDevice": cfg.virtual_device,
             "volumeLocal": cfg.volume_local,
@@ -1024,22 +1064,21 @@ impl qobject::Backend {
     // Listing audio devices can take a second on Windows, so the lists are cached: pages read the
     // cache at once and a background refresh keeps it current.
     fn inputs(&self) -> QString {
-        let cached = DEVICES.lock().unwrap().clone();
-        match cached {
-            Some((i, _)) => {
-                refresh_devices_later();
-                QString::from(&i)
-            }
-            None => QString::from(&refresh_devices_now().0),
-        }
+        QString::from(&cached_devices(true).inputs)
+    }
+
+    fn outputs(&self) -> QString {
+        QString::from(&cached_devices(true).outputs)
+    }
+
+    /// {"input": name, "output": name} of the system's default devices ("" = none).
+    fn default_devices(&self) -> QString {
+        let d = cached_devices(false);
+        QString::from(&serde_json::json!({ "input": d.default_input, "output": d.default_output }).to_string())
     }
 
     fn virtual_candidates(&self) -> QString {
-        let cached = DEVICES.lock().unwrap().clone();
-        match cached {
-            Some((_, v)) => QString::from(&v),
-            None => QString::from(&refresh_devices_now().1),
-        }
+        QString::from(&cached_devices(false).virtuals)
     }
 
     fn setup_done(&self) -> bool {
@@ -1143,8 +1182,12 @@ impl qobject::Backend {
         !cfg!(target_os = "linux")
     }
 
-    fn finish_setup(&self, input: &QString, mix_mic: bool, virtual_device: &QString) {
-        core().finish_setup(&s(input), mix_mic, &s(virtual_device));
+    fn finish_setup(&self, input: &QString, output: &QString, mix_mic: bool, virtual_device: &QString) {
+        core().finish_setup(&s(input), &s(output), mix_mic, &s(virtual_device));
+    }
+
+    fn set_output_device(&self, output: &QString) {
+        core().set_output_device(&s(output));
     }
 
     fn apply_settings(
@@ -1470,6 +1513,10 @@ impl qobject::Backend {
             p.remove(0);
         }
         QString::from(&p)
+    }
+
+    fn app_icon_url_qml(&self) -> QString {
+        QString::from(&cache_icon("app_icon.png", APP_ICON))
     }
 
     fn tray_icon_url(&self, light: bool) -> QString {

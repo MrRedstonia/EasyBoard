@@ -7,6 +7,7 @@ Item {
     id: bar
     readonly property var win: Window.window
     readonly property bool maximized: win && win.visibility === Window.Maximized
+    readonly property bool canMaximize: !win || win.canMaximize !== false
     height: 40
 
     // its own band: a shade brighter than the window
@@ -31,7 +32,7 @@ Item {
         return Qt.font(f)
     }
     function ink(a) { return Qt.rgba(palette.windowText.r, palette.windowText.g, palette.windowText.b, a) }
-    function toggleMaximize() { if (maximized) win.showNormal(); else win.showMaximized() }
+    function toggleMaximize() { if (!canMaximize) return; if (maximized) win.showNormal(); else win.showMaximized() }
 
     // the empty part moves the window; a double-click maximizes it
     DragHandler {
@@ -110,6 +111,7 @@ Item {
             Rectangle { anchors.centerIn: parent; width: 11; height: 1.5; color: palette.windowText }
         }
         CaptionButton {
+            visible: bar.canMaximize
             onClicked: bar.toggleMaximize()
             Rectangle {
                 anchors.centerIn: parent

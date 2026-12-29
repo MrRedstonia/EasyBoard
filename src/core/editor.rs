@@ -137,7 +137,7 @@ impl Core {
             return Err("Already recording.".into());
         }
         self.mixer.stop("_preview");
-        let dev = self.cfg.lock().input_device.clone();
+        let dev = self.cfg.lock().mic_name().to_string();
         *r = Some(audio::start_recording(&dev));
         Ok(())
     }

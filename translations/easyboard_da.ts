@@ -778,6 +778,14 @@
 <context>
     <name>SettingsPage</name>
     <message>
+        <source>System Default (%1)</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>System Default</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>No input</source>
         <translation type="unfinished"></translation>
     </message>
@@ -826,7 +834,7 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>Microphone</source>
+        <source>Input</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -839,6 +847,14 @@
     </message>
     <message>
         <source>Remember to choose &quot;VB-Cable&quot; as your microphone in apps or as the system default</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Output</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Please Select Your Output</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -1021,15 +1037,67 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>EasyBoard Setup Wizard</source>
+        <source>EasyBoard Setup</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>No microphones were found.</source>
+        <source>System Default (%1)</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>Please Select Your Input</source>
+        <source>System Default</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Back</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Welcome to EasyBoard</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Play sound effects, memes and music with a click or a hotkey. Everyone in your voice chat, game or stream hears them through a virtual microphone, mixed with your own voice, and you hear them too.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Choose your audio</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Pick the microphone people hear you with, and where you want to hear the sounds.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Input</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>No Input Device Found</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Your voice is mixed with the sounds.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Output</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>No Output Device Found</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Where you hear the sounds.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Connect speakers or headphones to continue.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Virtual cable output</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -1057,11 +1125,19 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>get started</source>
+        <source>Setup complete</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>skip</source>
+        <source>EasyBoard is ready. You can change these choices at any time in Settings.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Get started</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Next</source>
         <translation type="unfinished"></translation>
     </message>
     <message>

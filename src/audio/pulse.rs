@@ -93,6 +93,41 @@ pub fn list_inputs() -> Vec<InputDevice> {
         .collect()
 }
 
+pub fn list_outputs() -> Vec<InputDevice> {
+    let Ok(json) = pactl(&["--format=json", "list", "sinks"]) else {
+        return Vec::new();
+    };
+    let Ok(v) = serde_json::from_str::<serde_json::Value>(&json) else {
+        return Vec::new();
+    };
+    v.as_array()
+        .into_iter()
+        .flatten()
+        .filter_map(|s| {
+            let name = s["name"].as_str()?.to_string();
+            if name.starts_with("EasyBoard") {
+                return None;
+            }
+            let label = s["description"].as_str().unwrap_or(&name).to_string();
+            Some(InputDevice { id: name, label })
+        })
+        .collect()
+}
+
+/// The description of the server's default source / sink ("" when there is none).
+fn default_name(get: &str, list: fn() -> Vec<InputDevice>) -> String {
+    let Ok(name) = pactl(&[get]) else { return String::new() };
+    list().into_iter().find(|d| d.id == name).map(|d| d.label).unwrap_or_default()
+}
+
+pub fn default_input_name() -> String {
+    default_name("get-default-source", list_inputs)
+}
+
+pub fn default_output_name() -> String {
+    default_name("get-default-sink", list_outputs)
+}
+
 pub fn list_virtual_candidates() -> Vec<String> {
     Vec::new()
 }
@@ -223,9 +258,9 @@ pub fn shutdown_virtual() {
 pub fn start_outputs(mixer: Arc<Mixer>, cfg: &Config, stop: Arc<AtomicBool>) -> Vec<JoinHandle<()>> {
     mixer.set_output_gain(OUT_LOCAL, cfg.volume_local);
     mixer.set_output_gain(OUT_VIRTUAL, cfg.volume_virtual);
-    let mic = (cfg.mix_mic && !cfg.input_device.is_empty()).then(|| cfg.input_device.clone());
+    let mic = (cfg.mix_mic && !cfg.input_device.is_empty()).then(|| cfg.mic_name().to_string());
     vec![
-        spawn_local(mixer.clone(), stop.clone()),
+        spawn_local(mixer.clone(), Some(cfg.output_device.clone()).filter(|d| !d.is_empty()), stop.clone()),
         spawn_virtual_feed(mixer, mic, mic_feed_needed(cfg), stop),
     ]
 }
@@ -488,7 +523,7 @@ fn spawn_virtual_feed(mixer: Arc<Mixer>, mic: Option<String>, mic_feed: bool, st
             while !stop.load(Ordering::SeqCst) {
                 // the microphone, when one is mixed in (opened again when it goes away)
                 let rec = mic.as_deref().map(|d| {
-                    Simple::new(None, "EasyBoard", Direction::Record, Some(d), "EasyBoard microphone", &spec(), None, Some(&attr))
+                    Simple::new(None, "EasyBoard", Direction::Record, (!d.is_empty()).then_some(d), "EasyBoard microphone", &spec(), None, Some(&attr))
                 });
                 let rec = match rec.transpose() {
                     Ok(r) => r,
@@ -547,8 +582,9 @@ fn feed_once(mixer: &Mixer, sink: &mut Feed, mic_out: Option<&mut Feed>, sb: &mu
     }
 }
 
-/// The app's own audio ("EasyBoard" in the Applications tab) on the default output.
-fn spawn_local(mixer: Arc<Mixer>, stop: Arc<AtomicBool>) -> JoinHandle<()> {
+/// The app's own audio ("EasyBoard" in the Applications tab) on the chosen output (None: the default one; the default
+/// is also used when the chosen one is gone).
+fn spawn_local(mixer: Arc<Mixer>, device: Option<String>, stop: Arc<AtomicBool>) -> JoinHandle<()> {
     let out = OUT_LOCAL;
     thread::Builder::new()
         .name("easyboard-out".into())
@@ -562,9 +598,13 @@ fn spawn_local(mixer: Arc<Mixer>, stop: Arc<AtomicBool>) -> JoinHandle<()> {
                 fragsize: u32::MAX,
             };
             while !stop.load(Ordering::SeqCst) {
-                let simple = Simple::new(
-                    None, "EasyBoard", Direction::Playback, None, "EasyBoard", &spec(), None, Some(&attr),
-                );
+                let open = |dev: Option<&str>| {
+                    Simple::new(None, "EasyBoard", Direction::Playback, dev, "EasyBoard", &spec(), None, Some(&attr))
+                };
+                let simple = match device.as_deref() {
+                    Some(d) => open(Some(d)).or_else(|_| open(None)),
+                    None => open(None),
+                };
                 let simple = match simple {
                     Ok(s) => s,
                     Err(e) => {

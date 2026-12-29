@@ -3,10 +3,11 @@
 use super::*;
 
 impl Core {
-    pub fn finish_setup(&self, input: &str, mix_mic: bool, virtual_device: &str) {
+    pub fn finish_setup(&self, input: &str, output: &str, mix_mic: bool, virtual_device: &str) {
         {
             let mut cfg = self.cfg.lock();
             cfg.input_device = input.to_string();
+            cfg.output_device = output.to_string();
             cfg.mix_mic = mix_mic;
             cfg.virtual_device = virtual_device.to_string();
             cfg.setup_done = true;
@@ -14,6 +15,20 @@ impl Core {
         }
         self.start_audio();
         self.bump();
+    }
+
+    /// Where the soundboard plays for you ("" = the system's default output).
+    pub fn set_output_device(&self, output: &str) {
+        {
+            let mut cfg = self.cfg.lock();
+            if cfg.output_device == output {
+                return;
+            }
+            cfg.output_device = output.to_string();
+            let _ = cfg.save();
+        }
+        self.start_audio();
+        self.apply_gains(true);
     }
 
     pub fn apply_settings(

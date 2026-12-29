@@ -87,6 +87,20 @@ pub fn list_inputs() -> Vec<InputDevice> {
     platform::list_inputs()
 }
 
+/// The outputs you can play to (not EasyBoard's own, not the virtual cable).
+pub fn list_outputs() -> Vec<InputDevice> {
+    platform::list_outputs()
+}
+
+/// The name of the system's default input / output, "" when there is none.
+pub fn default_input_name() -> String {
+    platform::default_input_name()
+}
+
+pub fn default_output_name() -> String {
+    platform::default_output_name()
+}
+
 /// Names of devices that look like a virtual cable (Windows/macOS) so the UI
 /// can offer them. Empty on Linux where EasyBoard creates its own device.
 pub fn list_virtual_candidates() -> Vec<String> {

@@ -46,6 +46,32 @@ pub fn list_inputs() -> Vec<InputDevice> {
         .unwrap_or_default()
 }
 
+/// What a virtual cable's own devices are called (they're not a microphone or speakers to choose).
+fn is_cable(name: &str) -> bool {
+    let l = name.to_ascii_lowercase();
+    l.contains("vb-audio") || l.contains("vb-cable") || l.contains("cable input") || l.contains("cable output")
+}
+
+pub fn list_outputs() -> Vec<InputDevice> {
+    let host = cpal::default_host();
+    host.output_devices()
+        .map(|it| {
+            it.filter_map(|d| d.name().ok())
+                .filter(|n| !is_routing_device(n) && !is_cable(n))
+                .map(|n| InputDevice { id: n.clone(), label: n })
+                .collect()
+        })
+        .unwrap_or_default()
+}
+
+pub fn default_input_name() -> String {
+    cpal::default_host().default_input_device().and_then(|d| d.name().ok()).unwrap_or_default()
+}
+
+pub fn default_output_name() -> String {
+    cpal::default_host().default_output_device().and_then(|d| d.name().ok()).unwrap_or_default()
+}
+
 pub fn list_virtual_candidates() -> Vec<String> {
     let host = cpal::default_host();
     host.output_devices()
@@ -96,8 +122,12 @@ fn find_output(name: &str) -> Option<Device> {
     host.output_devices().ok()?.find(|d| d.name().map(|n| n == name).unwrap_or(false))
 }
 
+/// An input by name; "" is the system's default input.
 fn find_input(name: &str) -> Option<Device> {
     let host = cpal::default_host();
+    if name.is_empty() {
+        return host.default_input_device();
+    }
     host.input_devices().ok()?.find(|d| d.name().map(|n| n == name).unwrap_or(false))
 }
 
@@ -109,7 +139,8 @@ pub fn start_outputs(mixer: Arc<Mixer>, cfg: &Config, stop: Arc<AtomicBool>) -> 
 
     let local = {
         let (mixer, stop) = (mixer.clone(), stop.clone());
-        thread::spawn(move || run_output(mixer, OUT_LOCAL, None, None, stop))
+        let device = Some(cfg.output_device.clone()).filter(|d| !d.is_empty());
+        thread::spawn(move || run_output(mixer, OUT_LOCAL, device, None, stop))
     };
 
     let virt = {
@@ -127,7 +158,7 @@ pub fn start_outputs(mixer: Arc<Mixer>, cfg: &Config, stop: Arc<AtomicBool>) -> 
     let mut handles = vec![local, virt];
 
     if cfg.mix_mic && !cfg.input_device.is_empty() {
-        let name = cfg.input_device.clone();
+        let name = cfg.mic_name().to_string();
         handles.push(thread::spawn(move || run_mic(name, mic, stop)));
     }
     handles
@@ -209,7 +240,8 @@ fn run_output(
     while !stop.load(Ordering::SeqCst) {
         let dev = match &device {
             None => cpal::default_host().default_output_device(),
-            Some(name) => find_output(name),
+            // a named output that is gone: the local one falls back to the default, the cable one waits for it
+            Some(name) => find_output(name).or_else(|| if out == OUT_LOCAL { cpal::default_host().default_output_device() } else { None }),
         };
         match dev {
             None => {

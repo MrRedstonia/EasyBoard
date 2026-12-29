@@ -1,17 +1,57 @@
 import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
+import EasyBoard
 
-// First-run page. Mirrors the concept art: big title, one input dropdown,
-// a "get started" button, concentric rings in the top-left corner.
-Item {
-    id: root
-    property var backend
+// First start: a small window of its own (the main window opens when it is done) with three steps:
+// welcome, audio devices, done. Like the update window it never wears a theme.
+EbPlainWindow {
+    id: win
+    property var mainWindow: null
     signal finished()
 
-    property var inputList: []
+    readonly property int fixedWidth: 640
+    readonly property int fixedHeight: 600
+    width: fixedWidth
+    height: fixedHeight
+    minimumWidth: fixedWidth
+    maximumWidth: fixedWidth
+    minimumHeight: fixedHeight
+    maximumHeight: fixedHeight
+    visible: true
+    title: qsTr("EasyBoard Setup")
+    flags: Qt.Window | Qt.FramelessWindowHint
+    color: "transparent"
+
+    // what EbTitleBar reads from its window
+    readonly property var backendRef: backend
+    readonly property real windowRadius: 12
+    readonly property bool windowBlurActive: false
+    readonly property bool canMaximize: false
+    property bool done: false
+    // closing the window before the end quits (the main window was never opened)
+    onClosing: if (!done) Qt.quit()
+    // no system title bar means no system shadow: ask for one once the window has its surface
+    Timer { interval: 200; running: win.visible; onTriggered: backend.windowShadow(win.windowRadius) }
+    Timer { interval: 900; running: win.visible; onTriggered: backend.windowShadow(win.windowRadius) }
+
+    property int step: backend.screenshotShow().indexOf("setup") === 0 ? Math.max(0, (parseInt(backend.screenshotShow().substring(5)) || 1) - 1) : 0
+
+    // ---- devices
+    function ink(a) { return Qt.rgba(palette.windowText.r, palette.windowText.g, palette.windowText.b, a) }
+    property var inputs: []
+    property var outputs: []
+    property string defaultIn: ""
+    property string defaultOut: ""
     property var virtualList: []
-    property bool needsVirtual: backend ? backend.needsVirtualDevice() : false
+    property bool needsVirtual: backend.needsVirtualDevice()
+    property string chosenIn: "@default"     // ("" = no input)
+    property string chosenOut: ""            // ("" = the system's default)
+    readonly property bool haveIn: inputs.length > 0
+    readonly property bool haveOut: outputs.length > 0
+    function defaultLabel(name) { return name !== "" ? qsTr("System Default (%1)").arg(name) : qsTr("System Default") }
+    readonly property var inputModel: haveIn ? [{ id: "@default", label: defaultLabel(defaultIn) }].concat(inputs, [{ id: "", label: qsTr("No input") }]) : []
+    readonly property var outputModel: haveOut ? [{ id: "", label: defaultLabel(defaultOut) }].concat(outputs) : []
 
     // Windows / macOS: find VB-Cable ourselves; only ask when it can't be found.
     readonly property string autoVirtual: {
@@ -21,155 +61,376 @@ Item {
     }
     readonly property bool askVirtual: needsVirtual && autoVirtual === ""
 
-    function ink(a) { return Qt.rgba(palette.windowText.r, palette.windowText.g, palette.windowText.b, a) }
+    function indexOfId(model, id) {
+        for (var i = 0; i < model.length; i++) if (model[i].id === id) return i
+        return -1
+    }
+    property string lastKey: ""
+    function poll() {
+        if (inputBox.popup.visible || outputBox.popup.visible || virtualBox.popup.visible) return   // not from under an open menu
+        var i = backend.inputs(), o = backend.outputs(), d = backend.defaultDevices(), v = backend.virtualCandidates()
+        var key = i + o + d + v
+        if (key === lastKey) return
+        lastKey = key
+        var def = JSON.parse(d)
+        inputs = JSON.parse(i)
+        outputs = JSON.parse(o)
+        defaultIn = def.input
+        defaultOut = def.output
+        var curV = virtualBox.currentIndex >= 0 ? virtualList[virtualBox.currentIndex] : ""
+        virtualList = JSON.parse(v)
+        virtualBox.currentIndex = virtualList.indexOf(curV)
+        // a device that went away: back to the system's default
+        var ii = indexOfId(inputModel, chosenIn)
+        if (ii < 0) { chosenIn = "@default"; ii = 0 }
+        inputBox.currentIndex = ii
+        var oi = indexOfId(outputModel, chosenOut)
+        if (oi < 0) { chosenOut = ""; oi = 0 }
+        outputBox.currentIndex = oi
+    }
+    Component.onCompleted: poll()
+    // plugged in or removed while this is open
+    Timer { interval: 1000; repeat: true; running: win.visible; onTriggered: win.poll() }
 
-    Component.onCompleted: {
-        if (!backend) return
-        inputList = [{ id: "", label: qsTr("No input") }].concat(JSON.parse(backend.inputs()))
-        virtualList = JSON.parse(backend.virtualCandidates())
-        inputBox.currentIndex = -1
-        virtualBox.currentIndex = -1
+    readonly property bool canNext: step !== 1 || (haveOut && (!needsVirtual || autoVirtual !== "" || virtualBox.currentIndex >= 0))
+    function next() {
+        if (step < 2) { step++; return }
+        done = true
+        var out = chosenOut
+        // no microphone found: no input
+        var inp = haveIn ? chosenIn : ""
+        backend.finishSetup(inp, out, true, needsVirtual ? (autoVirtual !== "" ? autoVirtual : virtualBox.currentText) : "")
+        var installCommand = Qt.platform.os === "osx" && commandBox.checked
+        var main = mainWindow
+        win.finished()
+        // macOS asks for the password; first let this window go away
+        if (installCommand) Qt.callLater(function () {
+            var err = backend.installCommand()
+            if (main && err !== "" && err !== "cancelled") main.toast(qsTr("The easyboard command couldn't be installed: %1").arg(err))
+        })
     }
 
-    // Decorative rings
-    Canvas {
-        id: rings
+    // ---- the window
+    Rectangle {
         anchors.fill: parent
-        // stronger in light mode, where faint dark-on-white lines can't be seen
-        readonly property bool darkTheme: palette.window.hslLightness < 0.5
-        readonly property color ringColor: Qt.rgba(palette.windowText.r, palette.windowText.g, palette.windowText.b, darkTheme ? 0.08 : 0.16)
-        onRingColorChanged: requestPaint()
-        onWidthChanged: requestPaint()
-        onHeightChanged: requestPaint()
-        onPaint: {
-            var ctx = getContext("2d")
-            ctx.reset()
-            ctx.strokeStyle = rings.ringColor
-            ctx.lineWidth = 3
-            var radii = [0.07, 0.16, 0.25, 0.36]
-            for (var i = 0; i < radii.length; i++) {
+        radius: win.windowRadius
+        color: palette.window
+        border.width: 1
+        border.color: win.ink(0.08)
+    }
+
+    EbTitleBar {
+        id: titleBar
+        z: 10
+        anchors.top: parent.top
+        anchors.left: parent.left
+        anchors.right: parent.right
+        height: 40
+    }
+
+    // back one step
+    Item {
+        id: back
+        z: 10
+        x: 12
+        y: titleBar.height + 8
+        width: 40; height: 40
+        opacity: win.step > 0 ? 1 : 0
+        visible: opacity > 0
+        Behavior on opacity { NumberAnimation { duration: 200 } }
+        Rectangle {
+            anchors.fill: parent
+            radius: 20
+            color: win.ink(backMouse.pressed ? 0.16 : 0.1)
+            opacity: backMouse.containsMouse ? 1 : 0
+            Behavior on opacity { NumberAnimation { duration: 90 } }
+        }
+        Canvas {
+            anchors.centerIn: parent
+            width: 20; height: 20
+            readonly property color stroke: palette.windowText
+            onStrokeChanged: requestPaint()
+            onPaint: {
+                var ctx = getContext("2d")
+                ctx.reset()
+                ctx.strokeStyle = stroke
+                ctx.lineWidth = 2
+                ctx.lineCap = "round"
+                ctx.lineJoin = "round"
                 ctx.beginPath()
-                ctx.arc(0.03 * width, 0.04 * height, radii[i] * width, 0, Math.PI * 2)
+                ctx.moveTo(17, 10); ctx.lineTo(3, 10)
+                ctx.moveTo(9, 4); ctx.lineTo(3, 10); ctx.lineTo(9, 16)
                 ctx.stroke()
             }
         }
+        MouseArea {
+            id: backMouse
+            anchors.fill: parent
+            hoverEnabled: true
+            enabled: win.step > 0
+            onClicked: win.step--
+        }
+        ToolTip.visible: backMouse.containsMouse
+        ToolTip.delay: 600
+        ToolTip.text: qsTr("Back")
+    }
+
+    component Title: EbText {
+        Layout.alignment: Qt.AlignHCenter
+        horizontalAlignment: Text.AlignHCenter
+        color: palette.windowText
+        font.family: "Nunito"
+        font.weight: Font.Bold
+        font.pixelSize: 34
+    }
+    component Body: EbText {
+        Layout.fillWidth: true
+        horizontalAlignment: Text.AlignHCenter
+        wrapMode: Text.Wrap
+        color: palette.windowText
+        opacity: 0.7
+        font.pixelSize: 16
+        lineHeight: 1.1
+    }
+    component FieldLabel: EbText {
+        color: palette.windowText
+        font.pixelSize: 16
+        font.weight: Font.DemiBold
+    }
+    component Hint: EbText {
+        Layout.fillWidth: true
+        wrapMode: Text.Wrap
+        color: palette.windowText
+        opacity: 0.55
+        font.pixelSize: 13
     }
 
     ColumnLayout {
         anchors.fill: parent
-        anchors.margins: 40
+        anchors.topMargin: titleBar.height
+        anchors.leftMargin: 48
+        anchors.rightMargin: 48
+        anchors.bottomMargin: 36
         spacing: 0
 
-        EbLabel { 
-            Layout.alignment: Qt.AlignHCenter
-            text: qsTr("EasyBoard Setup Wizard")
-            font.pixelSize: Math.max(28, Math.min(64, root.width / 18))
-            font.weight: Font.Light
+        // the steps slide across the whole window
+        Item {
+            id: pages
+            Layout.fillWidth: true
+            Layout.fillHeight: true
+
+            // ---- 1: welcome
+            ColumnLayout {
+                id: page1
+                readonly property int pageIndex: 0
+                width: pages.width
+                height: pages.height
+                x: (pageIndex - win.step) * win.width
+                enabled: pageIndex === win.step
+                Behavior on x { NumberAnimation { duration: 550; easing.type: Easing.OutCubic } }
+                spacing: 18
+                Item { Layout.fillHeight: true }
+                Image {
+                    Layout.alignment: Qt.AlignHCenter
+                    Layout.preferredWidth: 104
+                    Layout.preferredHeight: 104
+                    sourceSize: Qt.size(208, 208)
+                    smooth: true
+                    source: win.backend.appIconUrl()
+                }
+                Title { Layout.topMargin: 6; text: qsTr("Welcome to EasyBoard") }
+                Body {
+                    Layout.leftMargin: 32
+                    Layout.rightMargin: 32
+                    text: qsTr("Play sound effects, memes and music with a click or a hotkey. Everyone in your voice chat, game or stream hears them through a virtual microphone, mixed with your own voice, and you hear them too.")
+                }
+                Item { Layout.fillHeight: true }
+            }
+
+            // ---- 2: audio devices
+            ColumnLayout {
+                id: page2
+                readonly property int pageIndex: 1
+                width: pages.width
+                height: pages.height
+                x: (pageIndex - win.step) * win.width
+                enabled: pageIndex === win.step
+                Behavior on x { NumberAnimation { duration: 550; easing.type: Easing.OutCubic } }
+                spacing: 8
+                Item { Layout.fillHeight: true }
+                Title { text: qsTr("Choose your audio") }
+                Body {
+                    Layout.topMargin: 6
+                    Layout.bottomMargin: 18
+                    text: qsTr("Pick the microphone people hear you with, and where you want to hear the sounds.")
+                }
+
+                FieldLabel { text: qsTr("Input") }
+                EbCombo {
+                    id: inputBox
+                    Layout.fillWidth: true
+                    arrowSize: 22
+                    enabled: win.haveIn
+                    model: win.inputModel
+                    textRole: "label"
+                    displayText: win.haveIn ? currentText : qsTr("No Input Device Found")
+                    onActivated: win.chosenIn = win.inputModel[currentIndex].id
+                }
+                Hint { text: qsTr("Your voice is mixed with the sounds.") }
+
+                FieldLabel { Layout.topMargin: 14; text: qsTr("Output") }
+                EbCombo {
+                    id: outputBox
+                    Layout.fillWidth: true
+                    arrowSize: 22
+                    enabled: win.haveOut
+                    model: win.outputModel
+                    textRole: "label"
+                    displayText: win.haveOut ? currentText : qsTr("No Output Device Found")
+                    onActivated: win.chosenOut = win.outputModel[currentIndex].id
+                }
+                Hint { text: win.haveOut ? qsTr("Where you hear the sounds.") : qsTr("Connect speakers or headphones to continue.") }
+
+                // Windows / macOS: only when VB-Cable wasn't found
+                FieldLabel { Layout.topMargin: 14; visible: win.askVirtual; text: qsTr("Virtual cable output") }
+                EbCombo {
+                    id: virtualBox
+                    visible: win.askVirtual
+                    Layout.fillWidth: true
+                    arrowSize: 22
+                    model: win.virtualList
+                    currentIndex: -1
+                    displayText: currentIndex < 0 ? qsTr("Select your virtual cable output") : currentText
+                }
+                Hint {
+                    visible: win.needsVirtual
+                    textFormat: Text.StyledText
+                    linkColor: palette.highlight
+                    onLinkActivated: function (l) { Qt.openUrlExternally(l) }
+                    HoverHandler { cursorShape: parent.hoveredLink !== "" ? Qt.PointingHandCursor : Qt.ArrowCursor }
+                    text: win.askVirtual
+                        ? (Qt.platform.os === "windows"
+                            ? qsTr("VB-Cable wasn't found. Download it <a href=\"https://vb-audio.com/Cable/\">here</a> (vb-audio.com/Cable), install it (then restart your PC) and restart EasyBoard.")
+                            : qsTr("VB-Cable wasn't found. Download it <a href=\"https://vb-audio.com/Cable/\">here</a> (vb-audio.com/Cable), install it and restart EasyBoard."))
+                        : (Qt.platform.os === "windows"
+                            ? qsTr("EasyBoard will use VB-Cable. In Discord, OBS and other apps (or as your system default input), pick \"CABLE Output (VB-Audio Virtual Cable)\" as the microphone.")
+                            : qsTr("EasyBoard will use VB-Cable. In your apps, pick \"VB-Cable\" as the microphone."))
+                }
+                // macOS: a dragged-in app can't put a command into Terminal's PATH itself, so it's done here
+                // (Windows' installer and the Linux packages do it themselves)
+                EbSwitch {
+                    id: commandBox
+                    visible: Qt.platform.os === "osx"
+                    Layout.topMargin: 10
+                    checked: true
+                    text: qsTr("Install the easyboard command for Terminal")
+                }
+                Item { Layout.fillHeight: true }
+            }
+
+            // ---- 3: done
+            ColumnLayout {
+                id: page3
+                readonly property int pageIndex: 2
+                width: pages.width
+                height: pages.height
+                x: (pageIndex - win.step) * win.width
+                enabled: pageIndex === win.step
+                Behavior on x { NumberAnimation { duration: 550; easing.type: Easing.OutCubic } }
+                spacing: 18
+                Item { Layout.fillHeight: true }
+                Rectangle {
+                    id: badge
+                    Layout.alignment: Qt.AlignHCenter
+                    Layout.preferredWidth: 96
+                    Layout.preferredHeight: 96
+                    radius: 48
+                    color: win.accent
+                    property real draw: 0       // how much of the tick is drawn (0..1)
+                    scale: 0.6
+                    opacity: 0
+                    // the circle pops in and the tick is drawn right behind it
+                    readonly property bool shown: win.step === 2
+                    onShownChanged: { if (shown) pop.restart(); else { pop.stop(); scale = 0.6; opacity = 0; draw = 0 } }
+                    Component.onCompleted: if (shown) pop.restart()
+                    ParallelAnimation {
+                        id: pop
+                        NumberAnimation { target: badge; property: "scale"; from: 0.6; to: 1; duration: 340; easing.type: Easing.OutBack }
+                        NumberAnimation { target: badge; property: "opacity"; from: 0; to: 1; duration: 180 }
+                        SequentialAnimation {
+                            PauseAnimation { duration: 230 }
+                            NumberAnimation { target: badge; property: "draw"; from: 0; to: 1; duration: 340; easing.type: Easing.InOutCubic }
+                        }
+                    }
+                    Canvas {
+                        anchors.centerIn: parent
+                        width: 48; height: 48
+                        readonly property color stroke: palette.highlightedText
+                        readonly property real draw: badge.draw
+                        onStrokeChanged: requestPaint()
+                        onDrawChanged: requestPaint()
+                        onPaint: {
+                            var ctx = getContext("2d")
+                            ctx.reset()
+                            if (draw <= 0) return
+                            ctx.strokeStyle = stroke
+                            ctx.lineWidth = 6
+                            ctx.lineCap = "round"
+                            ctx.lineJoin = "round"
+                            // along the tick: down to the corner, then up to the right
+                            var l1 = 14.9, l2 = 30.4, d = draw * (l1 + l2)
+                            ctx.beginPath()
+                            ctx.moveTo(8, 25)
+                            if (d <= l1) {
+                                ctx.lineTo(8 + 11 * d / l1, 25 + 10 * d / l1)
+                            } else {
+                                ctx.lineTo(19, 35)
+                                var t = (d - l1) / l2
+                                ctx.lineTo(19 + 21 * t, 35 - 22 * t)
+                            }
+                            ctx.stroke()
+                        }
+                    }
+                }
+                Title { Layout.topMargin: 6; text: qsTr("Setup complete") }
+                Body {
+                    Layout.leftMargin: 52
+                    Layout.rightMargin: 52
+                    text: qsTr("EasyBoard is ready. You can change these choices at any time in Settings.")
+                }
+                Item { Layout.fillHeight: true }
+            }
         }
 
-        Item { Layout.fillHeight: true }
-
-        ColumnLayout {
+        // step dots
+        Row {
             Layout.alignment: Qt.AlignHCenter
-            Layout.preferredWidth: 420
-            spacing: 14
-
-            EbLabel { 
-                Layout.alignment: Qt.AlignHCenter
-                visible: root.inputList.length <= 1
-                text: qsTr("No microphones were found.")
-                opacity: 0.55
-            }
-
-            EbCombo {
-                id: inputBox
-                arrowSize: 24
-                Layout.fillWidth: true
-                model: root.inputList
-                textRole: "label"
-                valueRole: "id"
-                currentIndex: -1
-                displayText: currentIndex < 0 ? qsTr("Please Select Your Input") : currentText
-            }
-
-            EbCombo {
-                id: virtualBox
-                arrowSize: 24
-                visible: root.askVirtual
-                Layout.fillWidth: true
-                model: root.virtualList
-                currentIndex: -1
-                displayText: currentIndex < 0 ? qsTr("Select your virtual cable output") : currentText
-            }
-
-            EbLabel { 
-                visible: root.needsVirtual
-                Layout.fillWidth: true
-                wrapMode: Text.Wrap
-                horizontalAlignment: Text.AlignHCenter
-                opacity: 0.55
-                font.pixelSize: 13
-                textFormat: Text.StyledText
-                linkColor: palette.highlight
-                onLinkActivated: function (l) { Qt.openUrlExternally(l) }
-                HoverHandler { cursorShape: parent.hoveredLink !== "" ? Qt.PointingHandCursor : Qt.ArrowCursor }
-                text: root.askVirtual
-                    ? (Qt.platform.os === "windows"
-                        ? qsTr("VB-Cable wasn't found. Download it <a href=\"https://vb-audio.com/Cable/\">here</a> (vb-audio.com/Cable), install it (then restart your PC) and restart EasyBoard.")
-                        : qsTr("VB-Cable wasn't found. Download it <a href=\"https://vb-audio.com/Cable/\">here</a> (vb-audio.com/Cable), install it and restart EasyBoard."))
-                    : (Qt.platform.os === "windows"
-                        ? qsTr("EasyBoard will use VB-Cable. In Discord, OBS and other apps (or as your system default input), pick \"CABLE Output (VB-Audio Virtual Cable)\" as the microphone.")
-                        : qsTr("EasyBoard will use VB-Cable. In your apps, pick \"VB-Cable\" as the microphone."))
-            }
-
-            // macOS: a dragged-in app can't put a command into Terminal's PATH itself, so it's done here
-            // (Windows' installer and the Linux packages do it themselves)
-            EbSwitch {
-                id: commandBox
-                visible: Qt.platform.os === "osx"
-                Layout.alignment: Qt.AlignHCenter
-                Layout.topMargin: 6
-                checked: true
-                text: qsTr("Install the easyboard command for Terminal")
+            Layout.bottomMargin: 20
+            spacing: 8
+            Repeater {
+                model: 3
+                Rectangle {
+                    required property int index
+                    width: index === win.step ? 24 : 8
+                    height: 8
+                    radius: 4
+                    color: index === win.step ? win.accent : win.ink(0.22)
+                    Behavior on width { NumberAnimation { duration: 320; easing.type: Easing.OutBack; easing.overshoot: 2 } }
+                    Behavior on color { ColorAnimation { duration: 250 } }
+                }
             }
         }
-
-        Item { Layout.fillHeight: true }
 
         EbButton {
-            id: go
             Layout.alignment: Qt.AlignHCenter
             Layout.preferredWidth: 240
-            Layout.preferredHeight: 60
-            Layout.bottomMargin: 30
-            accent: inputBox.currentIndex > 0   // "skip" stays gray
-            enabled: !root.needsVirtual || root.autoVirtual !== "" || virtualBox.currentIndex >= 0
-            text: inputBox.currentIndex > 0 ? qsTr("get started") : qsTr("skip")
-            font.pixelSize: 22
-            // lowercase text: center the x-height band (not the line box) in the button
-            FontMetrics { id: fm; font: go.font }
-            contentItem: EbText { 
-                text: go.text
-                font: go.font
-                color: go.accent ? palette.highlightedText : palette.windowText
-                opacity: go.enabled ? 1 : 0.4
-                horizontalAlignment: Text.AlignHCenter
-                verticalAlignment: Text.AlignVCenter
-                topPadding: Math.max(0, fm.descent - fm.ascent + fm.xHeight)
-                bottomPadding: Math.max(0, fm.ascent - fm.descent - fm.xHeight)
-            }
-            onClicked: {
-                backend.finishSetup(inputBox.currentIndex > 0 ? inputBox.currentValue : "", true,
-                                    root.needsVirtual ? (root.autoVirtual !== "" ? root.autoVirtual : virtualBox.currentText) : "")
-                var installCommand = Qt.platform.os === "osx" && commandBox.checked
-                var win = Window.window
-                root.finished()
-                // macOS asks for the password; first let the setup page go away
-                if (installCommand) Qt.callLater(function () {
-                    var err = backend.installCommand()
-                    if (win && err !== "" && err !== "cancelled") win.toast(qsTr("The easyboard command couldn't be installed: %1").arg(err))
-                })
-            }
+            Layout.preferredHeight: 50
+            accent: true
+            enabled: win.canNext
+            text: win.step === 2 ? qsTr("Get started") : qsTr("Next")
+            font.pixelSize: 17
+            font.weight: Font.DemiBold
+            onClicked: win.next()
         }
     }
 }

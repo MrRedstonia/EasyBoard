@@ -68,9 +68,12 @@ pub struct Config {
     /// The warning was closed with its X (only possible after ticking "I understand").
     #[serde(default)]
     pub theme_warning_closed: bool,
-    /// Name of the microphone chosen in the setup wizard.
+    /// The microphone: "" = none, `DEFAULT_DEVICE` = the system's default input, else the device's name.
     #[serde(default)]
     pub input_device: String,
+    /// Where the soundboard plays for you: "" = the system's default output, else the device's name.
+    #[serde(default)]
+    pub output_device: String,
     /// Mix the microphone into the "EasyBoard Sink" input.
     #[serde(default = "yes")]
     pub mix_mic: bool,
@@ -186,6 +189,16 @@ fn yes() -> bool { true }
 fn manual() -> String { "manual".into() }
 fn board() -> String { "board".into() }
 
+/// `Config::input_device` for "whatever the system's default input is".
+pub const DEFAULT_DEVICE: &str = "@default";
+
+impl Config {
+    /// The microphone to open: "" for the system's default input, else a device's name.
+    pub fn mic_name(&self) -> &str {
+        if self.input_device == DEFAULT_DEVICE { "" } else { &self.input_device }
+    }
+}
+
 impl Default for Config {
     fn default() -> Self {
         Self {
@@ -193,6 +206,7 @@ impl Default for Config {
             theme_warning_ack: false,
             theme_warning_closed: false,
             input_device: String::new(),
+            output_device: String::new(),
             mix_mic: true,
             volume_local: 1.0,
             volume_virtual: 1.0,

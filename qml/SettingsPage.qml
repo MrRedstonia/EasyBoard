@@ -7,8 +7,14 @@ Item {
     id: root
     property var backend
     property var inputList: []
-    // the list always starts with "No input" (empty id)
-    function withNone(raw) { return [{ id: "", label: qsTr("No input") }].concat(JSON.parse(raw)) }
+    property var outputList: []
+    // the system's default first ("@default"), then the devices, and "No input" (empty id) last
+    function defaultLabel(name) { return name !== "" ? qsTr("System Default (%1)").arg(name) : qsTr("System Default") }
+    function withDefaults(raw, def) {
+        return [{ id: "@default", label: defaultLabel(def.input) }].concat(JSON.parse(raw), [{ id: "", label: qsTr("No input") }])
+    }
+    function outputsWithDefault(raw, def) { return [{ id: "", label: defaultLabel(def.output) }].concat(JSON.parse(raw)) }
+    readonly property bool hasInput: inputBox.currentIndex >= 0 && inputList[inputBox.currentIndex].id !== ""
     property var virtualList: []
     property bool needsVirtual: backend ? backend.needsVirtualDevice() : false
     property bool loading: false
@@ -86,17 +92,25 @@ Item {
         repeat: true
         running: root.visible   // keeps checking while the page stays open
         onTriggered: {
-            if (inputBox.popup.visible || virtualBox.popup.visible) return   // don't pull the list from under an open menu
+            if (inputBox.popup.visible || outputBox.popup.visible || virtualBox.popup.visible) return   // don't pull the list from under an open menu
             var raw = backend.inputs()
-            if (raw === root.lastInputsRaw) return
-            root.lastInputsRaw = raw
+            var rawOut = backend.outputs()
+            var defRaw = backend.defaultDevices()
+            var key = raw + rawOut + defRaw
+            if (key === root.lastInputsRaw) return
+            root.lastInputsRaw = key
+            var def = JSON.parse(defRaw)
             var cur = inputBox.currentIndex >= 0 ? root.inputList[inputBox.currentIndex].id : ""
+            var curO = outputBox.currentIndex >= 0 ? root.outputList[outputBox.currentIndex].id : ""
             var curV = virtualBox.currentIndex >= 0 ? root.virtualList[virtualBox.currentIndex] : ""
             root.loading = true
-            root.inputList = root.withNone(raw)
+            root.inputList = root.withDefaults(raw, def)
+            root.outputList = root.outputsWithDefault(rawOut, def)
             root.virtualList = JSON.parse(backend.virtualCandidates())
             inputBox.currentIndex = -1
             for (var i = 0; i < root.inputList.length; i++) if (root.inputList[i].id === cur) inputBox.currentIndex = i
+            outputBox.currentIndex = -1
+            for (var j = 0; j < root.outputList.length; j++) if (root.outputList[j].id === curO) outputBox.currentIndex = j
             virtualBox.currentIndex = root.virtualList.indexOf(curV)
             root.loading = false
         }
@@ -104,14 +118,22 @@ Item {
     function refresh() {
         if (!backend) return
         loading = true
-        lastInputsRaw = backend.inputs()
-        inputList = withNone(lastInputsRaw)
+        var raw = backend.inputs()
+        var rawOut = backend.outputs()
+        var defRaw = backend.defaultDevices()
+        lastInputsRaw = raw + rawOut + defRaw
+        var def = JSON.parse(defRaw)
+        inputList = withDefaults(raw, def)
+        outputList = outputsWithDefault(rawOut, def)
         virtualList = JSON.parse(backend.virtualCandidates())
         devTimer.restart()
         var s = JSON.parse(backend.settings())
         inputBox.currentIndex = -1
         for (var i = 0; i < inputList.length; i++)
             if (inputList[i].id === s.input) inputBox.currentIndex = i
+        outputBox.currentIndex = -1
+        for (var j = 0; j < outputList.length; j++)
+            if (outputList[j].id === s.output) outputBox.currentIndex = j
         virtualBox.currentIndex = virtualList.indexOf(s.virtualDevice)
         localSlider.value = Math.round(s.volumeLocal * 100) / 100
         virtualSlider.value = Math.round(s.volumeVirtual * 100) / 100
@@ -283,7 +305,7 @@ Item {
             }
             RowLayout {
                 Layout.fillWidth: true
-                visible: inputBox.currentIndex > 0
+                visible: root.hasInput
                 EbLabel { text: root.needsVirtual ? qsTr("Microphone volume") : qsTr("EasyBoard Mic volume"); Layout.preferredWidth: 180; font.pixelSize: 15 }
                 EbSlider {
                     id: micSlider
@@ -299,7 +321,7 @@ Item {
             }
 
             // -------- devices
-            EbLabel { text: qsTr("Microphone"); font.pixelSize: 20; font.weight: Font.DemiBold; Layout.topMargin: 16 }
+            EbLabel { text: qsTr("Input"); font.pixelSize: 20; font.weight: Font.DemiBold; Layout.topMargin: 16 }
             EbCombo {
                 id: inputBox
                 Layout.fillWidth: true
@@ -317,6 +339,16 @@ Item {
                 text: Qt.platform.os === "windows"
                     ? qsTr("Remember to choose \"CABLE Output (VB-Audio Virtual Cable)\" as your microphone in apps or as the system default")
                     : qsTr("Remember to choose \"VB-Cable\" as your microphone in apps or as the system default")
+            }
+
+            EbLabel { text: qsTr("Output"); font.pixelSize: 20; font.weight: Font.DemiBold; Layout.topMargin: 16 }
+            EbCombo {
+                id: outputBox
+                Layout.fillWidth: true
+                model: root.outputList
+                textRole: "label"
+                displayText: currentIndex < 0 ? qsTr("Please Select Your Output") : currentText
+                onActivated: { if (!root.loading && root.backend) root.backend.setOutputDevice(root.outputList[currentIndex].id) }
             }
 
             // Only shown when the virtual cable (VB-Cable) was not found automatically.

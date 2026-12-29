@@ -30,6 +30,7 @@ ApplicationWindow {
             else if (w === "notes") { win.page = "settings"; notesShot.start() }
             else if (w === "sort") { win.page = "board"; board.openSortMenu() }
             else if (w === "edit" && win.sounds.length > 0) { win.page = "board"; editor.openEdit({ id: win.sounds[1].id, path: win.sounds[1].path, image: win.sounds[1].image, hotkey: win.sounds[1].hotkey, color: win.sounds[1].color, name: win.sounds[1].name, volume: win.sounds[1].volume, "loop": win.sounds[1]["loop"] }) }
+            else if (w.indexOf("setup") === 0) {}
             else if (w.indexOf("theme:") === 0) { backend.setTheme(w.substring(6)); win.loadTheme() }
             else if (w !== "") win.page = w
         }
@@ -48,7 +49,8 @@ ApplicationWindow {
     }
     // EasyBoard draws its own title bar (EbTitleBar) and resize edges
     flags: Qt.Window | Qt.FramelessWindowHint
-    visible: !backend.startHidden()
+    // (the first start has its own window first: see SetupWizard)
+    visible: setupDone && !backend.startHidden()
     // Theme: EasyBoard defines its own neutral palette for light/dark (so "follow system" looks exactly
     // like picking dark/light by hand) and only takes the accent color from the system. The optional
     // tint mixes that accent into the surfaces.
@@ -927,7 +929,8 @@ ApplicationWindow {
             if (st.rev !== win.lastRev) { win.lastRev = st.rev; win.reload(); if (settingsLoader.item && settingsLoader.item.visible) settingsLoader.item.refreshVolumes() }
             if (st.show !== win.lastShow) {
                 win.lastShow = st.show
-                win.show(); win.raise(); win.requestActivate()
+                if (win.setupWin) { win.setupWin.raise(); win.setupWin.requestActivate() }
+                else { win.show(); win.raise(); win.requestActivate() }
             }
             if (st.themeFile) win.openThemeFile(st.themeFile)
             var pl = JSON.stringify(st.playing)
@@ -1167,16 +1170,30 @@ ApplicationWindow {
     }
 
     // ---------------------------------------------------------- content ----
-    Loader {
-        anchors.fill: parent
-        active: !win.setupDone
-        visible: active
-        sourceComponent: SetupWizard {
-            backend: win.backendRef
-            onFinished: {
-                win.setupDone = true
-                win.reload()
-            }
+    // The first start: the setup wizard is a small window of its own; this one opens when it is done.
+    Component { id: setupWindow; SetupWizard {} }
+    property var setupWin: null
+    Timer {
+        interval: 0
+        running: !win.setupDone
+        onTriggered: {
+            win.setupWin = setupWindow.createObject(null, { mainWindow: win })
+            // the wizard goes first, then this window opens (where the system puts a new window)
+            win.setupWin.finished.connect(function () {
+                win.setupWin.hide()
+                setupFinish.start()
+            })
+        }
+    }
+    Timer {
+        id: setupFinish
+        interval: 150
+        onTriggered: {
+            var w = win.setupWin
+            win.setupWin = null
+            win.setupDone = true
+            win.reload()
+            w.destroy(300)
         }
     }
 
