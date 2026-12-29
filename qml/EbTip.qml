@@ -17,7 +17,7 @@ Rectangle {
         anchors.centerIn: parent
         text: root.text
         color: palette.windowText
-        font.pixelSize: 13
+        font.pixelSize: 14
         font.weight: Font.Medium
     }
 }

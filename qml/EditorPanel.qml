@@ -169,7 +169,7 @@ Item {
                     EbLabel {
                         Layout.fillWidth: true
                         text: panel.editId !== "" ? qsTr("ID %1").arg(panel.editId) : qsTr("Add a sound to your board")
-                        font.pixelSize: 12
+                        font.pixelSize: 13
                         opacity: 0.5
                         elide: Text.ElideRight
                     }
@@ -256,7 +256,7 @@ Item {
                         anchors.centerIn: parent
                         visible: panel.fetchingImage
                         text: qsTr("Downloading…")
-                        font.pixelSize: 14
+                        font.pixelSize: 15
                         color: palette.windowText
                         opacity: 0.7
                     }
@@ -265,7 +265,7 @@ Item {
                         visible: !panel.fetchingImage && panel.newImagePath === "" && (panel.removeImage || panel.existingImage === "")
                         spacing: 4
                         EbText { anchors.horizontalCenter: parent.horizontalCenter; text: "+"; font.pixelSize: 48; color: palette.windowText; opacity: 0.5 }
-                        EbText { anchors.horizontalCenter: parent.horizontalCenter; text: qsTr("Add picture"); font.pixelSize: 13; color: palette.windowText; opacity: 0.5 }
+                        EbText { anchors.horizontalCenter: parent.horizontalCenter; text: qsTr("Add picture"); font.pixelSize: 14; color: palette.windowText; opacity: 0.5 }
                     }
                     MouseArea {
                         anchors.fill: parent
@@ -359,7 +359,7 @@ Item {
                         anchors.verticalCenter: parent.verticalCenter
                         text: panel.audioPath !== "" ? selectBtn.shownPath(panel.audioPath) : "../../"
                         elide: Text.ElideLeft
-                        font.pixelSize: 14
+                        font.pixelSize: 15
                         color: palette.windowText
                         opacity: panel.audioPath !== "" ? 1 : 0.4
                     }

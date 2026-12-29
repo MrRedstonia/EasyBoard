@@ -19,7 +19,7 @@ Switch {
     implicitHeight: Math.max(34, trackH + 8)
     opacity: enabled ? 1 : 0.45
     spacing: 12
-    font.pixelSize: 14
+    font.pixelSize: 15
 
     // The track's size, and the knob's width at rest: EasyBoard's own (44 x 24, a round knob), or what the theme asks
     // for (<controls switchWidth switchHeight switchKnobWidth>).

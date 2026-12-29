@@ -60,3 +60,13 @@ redistributed without permission from VB-Audio).
 The Sound library lists and downloads sounds from https://www.myinstants.com using its public API
 (https://www.myinstants.com/api/v1/).
 EasyBoard is not affiliated with or endorsed by MyInstants. The sounds belong to their uploaders.
+
+## Assistant (font, SIL Open Font License 1.1)
+EasyBoard includes the Assistant font (Light, Regular, SemiBold and Bold, made from its variable font) from
+https://github.com/hafontia/Assistant, which is based on Source Sans (https://github.com/adobe-fonts/source-sans-pro).
+Copyright 2020 The Assistant Project Authors; copyright 2010 The Source Sans Pro Authors. It is licensed under the SIL
+Open Font License 1.1; the license text is in `assets/fonts/Assistant-LICENSE.txt`.
+
+## Nunito (font, SIL Open Font License 1.1)
+EasyBoard includes the Bold weight of the Nunito font (for the page titles) from https://github.com/googlefonts/nunito,
+licensed under the SIL Open Font License 1.1; the license text is in `assets/fonts/Nunito-LICENSE.txt`.

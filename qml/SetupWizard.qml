@@ -108,7 +108,7 @@ Item {
                 wrapMode: Text.Wrap
                 horizontalAlignment: Text.AlignHCenter
                 opacity: 0.55
-                font.pixelSize: 12
+                font.pixelSize: 13
                 textFormat: Text.StyledText
                 linkColor: palette.highlight
                 onLinkActivated: function (l) { Qt.openUrlExternally(l) }

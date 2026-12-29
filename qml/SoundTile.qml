@@ -154,13 +154,16 @@ Item {
             }
             // the glyph of a sound without a picture: the theme's text glyph or picture, else ♪
             readonly property real glyphOpacity: tile.themeTiles && tile.themeTiles.glyphOpacity >= 0 ? tile.themeTiles.glyphOpacity : 0.35
-            readonly property real glyphSize: tile.themeTiles && tile.themeTiles.glyphSize > 0 ? tile.themeTiles.glyphSize : 56
+            // centered above the 52 px name strip
+            readonly property real glyphShift: tile.cover ? -26 : 0
+            readonly property real glyphSize: tile.themeTiles && tile.themeTiles.glyphSize > 0 ? tile.themeTiles.glyphSize : 64
             // a theme's own (maybe animated) glyph: <replace part="tileGlyph">
             readonly property bool sbx: !!(Window.window && Window.window.sandboxedParts)
             readonly property string glyphPart: Window.window && Window.window.part ? Window.window.part("tileGlyph") : ""
             Loader {
                 id: glyphPartLoader
                 anchors.centerIn: parent
+                anchors.verticalCenterOffset: pic.glyphShift
                 width: pic.glyphSize
                 height: pic.glyphSize
                 active: !rimg.ready && pic.glyphPart !== "" && !pic.sbx
@@ -170,14 +173,16 @@ Item {
             }
             SandboxPart {
                 anchors.centerIn: parent
+                anchors.verticalCenterOffset: pic.glyphShift
                 width: pic.glyphSize
                 height: pic.glyphSize
                 active: !rimg.ready && pic.glyphPart !== "" && pic.sbx
                 source: pic.glyphPart
                 values: ({ color: tile.textColor, playing: tile.isPlaying })
             }
-            EbText { 
+            EbText {
                 anchors.centerIn: parent
+                anchors.verticalCenterOffset: pic.glyphShift
                 visible: !rimg.ready && pic.glyphPart === "" && !(tile.themeTiles && tile.themeTiles.glyphUrl !== "")
                 text: tile.themeTiles && tile.themeTiles.glyph !== "" ? tile.themeTiles.glyph : "♪"
                 font.pixelSize: pic.glyphSize
@@ -186,6 +191,7 @@ Item {
             }
             Image {
                 anchors.centerIn: parent
+                anchors.verticalCenterOffset: pic.glyphShift
                 visible: !rimg.ready && pic.glyphPart === "" && tile.themeTiles !== null && tile.themeTiles.glyphUrl !== ""
                 source: visible ? tile.themeTiles.glyphUrl : ""
                 width: pic.glyphSize
@@ -245,7 +251,7 @@ Item {
                 anchors.margins: tile.cover ? 10 : 6
                 height: 20; radius: 10; width: idText.implicitWidth + 12
                 color: tile.style.chip || Qt.rgba(0, 0, 0, 0.6)
-                EbText { id: idText; anchors.centerIn: parent; text: tile.sid; color: "white"; font.pixelSize: 11 }
+                EbText { id: idText; anchors.centerIn: parent; text: tile.sid; color: "white"; font.pixelSize: 12 }
             }
             // Loop + hotkey chips (bottom-left; in the new look next to the ID, at the top)
             Row {
@@ -267,7 +273,7 @@ Item {
                     color: tile.style.chip || Qt.rgba(0, 0, 0, 0.6)
                     EbText { id: hkText; anchors.fill: parent; anchors.leftMargin: 6; anchors.rightMargin: 6
                            verticalAlignment: Text.AlignVCenter; text: Window.window ? Window.window.prettyHotkey(tile.hotkey) : tile.hotkey; color: "white"
-                           font.pixelSize: 11; elide: Text.ElideRight }
+                           font.pixelSize: 12; elide: Text.ElideRight }
                 }
             }
         }
@@ -377,7 +383,7 @@ Item {
                     x: 7
                     text: tile.name
                     color: tile.textColor
-                    font.pixelSize: 15
+                    font.pixelSize: 16
                     font.weight: Font.DemiBold
                     horizontalAlignment: Text.AlignHCenter
                     wrapMode: Text.Wrap
@@ -473,7 +479,7 @@ Item {
                 visible: tile.selected
                 text: "✓"
                 color: palette.highlightedText
-                font.pixelSize: 15
+                font.pixelSize: 16
                 font.bold: true
             }
             MouseArea {

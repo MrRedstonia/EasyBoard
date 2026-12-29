@@ -115,7 +115,7 @@ EbButton {
                             text: row.modelData.name
                             elide: Text.ElideRight
                             color: palette.windowText
-                            font.pixelSize: 13
+                            font.pixelSize: 14
                         }
                         MouseArea {
                             id: rowMouse

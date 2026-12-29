@@ -41,7 +41,7 @@ Item {
             anchors.centerIn: parent
             visible: parent.source === ""
             text: parent.name.length > 0 ? parent.name.charAt(0).toUpperCase() : "?"
-            font.pixelSize: 15
+            font.pixelSize: 16
             font.weight: Font.DemiBold
             opacity: 0.7
         }
@@ -88,7 +88,7 @@ Item {
         spacing: 14
 
         Item { Layout.preferredHeight: Window.window && Window.window.newLayout ? 2 : 14 }
-        EbLabel { text: qsTr("App routing"); font.pixelSize: Window.window && Window.window.newLayout ? 34 : 30; font.weight: Window.window ? Window.window.titleWeight : Font.Medium }
+        EbLabel { text: qsTr("App routing"); font.pixelSize: Window.window && Window.window.newLayout ? 34 : 30; font.family: Window.window ? Window.window.titleFamily : Qt.application.font.family; font.weight: Window.window ? Window.window.titleWeight : Font.Medium }
 
         Rectangle {
             id: box
@@ -114,7 +114,7 @@ Item {
                         Layout.fillWidth: true
                         wrapMode: Text.Wrap
                         opacity: 0.6
-                        font.pixelSize: 12
+                        font.pixelSize: 13
                         text: !root.supported
                             ? (Qt.platform.os === "osx" ? qsTr("App routing needs macOS 14.2 or newer.")
                                                         : qsTr("App routing needs Windows 10 version 2004 or newer."))
@@ -192,7 +192,7 @@ Item {
                                                     elide: Text.ElideRight
                                                     opacity: prow.modelData.added ? 0.5 : 1
                                                 }
-                                                EbLabel { visible: prow.modelData.added; text: qsTr("Added"); opacity: 0.5; font.pixelSize: 12 }
+                                                EbLabel { visible: prow.modelData.added; text: qsTr("Added"); opacity: 0.5; font.pixelSize: 13 }
                                             }
                                             MouseArea {
                                                 id: prowMouse

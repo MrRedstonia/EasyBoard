@@ -107,9 +107,9 @@ Item {
         for (var i = 0; i < inputList.length; i++)
             if (inputList[i].id === s.input) inputBox.currentIndex = i
         virtualBox.currentIndex = virtualList.indexOf(s.virtualDevice)
-        localSlider.value = s.volumeLocal
-        virtualSlider.value = s.volumeVirtual
-        micSlider.value = s.volumeMic
+        localSlider.value = Math.round(s.volumeLocal * 100) / 100
+        virtualSlider.value = Math.round(s.volumeVirtual * 100) / 100
+        micSlider.value = Math.round(s.volumeMic * 100) / 100
         stopHk.value = s.hotkeyStopAll
         loopHk.value = s.hotkeyLoopAll
         mutePersonalHk.value = s.hotkeyMutePersonal
@@ -198,9 +198,18 @@ Item {
     }
 
     // ---- release notes (Markdown from GitHub, or the copy shipped with the app)
+    function showNotes() { notesPopup.show(root.backend.releaseNotes()) }
     Popup {
         id: notesPopup
         property string notes: ""
+        property string heading: ""
+        // the first heading ("## EasyBoard 0.3.2") goes into the title
+        function show(raw) {
+            var m = /^\s*#{1,3}[ \t]+(.+?)[ \t]*(\r?\n|$)/.exec(raw)
+            if (m) { heading = m[1]; notes = raw.substring(m[0].length).replace(/^\s+/, "") }
+            else { heading = ""; notes = raw }
+            open()
+        }
         parent: Overlay.overlay
         anchors.centerIn: parent
         width: Math.min(680, parent ? parent.width - 80 : 680)
@@ -214,8 +223,30 @@ Item {
             spacing: 12
             RowLayout {
                 Layout.fillWidth: true
-                EbLabel { text: qsTr("Release notes"); font.pixelSize: 20; font.weight: Font.DemiBold; Layout.fillWidth: true }
-                EbButton { text: qsTr("Close"); implicitHeight: 34; onClicked: notesPopup.close() }
+                EbLabel {
+                    text: notesPopup.heading !== "" ? qsTr("Release Notes") + " · " + notesPopup.heading : qsTr("Release Notes")
+                    font.pixelSize: 20
+                    font.weight: Font.DemiBold
+                    elide: Text.ElideRight
+                    Layout.fillWidth: true
+                }
+                Item {
+                    id: notesClose
+                    Layout.preferredWidth: 34
+                    Layout.preferredHeight: 34
+                    Rectangle {
+                        anchors.fill: parent
+                        radius: 8
+                        color: root.ink(notesCloseMouse.pressed ? 0.16 : 0.1)
+                        opacity: notesCloseMouse.containsMouse ? 1 : 0
+                        Behavior on opacity { NumberAnimation { duration: 90 } }
+                    }
+                    Rectangle { anchors.centerIn: parent; width: 14; height: 1.5; rotation: 45; color: palette.windowText }
+                    Rectangle { anchors.centerIn: parent; width: 14; height: 1.5; rotation: -45; color: palette.windowText }
+                    MouseArea { id: notesCloseMouse; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: notesPopup.close() }
+                    Accessible.role: Accessible.Button
+                    Accessible.name: qsTr("Close")
+                }
             }
             Item {
                 Layout.fillWidth: true
@@ -255,9 +286,9 @@ Item {
         if (!backend) return
         var s = JSON.parse(backend.settings())
         loading = true
-        localSlider.value = s.volumeLocal
-        virtualSlider.value = s.volumeVirtual
-        micSlider.value = s.volumeMic
+        localSlider.value = Math.round(s.volumeLocal * 100) / 100
+        virtualSlider.value = Math.round(s.volumeVirtual * 100) / 100
+        micSlider.value = Math.round(s.volumeMic * 100) / 100
         loading = false
     }
 
@@ -292,50 +323,52 @@ Item {
         ColumnLayout {
             id: col
             x: (Window.window ? Window.window.pageLeft : 32)
-            width: Math.min(scroll.availableWidth - (Window.window ? Window.window.pageLeft + Window.window.pageRight : 64), 620)
+            width: Math.min(scroll.availableWidth - (Window.window ? Window.window.pageLeft + Window.window.pageRight : 64), 500)
             spacing: 14
 
             Item { Layout.preferredHeight: Window.window && Window.window.newLayout ? 2 : 14 }
 
-            EbLabel { text: qsTr("Settings"); font.pixelSize: Window.window && Window.window.newLayout ? 34 : 30; font.weight: Window.window ? Window.window.titleWeight : Font.Medium }
+            EbLabel { text: qsTr("Settings"); font.pixelSize: Window.window && Window.window.newLayout ? 34 : 30; font.family: Window.window ? Window.window.titleFamily : Qt.application.font.family; font.weight: Window.window ? Window.window.titleWeight : Font.Medium }
 
             // -------- volumes
-            EbLabel { text: qsTr("Volumes"); font.pixelSize: 17; font.weight: Font.DemiBold; Layout.topMargin: 8 }
+            EbLabel { text: qsTr("Volumes"); font.pixelSize: 20; font.weight: Font.DemiBold; Layout.topMargin: 8 }
 
             RowLayout {
                 Layout.fillWidth: true
-                EbLabel { text: qsTr("Personal volume"); Layout.preferredWidth: 210 }
-                EbSlider { id: localSlider; Layout.fillWidth: true; enabled: !root.muted[0]; from: 0; to: 1.5; value: 1; onMoved: root.apply() }
+                EbLabel { text: qsTr("Personal volume"); Layout.preferredWidth: 180; font.pixelSize: 15 }
+                EbSlider { id: localSlider; Layout.fillWidth: true; stepSize: 0.01; snapMode: Slider.SnapAlways; enabled: !root.muted[0]; from: 0; to: 1.5; value: 1; onMoved: root.apply() }
                 MuteButton { which: 0 }
-                EbLabel { text: Math.round(localSlider.value * 100) + "%"; opacity: root.muted[0] ? 0.4 : 1; Layout.preferredWidth: 40; horizontalAlignment: Text.AlignRight }
+                EbLabel { text: Math.round(localSlider.value * 100) + "%"; color: Math.round(localSlider.value * 100) > 100 ? "#e5484d" : palette.windowText; opacity: root.muted[0] ? 0.4 : 1; Layout.preferredWidth: 40; horizontalAlignment: Text.AlignRight }
             }
             RowLayout {
                 Layout.fillWidth: true
                 EbLabel { 
                     text: Qt.platform.os === "linux" ? qsTr("EasyBoard Sink volume") : qsTr("Soundboard volume")
-                    Layout.preferredWidth: 210
+                    Layout.preferredWidth: 180; font.pixelSize: 15
                 }
-                EbSlider { id: virtualSlider; Layout.fillWidth: true; enabled: !root.muted[1]; from: 0; to: 1.5; value: 1; onMoved: root.apply() }
+                EbSlider { id: virtualSlider; Layout.fillWidth: true; stepSize: 0.01; snapMode: Slider.SnapAlways; enabled: !root.muted[1]; from: 0; to: 1.5; value: 1; onMoved: root.apply() }
                 MuteButton { which: 1 }
-                EbLabel { text: Math.round(virtualSlider.value * 100) + "%"; opacity: root.muted[1] ? 0.4 : 1; Layout.preferredWidth: 40; horizontalAlignment: Text.AlignRight }
+                EbLabel { text: Math.round(virtualSlider.value * 100) + "%"; color: Math.round(virtualSlider.value * 100) > 100 ? "#e5484d" : palette.windowText; opacity: root.muted[1] ? 0.4 : 1; Layout.preferredWidth: 40; horizontalAlignment: Text.AlignRight }
             }
             RowLayout {
                 Layout.fillWidth: true
                 visible: inputBox.currentIndex > 0
-                EbLabel { text: root.needsVirtual ? qsTr("Microphone volume") : qsTr("EasyBoard Mic volume"); Layout.preferredWidth: 210 }
+                EbLabel { text: root.needsVirtual ? qsTr("Microphone volume") : qsTr("EasyBoard Mic volume"); Layout.preferredWidth: 180; font.pixelSize: 15 }
                 EbSlider {
                     id: micSlider
                     Layout.fillWidth: true
+                    stepSize: 0.01
+                    snapMode: Slider.SnapAlways
                     enabled: !root.muted[2]
                     from: 0; to: 1.5; value: 1
                     onMoved: { if (!root.loading && root.backend) root.backend.setMicVolume(value) }
                 }
                 MuteButton { which: 2 }
-                EbLabel { text: Math.round(micSlider.value * 100) + "%"; opacity: root.muted[2] ? 0.4 : 1; Layout.preferredWidth: 40; horizontalAlignment: Text.AlignRight }
+                EbLabel { text: Math.round(micSlider.value * 100) + "%"; color: Math.round(micSlider.value * 100) > 100 ? "#e5484d" : palette.windowText; opacity: root.muted[2] ? 0.4 : 1; Layout.preferredWidth: 40; horizontalAlignment: Text.AlignRight }
             }
 
             // -------- devices
-            EbLabel { text: qsTr("Microphone"); font.pixelSize: 17; font.weight: Font.DemiBold; Layout.topMargin: 16 }
+            EbLabel { text: qsTr("Microphone"); font.pixelSize: 20; font.weight: Font.DemiBold; Layout.topMargin: 16 }
             EbCombo {
                 id: inputBox
                 Layout.fillWidth: true
@@ -349,14 +382,14 @@ Item {
                 Layout.fillWidth: true
                 wrapMode: Text.Wrap
                 opacity: 0.6
-                font.pixelSize: 12
+                font.pixelSize: 13
                 text: Qt.platform.os === "windows"
                     ? qsTr("Remember to choose \"CABLE Output (VB-Audio Virtual Cable)\" as your microphone in apps or as the system default")
                     : qsTr("Remember to choose \"VB-Cable\" as your microphone in apps or as the system default")
             }
 
             // Only shown when the virtual cable (VB-Cable) was not found automatically.
-            EbLabel { text: qsTr("Virtual cable output"); font.pixelSize: 17; font.weight: Font.DemiBold; visible: root.askVirtual; Layout.topMargin: 16 }
+            EbLabel { text: qsTr("Virtual cable output"); font.pixelSize: 20; font.weight: Font.DemiBold; visible: root.askVirtual; Layout.topMargin: 16 }
             EbCombo {
                 id: virtualBox
                 visible: root.askVirtual
@@ -370,7 +403,7 @@ Item {
                 Layout.fillWidth: true
                 wrapMode: Text.Wrap
                 opacity: 0.6
-                font.pixelSize: 12
+                font.pixelSize: 13
                 textFormat: Text.StyledText
                 linkColor: palette.highlight
                 onLinkActivated: function (l) { Qt.openUrlExternally(l) }
@@ -380,7 +413,7 @@ Item {
             }
 
             // -------- behavior
-            EbLabel { text: qsTr("Behavior"); font.pixelSize: 17; font.weight: Font.DemiBold; Layout.topMargin: 16 }
+            EbLabel { text: qsTr("Behavior"); font.pixelSize: 20; font.weight: Font.DemiBold; Layout.topMargin: 16 }
             EbSwitch {
                 id: launchBox
                 text: qsTr("Launch on startup")
@@ -400,41 +433,41 @@ Item {
             }
 
             // -------- hotkeys
-            EbLabel { text: qsTr("Hotkeys"); font.pixelSize: 17; font.weight: Font.DemiBold; Layout.topMargin: 16 }
+            EbLabel { text: qsTr("Hotkeys"); font.pixelSize: 20; font.weight: Font.DemiBold; Layout.topMargin: 16 }
             RowLayout {
                 Layout.fillWidth: true
-                EbLabel { text: qsTr("Stop all sounds"); Layout.preferredWidth: 210 }
+                EbLabel { text: qsTr("Stop all sounds"); Layout.preferredWidth: 180; font.pixelSize: 15 }
                 EbHotkey { id: stopHk; Layout.fillWidth: true; onEdited: root.applyHotkeys() }
             }
             RowLayout {
                 Layout.fillWidth: true
-                EbLabel { text: qsTr("Loop all sounds"); Layout.preferredWidth: 210 }
+                EbLabel { text: qsTr("Loop all sounds"); Layout.preferredWidth: 180; font.pixelSize: 15 }
                 EbHotkey { id: loopHk; Layout.fillWidth: true; onEdited: root.applyHotkeys() }
             }
             RowLayout {
                 Layout.fillWidth: true
-                EbLabel { text: qsTr("Mute Personal volume"); Layout.preferredWidth: 210 }
+                EbLabel { text: qsTr("Mute Personal volume"); Layout.preferredWidth: 180; font.pixelSize: 15 }
                 EbHotkey { id: mutePersonalHk; Layout.fillWidth: true; onEdited: root.applyHotkeys() }
             }
             RowLayout {
                 Layout.fillWidth: true
-                EbLabel { text: Qt.platform.os === "linux" ? qsTr("Mute EasyBoard Sink") : qsTr("Mute Soundboard volume"); Layout.preferredWidth: 210 }
+                EbLabel { text: Qt.platform.os === "linux" ? qsTr("Mute EasyBoard Sink") : qsTr("Mute Soundboard volume"); Layout.preferredWidth: 180; font.pixelSize: 15 }
                 EbHotkey { id: muteSinkHk; Layout.fillWidth: true; onEdited: root.applyHotkeys() }
             }
             RowLayout {
                 Layout.fillWidth: true
-                EbLabel { text: root.needsVirtual ? qsTr("Mute Microphone volume") : qsTr("Mute EasyBoard Mic"); Layout.preferredWidth: 210 }
+                EbLabel { text: root.needsVirtual ? qsTr("Mute Microphone volume") : qsTr("Mute EasyBoard Mic"); Layout.preferredWidth: 180; font.pixelSize: 15 }
                 EbHotkey { id: muteMicHk; Layout.fillWidth: true; onEdited: root.applyHotkeys() }
             }
 
             // -------- appearance
-            EbLabel { text: qsTr("Appearance"); font.pixelSize: 17; font.weight: Font.DemiBold; Layout.topMargin: 16 }
+            EbLabel { text: qsTr("Appearance"); font.pixelSize: 20; font.weight: Font.DemiBold; Layout.topMargin: 16 }
             EbLabel { 
                 visible: root.themed
                 Layout.fillWidth: true
                 wrapMode: Text.Wrap
                 opacity: 0.6
-                font.pixelSize: 12
+                font.pixelSize: 13
                 text: root.themed ? qsTr("The theme \"%1\" is in use, so the theme, accent tint and background picture options are turned off. Choose \"Default\" on the Themes page to use them.").arg(Window.window.theme.name) : ""
             }
             EbSwitch {
@@ -582,7 +615,7 @@ Item {
                             Layout.preferredWidth: 1          // equal thirds
                             Layout.fillHeight: true
                             wrap: true
-                            font.pixelSize: 12
+                            font.pixelSize: 13
                             leftPadding: 6
                             rightPadding: 6
                             text: modelData.text
@@ -622,7 +655,7 @@ Item {
             }
 
             // -------- updates
-            EbLabel { text: qsTr("Updates"); font.pixelSize: 17; font.weight: Font.DemiBold; Layout.topMargin: 16 }
+            EbLabel { text: qsTr("Updates"); font.pixelSize: 20; font.weight: Font.DemiBold; Layout.topMargin: 16 }
             EbSwitch {
                 id: updBox
                 text: qsTr("Check for updates on startup")
@@ -647,7 +680,7 @@ Item {
             }
 
             // -------- about
-            EbLabel { text: qsTr("About"); font.pixelSize: 17; font.weight: Font.DemiBold; Layout.topMargin: 16 }
+            EbLabel { text: qsTr("About"); font.pixelSize: 20; font.weight: Font.DemiBold; Layout.topMargin: 16 }
             EbLabel { 
                 Layout.fillWidth: true
                 wrapMode: Text.Wrap
@@ -663,7 +696,7 @@ Item {
                 readonly property string linkCss: "style=\"color:" + String(palette.highlight) + "\""
                 text: "<a " + linkCss + " href=\"https://github.com/MrRedstonia/EasyBoard\">GitHub</a> · <a " + linkCss + " href=\"notes:\">" + qsTr("Release notes") + "</a>"
                 onLinkActivated: function (link) {
-                    if (link === "notes:") { notesPopup.notes = root.backend.releaseNotes(); notesPopup.open() }
+                    if (link === "notes:") { notesPopup.show(root.backend.releaseNotes()) }
                     else Qt.openUrlExternally(link)
                 }
                 HoverHandler { cursorShape: repoLink.hoveredLink !== "" ? Qt.PointingHandCursor : Qt.ArrowCursor }

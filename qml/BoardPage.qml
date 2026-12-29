@@ -305,7 +305,7 @@ Item {
             Layout.column: Window.window && Window.window.orderIndex ? Window.window.orderIndex("boardHeader", "title", root.headerOrder) : root.headerOrder.indexOf("title")
             text: qsTr("Soundboard")
             font.pixelSize: Window.window && !Window.window.newLayout ? 30 : 34
-            font.weight: Window.window ? Window.window.titleWeight : Font.Medium
+            font.family: Window.window ? Window.window.titleFamily : Qt.application.font.family; font.weight: Window.window ? Window.window.titleWeight : Font.Medium
             elide: Text.ElideRight
             Layout.fillWidth: true
             Layout.minimumWidth: 0
@@ -363,7 +363,7 @@ Item {
                 EbText { 
                     text: qsTr("Colors")
                     color: palette.windowText
-                    font.pixelSize: 14
+                    font.pixelSize: 15
                     anchors.verticalCenter: parent.verticalCenter
                 }
                 // one filled dot per hidden color (themes that don't use the colored outline)
@@ -533,7 +533,7 @@ Item {
                                     x: 28; anchors.verticalCenter: parent.verticalCenter
                                     text: root.colorNames[row.index] || row.modelData
                                     color: palette.windowText
-                                    font.pixelSize: 12
+                                    font.pixelSize: 13
                                     opacity: row.shown ? 1 : 0.45
                                 }
                                 EbText { 
@@ -541,7 +541,7 @@ Item {
                                     anchors.verticalCenter: parent.verticalCenter
                                     text: row.shown ? "✓" : ""
                                     color: Window.window && Window.window.surfaceOn ? palette.windowText : palette.highlight   // (a glass theme's accent is white)
-                                    font.pixelSize: 13
+                                    font.pixelSize: 14
                                 }
                                 MouseArea {
                                     id: rowMouse
@@ -598,7 +598,7 @@ Item {
                 anchors.verticalCenter: parent.verticalCenter
                 text: qsTr("Sort: %1").arg(root.sortLabels[sortBox.currentIndex]) + (sortBox.sorted ? (root.reverseOn ? " ↓" : " ↑") : "")
                 color: palette.windowText
-                font.pixelSize: 14
+                font.pixelSize: 15
                 elide: Text.ElideRight
             }
             EbText {
@@ -647,7 +647,7 @@ Item {
                             x: 10; anchors.verticalCenter: parent.verticalCenter
                             text: qsTr("Reverse order")
                             color: palette.windowText
-                            font.pixelSize: 13
+                            font.pixelSize: 14
                         }
                         EbSwitch {
                             id: revSwitch
@@ -689,14 +689,14 @@ Item {
                                 x: 10; anchors.verticalCenter: parent.verticalCenter
                                 text: srow.modelData
                                 color: palette.windowText
-                                font.pixelSize: 13
+                                font.pixelSize: 14
                             }
                             EbText {
                                 anchors.right: parent.right; anchors.rightMargin: 10
                                 anchors.verticalCenter: parent.verticalCenter
                                 text: srow.index === sortBox.currentIndex ? "✓" : ""
                                 color: Window.window && Window.window.surfaceOn ? palette.windowText : palette.highlight
-                                font.pixelSize: 13
+                                font.pixelSize: 14
                             }
                             MouseArea {
                                 id: smouse
@@ -751,7 +751,7 @@ Item {
                 anchors.verticalCenter: parent.verticalCenter
                 anchors.left: parent.left
                 anchors.leftMargin: 9
-                font.pixelSize: 13
+                font.pixelSize: 14
                 color: entry.danger ? "#e5484d" : palette.windowText
             }
             MouseArea {
@@ -951,7 +951,7 @@ Item {
         visible: searchField.text.trim() !== "" && soundsModel.count <= 1
         text: qsTr("No sounds match “%1”").arg(searchField.text.trim())
         opacity: 0.55
-        font.pixelSize: 15
+        font.pixelSize: 16
     }
 
     // ----- bulk actions (visible while something is selected)
@@ -1026,7 +1026,7 @@ Item {
                                     x: 28; anchors.verticalCenter: parent.verticalCenter
                                     text: root.colorNames[pick.index] || pick.modelData
                                     color: palette.windowText
-                                    font.pixelSize: 12
+                                    font.pixelSize: 13
                                 }
                                 EbText { 
                                     anchors.right: parent.right; anchors.rightMargin: 8
@@ -1034,7 +1034,7 @@ Item {
                                     visible: bulkColorPopup.visible && root.sounds && root.selCount > 0 && root.selectionColor() === pick.modelData.toLowerCase()
                                     text: "\u2713"
                                     color: palette.highlight
-                                    font.pixelSize: 13
+                                    font.pixelSize: 14
                                 }
                                 MouseArea {
                                     id: pickMouse
@@ -1128,7 +1128,7 @@ Item {
                     EbText { 
                         anchors.horizontalCenter: parent.horizontalCenter
                         text: qsTr("Add sound")
-                        font.pixelSize: 14
+                        font.pixelSize: 15
                         color: palette.windowText
                         opacity: 0.6
                     }

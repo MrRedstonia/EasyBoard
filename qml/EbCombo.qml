@@ -19,7 +19,7 @@ ComboBox {
     property real cornerRadius: -1      // >= 0: this radius instead of the theme's
     property real popupWidth: 0         // a menu wider than the drop-down itself (it ends at the drop-down's right edge)
     implicitHeight: 42
-    font.pixelSize: 14
+    font.pixelSize: 15
     hoverEnabled: true
     // menus fade in and out (<controls menuAnimation="true">); read here, Transitions can't see the window
     readonly property bool menuAnim: !!(Window.window && Window.window.menuAnimation)

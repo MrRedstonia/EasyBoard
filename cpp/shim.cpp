@@ -3,6 +3,7 @@
 #include <malloc.h>
 #endif
 #include <QApplication>
+#include <QFontDatabase>
 #include <QGuiApplication>
 #include <QIcon>
 #include <QTimer>
@@ -163,6 +164,32 @@ extern "C" void easyboard_quit_app() {
 
 extern "C" void easyboard_set_window_icon(const char *path) {
     QGuiApplication::setWindowIcon(QIcon(QString::fromUtf8(path)));
+}
+
+// Registers a font from the bytes of its file.
+extern "C" void easyboard_add_font(const unsigned char *data, unsigned long len) {
+    QFontDatabase::addApplicationFontFromData(QByteArray(reinterpret_cast<const char *>(data), qsizetype(len)));
+}
+
+// The system's window title font as "family|point size|weight|pixel size".
+extern "C" int easyboard_title_font(char *buf, int cap) {
+    const QFont f = QFontDatabase::systemFont(QFontDatabase::TitleFont);
+    const QByteArray b = QStringLiteral("%1|%2|%3|%4").arg(f.family()).arg(f.pointSizeF()).arg(int(f.weight())).arg(f.pixelSize()).toUtf8();
+    const int n = qMin(int(b.size()), cap - 1);
+    memcpy(buf, b.constData(), size_t(n));
+    buf[n] = 0;
+    return n;
+}
+
+// Sets the font of all text: the system size plus 1 px, since the bundled font runs small.
+extern "C" void easyboard_set_app_font(const char *family) {
+    QFont f = QGuiApplication::font();
+    f.setFamily(QString::fromUtf8(family));
+    if (f.pointSizeF() > 0)
+        f.setPointSizeF(f.pointSizeF() + 0.75);
+    else if (f.pixelSize() > 0)
+        f.setPixelSize(f.pixelSize() + 1);
+    QGuiApplication::setFont(f);
 }
 
 extern "C" void easyboard_set_window_icon_data(const unsigned char *data, unsigned long len) {

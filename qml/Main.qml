@@ -27,12 +27,14 @@ ApplicationWindow {
             var w = backend.screenshotShow()
             if (w === "add") { win.page = "board"; editor.openNew() }
             else if (w === "hide") win.hide()
+            else if (w === "notes") { win.page = "settings"; notesShot.start() }
             else if (w === "sort") { win.page = "board"; board.openSortMenu() }
             else if (w === "edit" && win.sounds.length > 0) { win.page = "board"; editor.openEdit({ id: win.sounds[1].id, path: win.sounds[1].path, image: win.sounds[1].image, hotkey: win.sounds[1].hotkey, color: win.sounds[1].color, name: win.sounds[1].name, volume: win.sounds[1].volume, "loop": win.sounds[1]["loop"] }) }
             else if (w.indexOf("theme:") === 0) { backend.setTheme(w.substring(6)); win.loadTheme() }
             else if (w !== "") win.page = w
         }
     }
+    Timer { id: notesShot; interval: 700; onTriggered: if (settingsLoader.item) settingsLoader.item.showNotes() }
     // Ctrl+F: to the Soundboard (from any page) and into its search field
     Shortcut {
         sequences: [StandardKey.Find]
@@ -194,7 +196,9 @@ ApplicationWindow {
     readonly property bool glyphBoardButtons: !themed || theme.layout.boardButtonStyle === "glyph"
     readonly property bool borderHiddenColors: !themed || theme.controls.hiddenColors === "border"
     readonly property bool dashedAdd: !themed || theme.tiles.addStyle === "dashed"
-    readonly property int titleWeight: themed ? (theme.font.titleWeight > 0 ? theme.font.titleWeight : Font.Light) : Font.DemiBold
+    // Page titles: Nunito in the default look, the theme's font otherwise
+    readonly property string titleFamily: themed ? font.family : "Nunito"
+    readonly property int titleWeight: themed ? (theme.font.titleWeight > 0 ? theme.font.titleWeight : Font.Light) : Font.Bold
     // Loop / Stop sit on the right in the new design, on the left in a theme
     readonly property var boardButtonOrder: !newLayout ? ["loop", "stop", "hear", "|"] : ["|", "hear", "loop", "stop"]
     // false for elements the theme hides with <hide element="..."/>
@@ -223,7 +227,7 @@ ApplicationWindow {
     // the sidebar / dock page names (<sidebar font fontFile fontSize fontWeight>)
     FontLoader { id: sideFont; source: win.themed && win.theme.sidebar.fontFile !== "" ? win.theme.sidebar.fontFile : "" }
     readonly property font sidebarFont: {
-        var f = { family: win.font.family, pixelSize: 14 }
+        var f = { family: win.font.family, pixelSize: 15 }
         if (themed) {
             if (theme.sidebar.fontFile !== "" && sideFont.status === FontLoader.Ready) f.family = sideFont.name
             else if (theme.sidebar.font !== "") f.family = theme.sidebar.font
@@ -234,7 +238,7 @@ ApplicationWindow {
     }
     // the names under the dock's icons: small, medium weight (like iOS's tab bar)
     readonly property font dockFont: {
-        var f = { family: sidebarFont.family, pixelSize: themed && theme.sidebar.fontSize > 0 ? theme.sidebar.fontSize : 12, weight: themed && theme.sidebar.fontWeight > 0 ? theme.sidebar.fontWeight : Font.DemiBold }
+        var f = { family: sidebarFont.family, pixelSize: themed && theme.sidebar.fontSize > 0 ? theme.sidebar.fontSize : 13, weight: themed && theme.sidebar.fontWeight > 0 ? theme.sidebar.fontWeight : Font.DemiBold }
         return Qt.font(f)
     }
     // without a theme (or a theme without <font>) the system font stays exactly as it is
@@ -290,11 +294,11 @@ ApplicationWindow {
     palette.toolTipBase: themeColor("tooltip", isDark ? "#242424" : "#ffffff")
     palette.toolTipText: themeColor("text", isDark ? "#ffffff" : "#1b1b1b")
     palette.placeholderText: isDark ? Qt.rgba(1, 1, 1, 0.43) : Qt.rgba(0, 0, 0, 0.47)
-    // softly rounded window corners (a theme can change or remove them: <layout windowRadius="0"/>), not
-    // while maximized; the window itself is then see-through outside the corners
+    // Rounded window corners (a theme can change them: <layout windowRadius="0"/>), none while maximized. The window
+    // is always see-through, since that can't change after creation; the background below paints the whole window.
     readonly property real windowRadius: visibility === Window.Maximized || visibility === Window.FullScreen ? 0
                                          : themed && theme.layout.windowRadius >= 0 ? theme.layout.windowRadius : 12
-    color: windowRadius > 0 || wantsBlur ? "transparent" : themeColor("background", palette.window)
+    color: "transparent"
 
     // <window blur="true"> in theme.xml: the system blurs what is behind the window (where it can), and the
     // window's own background turns see-through (theme.window.opacity). `windowBlurActive` says whether the
@@ -308,8 +312,13 @@ ApplicationWindow {
         var active = backend.windowBlur(wantsBlur, Math.round(windowRadius)) && wantsBlur
         if (windowBlurActive !== active) windowBlurActive = active
     }
+    // no system title bar means no system shadow: ask for one (not when maximized)
+    function applyShadow() {
+        if (!visible || stateWait) return
+        backend.windowShadow(windowRadius > 0 || visibility !== Window.Maximized && visibility !== Window.FullScreen ? Math.round(windowRadius) : -1)
+    }
     onWantsBlurChanged: Qt.callLater(applyBlur)
-    onWindowRadiusChanged: if (windowBlurActive) Qt.callLater(applyBlur)
+    onWindowRadiusChanged: { if (windowBlurActive) Qt.callLater(applyBlur); Qt.callLater(applyShadow) }
     // the window may not have its system surface yet at the first try
     Timer { interval: 400; running: win.wantsBlur && !win.windowBlurActive && win.visible; onTriggered: win.applyBlur() }
 
@@ -390,6 +399,7 @@ ApplicationWindow {
     onVisibleChanged: {
         if (visible && geometryReady) opened()
         Qt.callLater(applyBlur)
+        Qt.callLater(applyShadow)
         if (visible) {
             board.suspended = false
             if (!visited[page]) { var vv = Object.assign({}, visited); vv[page] = true; visited = vv }
@@ -447,17 +457,39 @@ ApplicationWindow {
     // a moment after it appears the remembered size and state are put back, and what the window system picked is never
     // taken for what the user chose.
     property bool settling: false
-    property bool stateApplied: false
+    // "", "maximized" or "fullscreen": the state to come back in. Applied after the window has appeared, since a window
+    // mapped already maximized or full screen gets no proper position from the window system.
+    property string wantState: savedGeometry && savedGeometry.state ? savedGeometry.state : ""
+    property int prevVisibility: Window.Hidden
+    function stateName(v) { return v === Window.FullScreen ? "fullscreen" : v === Window.Maximized ? "maximized" : "" }
+    // Until then the content is hidden (`stateWait`), so no one sees a normal window first.
+    property bool stateWait: false
     function opened() {
         settling = true
         settleTimer.restart()
-        var g = savedGeometry
-        if (g && !stateApplied) {
-            stateApplied = true
-            if (g.state === "fullscreen") visibility = Window.FullScreen
-            else if (g.state === "maximized") visibility = Window.Maximized
+        if (wantState !== "" && visibility !== Window.Maximized && visibility !== Window.FullScreen) {
+            stateWait = true
+            stateTimer.restart()
         }
     }
+    function applyWantedState() {
+        stateTimer.stop()
+        stateKick.stop()
+        if (visible && visibility === Window.Windowed) {
+            if (wantState === "fullscreen") visibility = Window.FullScreen
+            else if (wantState === "maximized") visibility = Window.Maximized
+        }
+        if (visibility === Window.Windowed) stateWait = false
+    }
+    Timer { id: stateTimer; interval: 700; onTriggered: win.applyWantedState() }
+    Timer { id: stateKick; interval: 40; onTriggered: win.applyWantedState() }
+    Connections {
+        target: win
+        enabled: win.stateWait
+        function onFrameSwapped() { if (!stateKick.running) stateKick.start() }
+    }
+    Binding { target: win.contentItem; property: "opacity"; value: win.stateWait ? 0 : 1 }
+    onStateWaitChanged: if (!stateWait) Qt.callLater(applyShadow)
     Timer { id: settleTimer; interval: 1500; onTriggered: win.settling = false }
     Timer {
         interval: 25
@@ -474,7 +506,19 @@ ApplicationWindow {
     onYChanged: geometryChanged()
     onWidthChanged: geometryChanged()
     onHeightChanged: geometryChanged()
-    onVisibilityChanged: geometryChanged()
+    onVisibilityChanged: function () {
+        geometryChanged()
+        Qt.callLater(applyShadow)
+        var v = visibility
+        if (v !== Window.Windowed && stateWait) stateWait = false
+        if (v === Window.Hidden) {
+            if (prevVisibility === Window.Windowed || prevVisibility === Window.Maximized || prevVisibility === Window.FullScreen)
+                wantState = stateName(prevVisibility)
+        } else if (prevVisibility !== Window.Hidden && (v === Window.Windowed || v === Window.Maximized || v === Window.FullScreen)) {
+            wantState = stateName(v)
+        }
+        prevVisibility = v
+    }
     Timer {
         id: geoSave
         interval: 600

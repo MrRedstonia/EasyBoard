@@ -340,7 +340,7 @@ Surfaces cost a little GPU time each; keep animated backgrounds simple.
 | `addStyle`     | `solid` (default): the "Add sound" tile has a thin solid outline; `dashed`: a thicker dashed one. |
 | `glyph`        | Text shown on a sound without a picture (default `♪`); any character or emoji. |
 | `glyphFile`    | A picture (SVG, PNG, …) to show instead of the text glyph. |
-| `glyphSize`    | Size of the glyph in pixels (default 56). |
+| `glyphSize`    | Size of the glyph in pixels (default 64). |
 | `glyphOpacity` | 0 to 1 (default 0.35). |
 | `uniform`      | `true`: every tile looks like a tile without a color (`<tilecolor name="default">`), whatever color the sound has. |
 | `surface`      | `true`: the theme's `surface` part under every tile too. |

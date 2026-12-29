@@ -60,7 +60,7 @@ ApplicationWindow {
             color: palette.windowText
             // the font and crisp text of the native Windows menus
             font.family: Qt.platform.os === "windows" ? "Segoe UI" : Qt.application.font.family
-            font.pixelSize: 12
+            font.pixelSize: 13
             renderType: Text.NativeRendering
         }
         // checkbox: an outline, filled with the accent color and a plain white tick when on

@@ -129,7 +129,7 @@ Item {
             spacing: 14
 
             Item { Layout.preferredHeight: Window.window && Window.window.newLayout ? 2 : 14 }
-            EbLabel { text: qsTr("Sound library"); font.pixelSize: Window.window && Window.window.newLayout ? 34 : 30; font.weight: Window.window ? Window.window.titleWeight : Font.Medium }
+            EbLabel { text: qsTr("Sound library"); font.pixelSize: Window.window && Window.window.newLayout ? 34 : 30; font.family: Window.window ? Window.window.titleFamily : Qt.application.font.family; font.weight: Window.window ? Window.window.titleWeight : Font.Medium }
 
             // ---- sub-tabs
             RowLayout {
@@ -238,7 +238,7 @@ Item {
                                 maximumLineCount: 3
                                 elide: Text.ElideRight
                                 verticalAlignment: Text.AlignTop
-                                font.pixelSize: 13
+                                font.pixelSize: 14
                                 color: root.ink(0.6)
                             }
                             RowLayout {
@@ -442,7 +442,7 @@ Item {
                                 maximumLineCount: 3
                                 elide: Text.ElideRight
                                 verticalAlignment: Text.AlignTop
-                                font.pixelSize: 13
+                                font.pixelSize: 14
                                 color: root.ink(0.6)
                             }
                             RowLayout {
@@ -512,14 +512,14 @@ Item {
                 }
                 EbLabel { 
                     opacity: 0.75
-                    font.pixelSize: 12
+                    font.pixelSize: 13
                     text: qsTr("Powered by ")
                 }
                 // the only clickable part: underlined, and brighter under the mouse
                 EbLabel { 
                     id: creditLink
                     opacity: creditMouse.containsMouse ? 1 : 0.85
-                    font.pixelSize: 12
+                    font.pixelSize: 13
                     font.underline: true
                     text: "Myinstants"
                     MouseArea {
@@ -534,7 +534,7 @@ Item {
                     Layout.fillWidth: true
                     elide: Text.ElideRight
                     opacity: 0.75
-                    font.pixelSize: 12
+                    font.pixelSize: 13
                     text: qsTr(". EasyBoard is not affiliated with or endorsed by MyInstants.")
                 }
             }

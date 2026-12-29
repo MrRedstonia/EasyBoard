@@ -23,7 +23,7 @@ Button {
     scale: Window.window && Window.window.controlScale ? Window.window.controlScale(control.hovered, control.down, control.width) : 1
         Behavior on scale { NumberAnimation { duration: 170; easing.type: Easing.OutCubic } }
     implicitWidth: Math.max(84, label.implicitWidth + 32)
-    font.pixelSize: 14
+    font.pixelSize: 15
     hoverEnabled: true
     focusPolicy: Qt.StrongFocus
 

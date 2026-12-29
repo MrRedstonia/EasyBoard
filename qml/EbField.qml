@@ -14,7 +14,7 @@ TextField {
     implicitHeight: 42
     leftPadding: 14
     rightPadding: showClear ? 38 : 14
-    font.pixelSize: 14
+    font.pixelSize: 15
     color: palette.windowText
     placeholderTextColor: ink(0.4)
     selectByMouse: true

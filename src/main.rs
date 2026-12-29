@@ -29,6 +29,8 @@ use cxx_qt_lib::{QQmlApplicationEngine, QUrl};
 use std::sync::atomic::Ordering;
 
 extern "C" {
+    fn easyboard_set_app_font(family: *const std::os::raw::c_char);
+    fn easyboard_add_font(data: *const u8, len: std::os::raw::c_ulong);
     fn easyboard_set_window_icon_data(data: *const u8, len: std::os::raw::c_ulong);
     fn easyboard_set_quit_on_last_window_closed(on: bool);
     fn easyboard_set_app_names();
@@ -236,6 +238,17 @@ fn main() {
             }
         });
     }
+    // Bundled fonts: Assistant for all text, Nunito Bold for page titles
+    for font in [
+        &include_bytes!("../assets/fonts/Nunito-Bold.ttf")[..],
+        &include_bytes!("../assets/fonts/Assistant-Light.ttf")[..],
+        &include_bytes!("../assets/fonts/Assistant-Regular.ttf")[..],
+        &include_bytes!("../assets/fonts/Assistant-SemiBold.ttf")[..],
+        &include_bytes!("../assets/fonts/Assistant-Bold.ttf")[..],
+    ] {
+        unsafe { easyboard_add_font(font.as_ptr(), font.len() as std::os::raw::c_ulong) };
+    }
+    unsafe { easyboard_set_app_font(c"Assistant".as_ptr()) };
     // Window icon (also used by the taskbar).
     // Loaded from the bytes compiled into the binary, so it never depends on a file path.
     let icon_bytes = ui::backend::app_icon_bytes();

@@ -172,7 +172,7 @@ Item {
             x: 12; y: nameLabel.y + 22
             width: parent.width - 24
             text: card.description
-            font.pixelSize: 12
+            font.pixelSize: 13
             opacity: 0.8
             wrapMode: Text.Wrap
             maximumLineCount: 2
@@ -183,7 +183,7 @@ Item {
             x: 12; y: descLabel.y + Math.max(descLabel.height, 2 * descMetrics.height) + 4
             width: parent.width - 24
             text: (card.author !== "" ? qsTr("by %1").arg(card.author) : "") + (card.version !== "" ? (card.author !== "" ? "  ·  " : "") + qsTr("v%1").arg(card.version) : "")
-            font.pixelSize: 12
+            font.pixelSize: 13
             opacity: 0.6
             elide: Text.ElideRight
         }
@@ -218,7 +218,7 @@ Item {
                 text: card.styles.reduce(function (a, v) { return v.name.length > a.length ? v.name : a }, "")
             }
             implicitHeight: 30
-            font.pixelSize: 12
+            font.pixelSize: 13
             x: swatch.x + swatch.width - width - 6
             y: swatch.y + swatch.height - height - 6
             model: card.styles.map(function (v) { return v.name })
@@ -383,7 +383,7 @@ Item {
             }
             RowLayout {
                 Layout.fillWidth: true
-                EbLabel { text: qsTr("Themes"); font.pixelSize: Window.window && Window.window.newLayout ? 34 : 30; font.weight: Window.window ? Window.window.titleWeight : Font.Medium; Layout.fillWidth: true }
+                EbLabel { text: qsTr("Themes"); font.pixelSize: Window.window && Window.window.newLayout ? 34 : 30; font.family: Window.window ? Window.window.titleFamily : Qt.application.font.family; font.weight: Window.window ? Window.window.titleWeight : Font.Medium; Layout.fillWidth: true }
             }
             RowLayout {
                 Layout.fillWidth: true
@@ -396,7 +396,7 @@ Item {
                     Layout.alignment: Qt.AlignBottom
                     wrapMode: Text.Wrap
                     opacity: 0.6
-                    font.pixelSize: 12
+                    font.pixelSize: 13
                     textFormat: Text.StyledText
                     // (a near-white accent would vanish in the glow below: then links use the text color)
                     linkColor: palette.highlight.hslLightness > 0.85 ? palette.windowText : palette.highlight
@@ -511,7 +511,7 @@ Item {
             Label {
                 Layout.fillWidth: true
                 wrapMode: Text.Wrap
-                font.pixelSize: 12
+                font.pixelSize: 13
                 opacity: 0.8
                 text: qsTr("This theme turned the sandbox off. Its code runs with the same access as EasyBoard: it can read and change your files and connect to the internet.")
             }
@@ -519,7 +519,7 @@ Item {
                 Layout.fillWidth: true
                 Layout.topMargin: 2
                 wrapMode: Text.Wrap
-                font.pixelSize: 12
+                font.pixelSize: 13
                 text: jsTip.reason !== "" ? qsTr("The author's reason: %1").arg(jsTip.reason)
                       : qsTr("The author did not say why the sandbox is off. That is usually a bad sign.")
                 color: jsTip.reason !== "" ? palette.windowText : "#e5484d"
@@ -583,7 +583,7 @@ Item {
                         Layout.fillWidth: true
                         wrapMode: Text.Wrap
                         text: qsTr("Why the sandbox is off, according to the author:")
-                        font.pixelSize: 12
+                        font.pixelSize: 13
                         opacity: 0.6
                     }
                     Label {

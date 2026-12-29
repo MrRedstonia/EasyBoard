@@ -15,10 +15,13 @@ extern "C" {
     fn easyboard_cursor_pos(x: *mut i32, y: *mut i32);
     fn easyboard_set_theme(follow: bool, dark: bool);
     fn easyboard_system_dark() -> bool;
+    fn easyboard_title_font(buf: *mut std::os::raw::c_char, cap: i32) -> i32;
     fn easyboard_clipboard_file(buf: *mut std::os::raw::c_char, cap: i32) -> i32;
     fn easyboard_clipboard_clear();
     fn easyboard_frame_height() -> i32;
     fn easyboard_window_blur(on: bool, radius: i32) -> bool;
+    fn easyboard_window_shadow(radius: i32) -> bool;
+    fn easyboard_window_menu(x: i32, y: i32) -> bool;
     fn easyboard_clear_qml_cache();
     fn easyboard_release_memory();
     fn easyboard_save_screenshot(path: *const std::os::raw::c_char) -> bool;
@@ -518,6 +521,15 @@ pub mod qobject {
         #[cxx_name = "windowBlur"]
         fn window_blur(self: &Backend, on: bool, radius: i32) -> bool;
         #[qinvokable]
+        #[cxx_name = "windowShadow"]
+        fn window_shadow(self: &Backend, radius: i32) -> bool;
+        #[qinvokable]
+        #[cxx_name = "titleFont"]
+        fn title_font(self: &Backend) -> QString;
+        #[qinvokable]
+        #[cxx_name = "windowMenu"]
+        fn window_menu(self: &Backend, x: i32, y: i32) -> bool;
+        #[qinvokable]
         #[cxx_name = "setSidebarExpanded"]
         fn set_sidebar_expanded(self: &Backend, on: bool);
         #[qinvokable]
@@ -842,6 +854,16 @@ impl qobject::Backend {
     /// True when it does, false when it can't (then the window keeps its opaque background).
     fn window_blur(&self, on: bool, radius: i32) -> bool {
         unsafe { easyboard_window_blur(on, radius) }
+    }
+
+    /// Window shadow with the given corner radius; a negative one removes it.
+    fn window_shadow(&self, radius: i32) -> bool {
+        unsafe { easyboard_window_shadow(radius) }
+    }
+
+    /// The system's window menu at (x, y); false where there is none.
+    fn window_menu(&self, x: i32, y: i32) -> bool {
+        unsafe { easyboard_window_menu(x, y) }
     }
 
     fn set_sidebar_expanded(&self, on: bool) {
@@ -1310,6 +1332,16 @@ impl qobject::Backend {
     fn clipboard_file(&self) -> QString {
         let mut buf = vec![0u8; 4096];
         let n = unsafe { easyboard_clipboard_file(buf.as_mut_ptr() as *mut std::os::raw::c_char, buf.len() as i32) };
+        if n <= 0 {
+            return QString::from("");
+        }
+        QString::from(&String::from_utf8_lossy(&buf[..n as usize]).to_string())
+    }
+
+    /// The system's font for window titles: "family|point size|weight|pixel size".
+    fn title_font(&self) -> QString {
+        let mut buf = vec![0u8; 512];
+        let n = unsafe { easyboard_title_font(buf.as_mut_ptr() as *mut std::os::raw::c_char, buf.len() as i32) };
         if n <= 0 {
             return QString::from("");
         }

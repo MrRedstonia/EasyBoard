@@ -859,7 +859,7 @@ Item {
             spacing: 14
 
             Item { Layout.preferredHeight: Window.window && Window.window.newLayout ? 2 : 14 }
-            EbLabel { text: qsTr("Sound editor"); font.pixelSize: Window.window && Window.window.newLayout ? 34 : 30; font.weight: Window.window ? Window.window.titleWeight : Font.Medium }
+            EbLabel { text: qsTr("Sound editor"); font.pixelSize: Window.window && Window.window.newLayout ? 34 : 30; font.family: Window.window ? Window.window.titleFamily : Qt.application.font.family; font.weight: Window.window ? Window.window.titleWeight : Font.Medium }
 
             // undo / redo, then the file box with "Select File" inside
             RowLayout {
@@ -931,7 +931,7 @@ Item {
                     text: root.filePath !== "" ? selectBtn.shownPath(root.filePath)
                         : root.hasFile ? qsTr("Unsaved audio") : qsTr("Drop an audio file here, or select one")
                     elide: Text.ElideLeft
-                    font.pixelSize: 14
+                    font.pixelSize: 15
                     color: palette.windowText
                     opacity: (root.filePath !== "" || root.hasFile) ? 1 : 0.4
                 }
@@ -958,7 +958,7 @@ Item {
                 EbLabel { 
                     visible: root.headFrac >= 0 && !root.recording
                     text: root.fmt(root.headFrac * root.duration)
-                    font.pixelSize: 12
+                    font.pixelSize: 13
                     opacity: 0.8
                     y: parent.height - height
                     x: Math.max(0, Math.min(parent.width - width, waveBox.pad + root.headFrac * waveBox.trackW - width / 2))
@@ -980,7 +980,7 @@ Item {
                     Rectangle { anchors.fill: parent; radius: waveBox.radius; color: "black" }
                 }
                 Layout.fillWidth: true
-                Layout.preferredHeight: 200
+                Layout.preferredHeight: 190
                 radius: 12
                 color: Window.window && Window.window.solid ? Window.window.solid(((Window.window && Window.window.tintOn) ? Window.window.tintFill(0) : root.ink(0.06))) : root.ink(0.06)
                 border.width: 1
@@ -1357,7 +1357,7 @@ Item {
                             anchors.verticalCenter: parent.verticalCenter
                             anchors.left: parent.left
                             anchors.leftMargin: 10
-                            font.pixelSize: 14
+                            font.pixelSize: 15
                             color: palette.windowText
                             opacity: entry.active ? 1 : 0.4
                         }

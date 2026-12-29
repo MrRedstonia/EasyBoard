@@ -22,6 +22,14 @@ Item {
         Rectangle { anchors.left: parent.left; anchors.right: parent.right; anchors.bottom: parent.bottom; height: parent.radius + 1; color: parent.color }
     }
 
+    readonly property font titleFont: {
+        var p = win ? win.backendRef.titleFont().split("|") : []
+        if (p.length < 4 || p[0] === "") return Qt.font({ pixelSize: 14 })
+        var f = { family: p[0], weight: parseInt(p[2]) }
+        if (parseFloat(p[1]) > 0) f.pointSize = parseFloat(p[1])
+        else f.pixelSize = parseInt(p[3])
+        return Qt.font(f)
+    }
     function ink(a) { return Qt.rgba(palette.windowText.r, palette.windowText.g, palette.windowText.b, a) }
     function toggleMaximize() { if (maximized) win.showNormal(); else win.showMaximized() }
 
@@ -36,6 +44,13 @@ Item {
         gesturePolicy: TapHandler.ReleaseWithinBounds
         onDoubleTapped: bar.toggleMaximize()
     }
+    // system window menu
+    function openMenu(x, y) { if (win) win.backendRef.windowMenu(Math.round(x), Math.round(y)) }
+    TapHandler {
+        acceptedButtons: Qt.RightButton
+        gesturePolicy: TapHandler.ReleaseWithinBounds
+        onTapped: (point) => bar.openMenu(point.position.x, point.position.y)
+    }
 
     Row {
         anchors.verticalCenter: parent.verticalCenter
@@ -48,14 +63,17 @@ Item {
             smooth: true
             // the tray icon, in the shade that shows on this bar
             source: bar.win ? bar.win.backendRef.trayIconUrl(palette.window.hslLightness >= 0.5) : ""
+            TapHandler {
+                acceptedButtons: Qt.LeftButton
+                gesturePolicy: TapHandler.ReleaseWithinBounds
+                onTapped: { var p = parent.mapToItem(bar, 0, parent.height); bar.openMenu(p.x, p.y + 2) }
+            }
         }
         EbText {
             anchors.verticalCenter: parent.verticalCenter
             text: bar.win ? bar.win.title : ""
-            font.pixelSize: 13
-            font.weight: Font.Bold
+            font: bar.titleFont
             color: palette.windowText
-            opacity: 0.85
         }
     }
 
@@ -89,28 +107,21 @@ Item {
         anchors.top: parent.top
         CaptionButton {
             onClicked: bar.win.showMinimized()
-            Rectangle { anchors.centerIn: parent; width: 11; height: 1.5; radius: 1; color: palette.windowText }
+            Rectangle { anchors.centerIn: parent; width: 11; height: 1.5; color: palette.windowText }
         }
         CaptionButton {
             onClicked: bar.toggleMaximize()
             Rectangle {
-                visible: !bar.maximized
                 anchors.centerIn: parent
-                width: 10; height: 10; radius: 2
-                color: "transparent"; border.width: 1.5; border.color: palette.windowText
-            }
-            Item {
-                visible: bar.maximized
-                anchors.fill: parent
-                Rectangle { x: 3; y: 0; width: 9; height: 9; radius: 2; color: "transparent"; border.width: 1.5; border.color: palette.windowText }
-                Rectangle { x: 0; y: 3; width: 9; height: 9; radius: 2; color: "transparent"; border.width: 1.5; border.color: palette.windowText }
+                width: 10; height: 10; radius: 0
+                color: "transparent"; border.width: 1; border.color: palette.windowText
             }
         }
         CaptionButton {
             danger: true
             onClicked: bar.win.close()
-            Rectangle { anchors.centerIn: parent; width: 14; height: 1.5; radius: 1; rotation: 45; color: palette.windowText }
-            Rectangle { anchors.centerIn: parent; width: 14; height: 1.5; radius: 1; rotation: -45; color: palette.windowText }
+            Rectangle { anchors.centerIn: parent; width: 14; height: 1.5; rotation: 45; color: palette.windowText }
+            Rectangle { anchors.centerIn: parent; width: 14; height: 1.5; rotation: -45; color: palette.windowText }
         }
     }
 }
