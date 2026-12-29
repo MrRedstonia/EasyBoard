@@ -5,7 +5,7 @@ import EasyBoard
 
 // Shown on the first start after an update that moves EasyBoard's files (see migrate.rs). It is its own small window,
 // before the main one is made.
-Window {
+EbPlainWindow {
     id: win
     readonly property int fixedWidth: 480
     readonly property int fixedHeight: 330
@@ -17,12 +17,9 @@ Window {
     maximumHeight: fixedHeight
     visible: true
     title: "EasyBoard"
-    color: palette.window
     flags: Qt.Window | Qt.CustomizeWindowHint | Qt.WindowTitleHint
     // closing it would leave the files half moved: only the Quit button ends it
     onClosing: function (close) { close.accepted = false }
-
-    Backend { id: backend }
 
     property var st: ({ phase: "idle", progress: 0, files: 0, filesTotal: 0, error: "" })
     readonly property bool failed: st.phase === "failed"
@@ -39,7 +36,6 @@ Window {
         onTriggered: win.contentItem.grabToImage(function (r) { r.saveToFile(backend.screenshotPath()) })
     }
 
-    function ink(a) { return Qt.rgba(palette.windowText.r, palette.windowText.g, palette.windowText.b, a) }
     readonly property string status: {
         switch (st.phase) {
         case "copying": return qsTr("Copying files…")
@@ -92,13 +88,13 @@ Window {
             Layout.fillWidth: true
             Layout.preferredHeight: 8
             radius: 4
-            color: win.ink(0.14)
+            color: win.isDark ? Qt.rgba(1, 1, 1, 0.14) : Qt.rgba(0, 0, 0, 0.14)
             visible: !win.failed
             Rectangle {
                 width: parent.width * win.st.progress
                 height: parent.height
                 radius: 4
-                color: palette.highlight
+                color: win.accent
                 Behavior on width { NumberAnimation { duration: 120 } }
             }
         }

@@ -58,10 +58,17 @@ Name: "{autodesktop}\EasyBoard"; Filename: "{app}\easyboard.exe"; Tasks: desktop
 
 [Run]
 Filename: "{app}\easyboard.exe"; Description: "Start EasyBoard"; Flags: nowait postinstall skipifsilent
+; an update from inside EasyBoard (it runs the installer silently with /UPDATE=1) starts it again
+Filename: "{app}\easyboard.exe"; Flags: nowait; Check: IsUpdate
 
 ; The user's sounds/settings live in %LOCALAPPDATA%\EasyBoard and are intentionally kept on uninstall.
 
 [Code]
+function IsUpdate: Boolean;
+begin
+  Result := ExpandConstant('{param:UPDATE|0}') = '1';
+end;
+
 { True when Dir isn't in the user's PATH yet (with or without a trailing backslash). }
 function NeedsAddPath(Dir: string): Boolean;
 var

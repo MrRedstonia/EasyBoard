@@ -116,6 +116,9 @@ pub struct Config {
     /// Language code (see i18n::LANGUAGES); empty follows the system.
     #[serde(default)]
     pub language: String,
+    /// The update the user chose to skip ("Skip this version"): the startup popup stays quiet for it.
+    #[serde(default)]
+    pub skipped_update: String,
     /// The version whose release notes were shown after an update.
     #[serde(default)]
     pub notes_seen: String,
@@ -208,6 +211,7 @@ impl Default for Config {
             check_updates: true,
             language: String::new(),
             notes_seen: String::new(),
+            skipped_update: String::new(),
             theme_follow: true,
             theme_dark: true,
             tray_follow: true,

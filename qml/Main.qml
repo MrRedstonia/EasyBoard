@@ -347,9 +347,17 @@ ApplicationWindow {
             updatePoll.stop()
             if (raw === "") return
             var r = JSON.parse(raw)
-            if (r.state === "available")
-                win.toast(qsTr("EasyBoard %1 is available. See Settings > Updates.").arg(r.latest))
+            if (r.state === "available" && r.latest !== JSON.parse(backend.settings()).skippedUpdate)
+                win.showUpdateDialog(r)
         }
+    }
+    // The update window is its own window (no parent), so it also shows while EasyBoard only sits in the tray.
+    // Settings > Updates opens the same one (also for a version that was skipped).
+    Component { id: updateWindow; UpdateDialog {} }
+    property var updateWin: null
+    function showUpdateDialog(r) {
+        if (!updateWin) updateWin = updateWindow.createObject(null, { backend: win.backendRef })
+        updateWin.open(r, win.visible && win.visibility !== Window.Minimized ? win : null)
     }
 
     // Pages get the backend through this property. Writing "backend: backend" inside a

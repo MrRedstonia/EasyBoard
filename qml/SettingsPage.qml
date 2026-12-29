@@ -48,8 +48,9 @@ Item {
     function showUpdate(raw) {
         if (!raw) return
         var r = JSON.parse(raw)
+        // (a newer version has no text here: the check opens the update window)
         if (r.state === "available")
-            updateText = qsTr("Version %1 is available (you have %2). <a href=\"%3\">Download</a>").arg(r.latest).arg(r.current).arg(r.url)
+            updateText = ""
         else if (r.state === "uptodate")
             updateText = r.message ? r.message : qsTr("You're up to date (version %1).").arg(r.current)
         else
@@ -59,7 +60,12 @@ Item {
         interval: 300; repeat: true; running: root.checking
         onTriggered: {
             var r = root.backend.updateResult()
-            if (r !== "") { root.checking = false; root.showUpdate(r) }
+            if (r !== "") {
+                root.checking = false
+                root.showUpdate(r)
+                var info = JSON.parse(r)
+                if (info.state === "available") root.Window.window.showUpdateDialog(info)
+            }
         }
     }
     readonly property string autoVirtual: {

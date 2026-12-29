@@ -545,10 +545,6 @@
 <context>
     <name>Main</name>
     <message>
-        <source>EasyBoard %1 is available. See Settings &gt; Updates.</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
         <source>Hide EasyBoard</source>
         <translation type="unfinished"></translation>
     </message>
@@ -783,10 +779,6 @@
     <name>SettingsPage</name>
     <message>
         <source>No input</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Version %1 is available (you have %2). &lt;a href=&quot;%3&quot;&gt;Download&lt;/a&gt;</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -1507,6 +1499,73 @@
     </message>
     <message>
         <source>Quit</source>
+        <translation type="unfinished"></translation>
+    </message>
+</context>
+<context>
+    <name>UpdateDialog</name>
+    <message>
+        <source>Downloading… %1%</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Downloading…</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Checking the download…</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Installing…</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Restarting EasyBoard…</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>EasyBoard %1 is available</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>What&apos;s new</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>You have version %1.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>You have version %1. This kind of install can&apos;t update itself: download the new version from the release page.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>The update failed: %1</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Cancel</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Not now</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Skip this version</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Try again</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Update</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Open release page</source>
         <translation type="unfinished"></translation>
     </message>
 </context>

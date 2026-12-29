@@ -93,6 +93,8 @@ fn main() {
                 "qml/LiquidPopup.qml",
                 "qml/EbPopupBackground.qml",
                 "qml/ReleaseNotesPopup.qml",
+                "qml/UpdateDialog.qml",
+                "qml/EbPlainWindow.qml",
             ],
             qrc_files: &["qml/rounded.frag.qsb"],
             ..Default::default()

@@ -176,6 +176,9 @@ jobs:
         with:
           path: out
           merge-multiple: true
+      - name: Checksums
+        # the app checks every update against this file before it installs it
+        run: cd out && sha256sum $(ls | grep -v '\.zsync$') > SHA256SUMS.txt
       - name: Release text
         # the release's title already says "EasyBoard <version>", so the file's own heading is left out
         run: sed '1{/^## /d}' .github/RELEASE_NOTES.md > notes.md

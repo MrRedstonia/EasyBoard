@@ -394,6 +394,11 @@ pub mod qobject {
         #[qinvokable]
         #[cxx_name = "setAppearance"]
         fn set_appearance(self: &Backend, follow: bool, dark: bool, tray_follow: bool, tray_dark: bool, tint: bool, show_ids: bool);
+        /// Light or dark for the small stand-alone windows (update, migration): {follow, dark}, read from the settings
+        /// file, so it also works before the core exists.
+        #[qinvokable]
+        #[cxx_name = "plainLook"]
+        fn plain_look(self: &Backend) -> QString;
         /// The release notes pop up once after an update: asks whether it is due, and says it was shown.
         #[qinvokable]
         #[cxx_name = "notesDue"]
@@ -430,6 +435,19 @@ pub mod qobject {
         #[qinvokable]
         #[cxx_name = "updateResult"]
         fn update_result(self: &Backend) -> QString;
+        /// Download and install the update the last check found; its progress as JSON; stop the download.
+        #[qinvokable]
+        #[cxx_name = "updateInstall"]
+        fn update_install(self: &Backend);
+        #[qinvokable]
+        #[cxx_name = "updateProgress"]
+        fn update_progress(self: &Backend) -> QString;
+        #[qinvokable]
+        #[cxx_name = "updateCancel"]
+        fn update_cancel(self: &Backend);
+        #[qinvokable]
+        #[cxx_name = "skipUpdate"]
+        fn skip_update(self: &Backend, version: &QString);
         #[qinvokable]
         #[cxx_name = "cursorPos"]
         fn cursor_pos(self: &Backend) -> QString;
@@ -979,6 +997,7 @@ impl qobject::Backend {
             "startMinimized": cfg.start_minimized,
             "closeToTray": cfg.close_to_tray,
             "checkUpdates": cfg.check_updates,
+            "skippedUpdate": cfg.skipped_update,
             "version": env!("CARGO_PKG_VERSION"),
             "themeFollow": cfg.theme_follow,
             "themeDark": cfg.theme_dark,
@@ -1537,6 +1556,11 @@ impl qobject::Backend {
         std::process::exit(1);
     }
 
+    fn plain_look(&self) -> QString {
+        let c = crate::config::Config::load();
+        QString::from(&serde_json::json!({ "follow": c.theme_follow, "dark": c.theme_dark }).to_string())
+    }
+
     fn notes_due(&self) -> bool {
         core().notes_due()
     }
@@ -1568,6 +1592,22 @@ impl qobject::Backend {
 
     fn update_result(&self) -> QString {
         QString::from(&crate::update::result().unwrap_or_default())
+    }
+
+    fn update_install(&self) {
+        crate::update::install();
+    }
+
+    fn update_progress(&self) -> QString {
+        QString::from(&crate::update::progress_json())
+    }
+
+    fn update_cancel(&self) {
+        crate::update::cancel();
+    }
+
+    fn skip_update(&self, version: &QString) {
+        core().skip_update(&version.to_string());
     }
 
     fn cursor_pos(&self) -> QString {

@@ -603,6 +603,12 @@ impl Core {
         true
     }
 
+    pub fn skip_update(&self, version: &str) {
+        let mut cfg = self.cfg.lock();
+        cfg.skipped_update = version.to_string();
+        let _ = cfg.save();
+    }
+
     pub fn notes_shown(&self) {
         let mut cfg = self.cfg.lock();
         cfg.notes_seen = env!("CARGO_PKG_VERSION").to_string();
