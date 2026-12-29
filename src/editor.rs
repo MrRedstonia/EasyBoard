@@ -8,6 +8,8 @@ use serde_json::{json, Value};
 use std::sync::Arc;
 
 const HISTORY: usize = 50;
+/// The undo history of a long recording would take gigabytes: the oldest steps go once it passes this.
+const HISTORY_BYTES: usize = 1_500_000_000;
 const MAX_PAUSE_SECONDS: f64 = 600.0;
 
 struct Snap {
@@ -66,7 +68,7 @@ impl Session {
 
     fn push_undo(&mut self, start: f64, end: f64) {
         self.undo.push(Snap { buf: self.buf.clone(), start, end });
-        if self.undo.len() > HISTORY {
+        while self.undo.len() > HISTORY || (self.undo.len() > 1 && self.undo.iter().map(|s| s.buf.as_ref().map_or(0, |b| b.bytes())).sum::<usize>() > HISTORY_BYTES) {
             self.undo.remove(0);
         }
         self.redo.clear();
@@ -170,3 +172,4 @@ impl Session {
         }
     }
 }
+

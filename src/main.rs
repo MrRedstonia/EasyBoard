@@ -13,6 +13,7 @@ mod editor;
 mod fileassoc;
 mod fx;
 mod hotkeys;
+mod i18n;
 mod ipc;
 mod library;
 mod mixer;
@@ -249,6 +250,8 @@ fn main() {
         unsafe { easyboard_add_font(font.as_ptr(), font.len() as std::os::raw::c_ulong) };
     }
     unsafe { easyboard_set_app_font(c"Assistant".as_ptr()) };
+    // the language: EASYBOARD_LANGUAGE (for trying one out), else the setting, else the system's
+    i18n::apply(&std::env::var("EASYBOARD_LANGUAGE").unwrap_or_else(|_| core.cfg.lock().language.clone()));
     // Window icon (also used by the taskbar).
     // Loaded from the bytes compiled into the binary, so it never depends on a file path.
     let icon_bytes = ui::backend::app_icon_bytes();

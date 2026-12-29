@@ -281,6 +281,12 @@ pub mod qobject {
         #[cxx_name = "editorLoad"]
         fn editor_load(self: &Backend, path: &QString) -> QString;
         #[qinvokable]
+        #[cxx_name = "editorLoadPoll"]
+        fn editor_load_poll(self: &Backend) -> QString;
+        #[qinvokable]
+        #[cxx_name = "editorPreviewPoll"]
+        fn editor_preview_poll(self: &Backend) -> QString;
+        #[qinvokable]
         #[cxx_name = "editorNew"]
         fn editor_new(self: &Backend) -> QString;
         #[qinvokable]
@@ -388,6 +394,16 @@ pub mod qobject {
         #[qinvokable]
         #[cxx_name = "setAppearance"]
         fn set_appearance(self: &Backend, follow: bool, dark: bool, tray_follow: bool, tray_dark: bool, tint: bool, show_ids: bool);
+        /// The chosen language ("" = the system's) and, as JSON, the languages to choose from: [{code, name}].
+        #[qinvokable]
+        #[cxx_name = "languageSetting"]
+        fn language_setting(self: &Backend) -> QString;
+        #[qinvokable]
+        #[cxx_name = "languages"]
+        fn languages(self: &Backend) -> QString;
+        #[qinvokable]
+        #[cxx_name = "setLanguage"]
+        fn set_language(self: &Backend, code: &QString);
         #[qinvokable]
         #[cxx_name = "setCheckUpdates"]
         fn set_check_updates(self: &Backend, on: bool);
@@ -1316,9 +1332,18 @@ impl qobject::Backend {
     fn editor_preview(&self, params: &QString, offset: f64, looping: bool, whole: bool) -> QString {
         let (p, sel) = parse_params(&s(params));
         match core().editor_preview(p, sel, offset, looping, whole) {
-            Ok(()) => QString::from(""),
+            Ok(false) => QString::from(""),
+            Ok(true) => QString::from("busy"),
             Err(e) => QString::from(&e),
         }
+    }
+
+    fn editor_load_poll(&self) -> QString {
+        QString::from(&core().editor_load_poll())
+    }
+
+    fn editor_preview_poll(&self) -> QString {
+        QString::from(&core().editor_preview_poll())
     }
 
     fn editor_preview_len(&self) -> f64 {
@@ -1481,6 +1506,19 @@ impl qobject::Backend {
             Ok(m) => c.report(m),
             Err(e) => c.report(e),
         }
+    }
+
+    fn language_setting(&self) -> QString {
+        QString::from(&core().cfg.lock().language)
+    }
+
+    fn languages(&self) -> QString {
+        let list: Vec<_> = crate::i18n::available().into_iter().map(|(code, name)| serde_json::json!({ "code": code, "name": name })).collect();
+        QString::from(&serde_json::Value::Array(list).to_string())
+    }
+
+    fn set_language(&self, code: &QString) {
+        core().set_language(&s(code));
     }
 
     fn set_check_updates(&self, on: bool) {

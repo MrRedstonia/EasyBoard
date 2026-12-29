@@ -113,6 +113,9 @@ pub struct Config {
     pub close_to_tray: bool,
     #[serde(default = "yes")]
     pub check_updates: bool,
+    /// Language code (see i18n::LANGUAGES); empty follows the system.
+    #[serde(default)]
+    pub language: String,
     /// Theme: follow the system, or force dark / light.
     #[serde(default = "yes")]
     pub theme_follow: bool,
@@ -200,6 +203,7 @@ impl Default for Config {
             start_minimized: false,
             close_to_tray: true,
             check_updates: true,
+            language: String::new(),
             theme_follow: true,
             theme_dark: true,
             tray_follow: true,

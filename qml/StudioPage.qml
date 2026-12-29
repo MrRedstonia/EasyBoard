@@ -358,10 +358,17 @@ Item {
         pendingOpen = path
         leavePopup.open()
     }
+    // a long file or a video opens in the background: the page waits (`loading`) and the poll timer finishes the job
+    property bool loading: false
+    property string loadingPath: ""
     function load(path) {
-        if (!backend || path === "") return
+        if (!backend || path === "" || loading) return
         backend.editorStopPreview()
         var d = JSON.parse(backend.editorLoad(path))
+        if (d.busy) { loading = true; loadingPath = path; loadPoll.start(); return }
+        finishLoad(d, path)
+    }
+    function finishLoad(d, path) {
         if (d.error) { setStatus(d.error, true); return }
         resetParams()
         applyState(d, false)
@@ -370,6 +377,19 @@ Item {
         var idx = m ? formatExts.indexOf(m[1].toLowerCase()) : -1
         formatBox.currentIndex = idx >= 0 ? idx : 0
         setStatus("", false)
+    }
+
+    Timer {
+        id: loadPoll
+        interval: 60
+        repeat: true
+        onTriggered: {
+            var r = backend.editorLoadPoll()
+            if (r === "busy") return
+            stop()
+            loading = false
+            if (r !== "idle") root.finishLoad(JSON.parse(r), root.loadingPath)
+        }
     }
 
     onVisibleChanged: {
@@ -534,11 +554,35 @@ Item {
         var o = offset === undefined ? offsetFromPlayhead() : offset
         wmouse.headMoved = false
         var err = backend.editorPreview(paramsJson(), o, loopOn, whole)
+        if (err === "busy") {       // a long clip is rendered in the background and starts when it is ready
+            pendingPreview = { whole: whole, o: o }
+            setStatus(qsTr("Preparing…"), false)
+            previewPoll.start()
+            return
+        }
+        finishPreview(err, whole, o)
+    }
+    property var pendingPreview: null
+    function finishPreview(err, whole, o) {
         if (err === "") {
             pvStart = whole ? startFrac : regStart; pvEnd = whole ? endFrac : regEnd; pvOffset = o; pvLoop = loopOn; playingFull = whole
             pvLen = backend.editorPreviewLen(); pvT0 = Date.now(); smoothPr = o
         }
         setStatus(err, err !== "")
+    }
+    Timer {
+        id: previewPoll
+        interval: 40
+        repeat: true
+        onTriggered: {
+            var r = backend.editorPreviewPoll()
+            if (r === "busy") return
+            stop()
+            var p = root.pendingPreview
+            root.pendingPreview = null
+            if (r === "idle" || r === "cancelled" || !p) { if (root.status === qsTr("Preparing…")) root.setStatus("", false); return }
+            root.finishPreview(r === "ok" ? "" : r, p.whole, p.o)
+        }
     }
     readonly property var formatLabels: ["WAV", "MP3", "OGG", "FLAC", "Opus", "M4A"]
     readonly property var formatExts: ["wav", "mp3", "ogg", "flac", "opus", "m4a"]
@@ -815,16 +859,46 @@ Item {
             }
         }
     }
+    // highlight while a file is dragged over the page, like the board's: the area under the title
     Rectangle {
-        anchors.fill: parent
-        anchors.margins: 8
+        anchors.left: parent.left
+        anchors.right: parent.right
+        anchors.bottom: parent.bottom
+        anchors.top: parent.top
+        anchors.leftMargin: (Window.window ? Window.window.pageLeft : 32) - 8
+        anchors.rightMargin: (Window.window ? Window.window.pageRight : 32) - 8
+        anchors.bottomMargin: (Window.window ? Window.window.pad : 16) - 8
+        anchors.topMargin: { var _ = scroll.contentY; return Math.max(0, pageTitle.mapToItem(root, 0, pageTitle.height).y + 14) }
         visible: pageDrop.containsDrag
         z: 20
-        radius: 16
-        color: Qt.rgba(palette.highlight.r, palette.highlight.g, palette.highlight.b, 0.12)
+        radius: Window.window && Window.window.themed && Window.window.theme.layout.radius >= 0 ? Window.window.theme.layout.radius : 16
+        color: Qt.rgba(palette.highlight.r, palette.highlight.g, palette.highlight.b, 0.18)
         border.width: 3
         border.color: palette.highlight
-        EbLabel { anchors.centerIn: parent; text: qsTr("Drop an audio file to edit it"); font.pixelSize: 20 }
+        EbText {
+            anchors.centerIn: parent
+            text: qsTr("Drop an audio file to edit it")
+            color: palette.windowText
+            font.pixelSize: 20
+        }
+    }
+
+    // while a long file or video is opened in the background
+    Rectangle {
+        anchors.fill: parent
+        visible: root.loading
+        z: 25
+        color: Qt.rgba(palette.window.r, palette.window.g, palette.window.b, 0.6)
+        MouseArea { anchors.fill: parent; hoverEnabled: true; preventStealing: true }
+        BusyIndicator { id: busyDots; anchors.centerIn: parent; running: root.loading }
+        EbText {
+            anchors.horizontalCenter: parent.horizontalCenter
+            anchors.top: busyDots.bottom
+            anchors.topMargin: 8
+            text: qsTr("Opening the file…")
+            color: palette.windowText
+            font.pixelSize: 16
+        }
     }
 
     EbWheel { anchors.fill: parent; flick: scroll }
@@ -853,13 +927,14 @@ Item {
         }
         ColumnLayout {
             id: col
-            // at most 920 px from the left, unless the theme says otherwise (<layout pageWidth pageAlign>)
-            width: Window.window && Window.window.pageWidth ? Window.window.pageWidth(scroll.width - (Window.window ? Window.window.pageLeft + Window.window.pageRight : 64)) : Math.min(scroll.width - (Window.window ? Window.window.pageLeft + Window.window.pageRight : 64), 920)
+            // the whole page in the default look; a theme can limit it (<layout pageWidth pageAlign>)
+            width: Window.window && !Window.window.themed ? scroll.width - Window.window.pageLeft - Window.window.pageRight
+                 : Window.window && Window.window.pageWidth ? Window.window.pageWidth(scroll.width - (Window.window ? Window.window.pageLeft + Window.window.pageRight : 64)) : Math.min(scroll.width - (Window.window ? Window.window.pageLeft + Window.window.pageRight : 64), 920)
             x: (Window.window ? Window.window.pageLeft : 32) + (Window.window && Window.window.pageOffset ? Window.window.pageOffset(scroll.width - (Window.window ? Window.window.pageLeft + Window.window.pageRight : 64), width) : 0)
             spacing: 14
 
             Item { Layout.preferredHeight: Window.window && Window.window.newLayout ? 2 : 14 }
-            EbLabel { text: qsTr("Sound editor"); font.pixelSize: Window.window && Window.window.newLayout ? 34 : 30; font.family: Window.window ? Window.window.titleFamily : Qt.application.font.family; font.weight: Window.window ? Window.window.titleWeight : Font.Medium }
+            EbLabel { id: pageTitle; text: qsTr("Sound editor"); font.pixelSize: Window.window && Window.window.newLayout ? 34 : 30; font.family: Window.window ? Window.window.titleFamily : Qt.application.font.family; font.weight: Window.window ? Window.window.titleWeight : Font.Medium }
 
             // undo / redo, then the file box with "Select File" inside
             RowLayout {

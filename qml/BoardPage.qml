@@ -1204,7 +1204,6 @@ Item {
             text: root.dropCount === 1 ? qsTr("Drop to import 1 sound") : qsTr("Drop to import %1 sounds").arg(root.dropCount)
             color: palette.windowText
             font.pixelSize: 20
-            font.weight: Font.DemiBold
         }
     }
 }

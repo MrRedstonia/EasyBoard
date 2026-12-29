@@ -177,7 +177,7 @@ Check a font's license before you share it in a theme.
 | `blur`       | 0 to 1. |
 | `opacity`    | 0 to 1. |
 | `brightness` | 0 to 2 (1 = unchanged). |
-| `textShadow` | `true`: a small shadow under all text, for reading on top of a busy background. |
+| `textShadow` | `true`: a dark edge and a soft shadow around all text (light ones around dark text), for reading on top of a busy background. |
 
 ### `<window>` – see-through, with the system blurring behind it
 ```xml

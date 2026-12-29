@@ -94,6 +94,47 @@ pub struct Core {
     editor: Mutex<crate::editor::Session>,
     recorder: Mutex<Option<audio::Recorder>>,
     preview_secs: Mutex<f64>,
+    /// Opening a long file and rendering a long preview run on a worker thread, so the window stays responsive.
+    load_job: Job,
+    preview_job: Job,
+}
+
+/// One background job at a time; a newer start or a stop makes the running one's result get dropped.
+#[derive(Default)]
+pub struct Job {
+    gen: AtomicU64,
+    running: AtomicBool,
+    result: Mutex<Option<String>>,
+}
+
+impl Job {
+    /// Starts a new generation (dropping any running job's result) and returns its number.
+    pub fn begin(&self) -> u64 {
+        *self.result.lock() = None;
+        self.running.store(true, Ordering::SeqCst);
+        self.gen.fetch_add(1, Ordering::SeqCst) + 1
+    }
+    pub fn cancel(&self) {
+        self.gen.fetch_add(1, Ordering::SeqCst);
+        self.running.store(false, Ordering::SeqCst);
+        *self.result.lock() = None;
+    }
+    pub fn current(&self, gen: u64) -> bool {
+        self.gen.load(Ordering::SeqCst) == gen
+    }
+    pub fn finish(&self, gen: u64, result: String) {
+        if self.current(gen) {
+            *self.result.lock() = Some(result);
+            self.running.store(false, Ordering::SeqCst);
+        }
+    }
+    /// "busy" while running, the result once (then "idle").
+    pub fn poll(&self) -> String {
+        if let Some(r) = self.result.lock().take() {
+            return r;
+        }
+        if self.running.load(Ordering::SeqCst) { "busy".into() } else { "idle".into() }
+    }
 }
 
 impl Core {
@@ -137,6 +178,8 @@ impl Core {
             editor: Mutex::new(crate::editor::Session::default()),
             recorder: Mutex::new(None),
             preview_secs: Mutex::new(0.0),
+            load_job: Job::default(),
+            preview_job: Job::default(),
         }
     }
 
@@ -543,6 +586,14 @@ impl Core {
         let _ = cfg.save();
     }
 
+    pub fn set_language(&self, code: &str) {
+        let mut cfg = self.cfg.lock();
+        cfg.language = code.to_string();
+        let _ = cfg.save();
+        drop(cfg);
+        crate::i18n::apply(code);
+    }
+
     pub fn set_check_updates(&self, on: bool) {
         let mut cfg = self.cfg.lock();
         cfg.check_updates = on;
@@ -787,5 +838,32 @@ impl Core {
     pub fn report(&self, msg: String) {
         log::warn!("{msg}");
         *self.last_message.lock() = msg;
+    }
+}
+
+#[cfg(test)]
+mod job_tests {
+    use super::Job;
+
+    #[test]
+    fn a_cancelled_job_drops_its_result() {
+        let j = Job::default();
+        let g = j.begin();
+        assert_eq!(j.poll(), "busy");
+        j.cancel();
+        j.finish(g, "late".into());
+        assert_eq!(j.poll(), "idle");
+    }
+
+    #[test]
+    fn only_the_newest_job_counts() {
+        let j = Job::default();
+        let old = j.begin();
+        let new = j.begin();
+        j.finish(old, "old".into());
+        assert_eq!(j.poll(), "busy");
+        j.finish(new, "new".into());
+        assert_eq!(j.poll(), "new");
+        assert_eq!(j.poll(), "idle");
     }
 }

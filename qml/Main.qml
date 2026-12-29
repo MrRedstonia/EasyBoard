@@ -564,11 +564,9 @@ ApplicationWindow {
     // (also with the picture only in the Soundboard: switching between those two modes changes nothing else)
     readonly property bool wallpaperOn: wallpaper.url !== "" || themeElements("background").length > 0
     readonly property bool solidControls: wallpaperOn && wallpaper.mode !== "all"
-    // "Add shadows to text": a 1 px shadow under all text, for reading on top of a picture
+    // "Add shadows to text": a dark edge and a soft shadow around all text (light ones around dark text), for reading on a picture
     readonly property bool textShadow: themed ? theme.background.textShadow === true : (wallpaperOn && userWallpaper.textShadow === true)
-    // a faint edge right around the letters (Text.Outline): dark around light text, light around dark text.
-    // (A blurred shadow would need each text drawn into a texture first, which makes the letters themselves soft.)
-    readonly property color textShadowColor: palette.windowText.hslLightness > 0.5 ? Qt.rgba(0, 0, 0, 0.4) : Qt.rgba(1, 1, 1, 0.45)
+    readonly property color textShadowColor: palette.windowText.hslLightness > 0.5 ? Qt.rgba(0, 0, 0, 0.8) : Qt.rgba(1, 1, 1, 0.8)
     readonly property color opaqueWindow: Qt.rgba(palette.window.r, palette.window.g, palette.window.b, 1)
     // a surface color that lets the picture show through ("all" only)
     function seeThrough(c, a) { return wallpaperAll ? Qt.rgba(c.r, c.g, c.b, a) : c }

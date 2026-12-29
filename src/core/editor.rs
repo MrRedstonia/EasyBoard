@@ -2,14 +2,45 @@
 
 use super::*;
 
+/// Clips shorter than this are opened and rendered on the spot; longer ones on a worker thread.
+const SYNC_SECONDS: f64 = 90.0;
+
 impl Core {
-    /// Opens a file in the editor; returns the editor state as JSON.
-    pub fn editor_load(&self, path: &str) -> Result<String, String> {
+    /// Opens a file in the editor; returns the editor state as JSON. A long file or a video opens on a worker
+    /// thread: the answer is then {"busy":true} and `editor_load_poll` gives the state when it is ready.
+    pub fn editor_load(self: &Arc<Self>, path: &str) -> Result<String, String> {
+        let short = !crate::fx::is_video(Path::new(path))
+            && crate::decode::probe_duration(Path::new(path)).is_some_and(|d| d < SYNC_SECONDS);
+        if short {
+            return self.editor_open(path, None);
+        }
+        let gen = self.load_job.begin();
+        let core = self.clone();
+        let path = path.to_string();
+        std::thread::spawn(move || {
+            let out = match core.editor_open(&path, Some(gen)) {
+                Ok(j) => j,
+                Err(e) => json!({ "error": e }).to_string(),
+            };
+            core.load_job.finish(gen, out);
+        });
+        Ok(json!({ "busy": true }).to_string())
+    }
+
+    fn editor_open(&self, path: &str, gen: Option<u64>) -> Result<String, String> {
         let path = &crate::fx::audio_source(path)?;
         let data = self.load(path)?;
+        if gen.is_some_and(|g| !self.load_job.current(g)) {
+            return Err("cancelled".into());
+        }
         let mut s = self.editor.lock();
         s.open(data, path);
         Ok(s.state(0.0, 1.0).to_string())
+    }
+
+    /// "busy", "idle", or the finished editor state (JSON) of a background `editor_load`.
+    pub fn editor_load_poll(&self) -> String {
+        self.load_job.poll()
     }
 
     /// Empties the editor.
@@ -43,16 +74,44 @@ impl Core {
         }
     }
 
-    /// Plays the edited version through the mixer (id "_preview"), starting `offset` (0..1) into it.
-    pub fn editor_preview(&self, p: fx::Params, sel: Option<fx::SelFx>, offset: f64, looping: bool, whole: bool) -> Result<(), String> {
+    /// Plays the edited version through the mixer (id "_preview"), starting `offset` (0..1) into it. Returns
+    /// Ok(true) when a long clip is being rendered on a worker thread (`editor_preview_poll` says when it plays).
+    pub fn editor_preview(self: &Arc<Self>, p: fx::Params, sel: Option<fx::SelFx>, offset: f64, looping: bool, whole: bool) -> Result<bool, String> {
         let data = self.editor.lock().data().ok_or("There is nothing to play.")?;
         self.mixer.stop("_preview");
+        self.preview_job.cancel();
+        if data.frames() as f64 / data.rate.max(1) as f64 >= SYNC_SECONDS {
+            let gen = self.preview_job.begin();
+            let core = self.clone();
+            std::thread::spawn(move || {
+                let out = match core.render_preview(&data, &p, sel, offset, looping, whole, Some(gen)) {
+                    Ok(()) => "ok".to_string(),
+                    Err(e) => e,
+                };
+                core.preview_job.finish(gen, out);
+            });
+            return Ok(true);
+        }
+        self.render_preview(&data, &p, sel, offset, looping, whole, None)?;
+        Ok(false)
+    }
+
+    #[allow(clippy::too_many_arguments)]
+    fn render_preview(&self, data: &Decoded, p: &fx::Params, sel: Option<fx::SelFx>, offset: f64, looping: bool, whole: bool, gen: Option<u64>) -> Result<(), String> {
         // With a selection only that part (inside the crop) is played, unless `whole`: then the whole crop.
-        let out = fx::render(&data, &p, sel, !whole)?;
+        let out = fx::render(data, p, sel, !whole)?;
+        if gen.is_some_and(|g| !self.preview_job.current(g)) {
+            return Err("cancelled".into());
+        }
         *self.preview_secs.lock() = out.frames() as f64 / out.rate.max(1) as f64;
         // Only you hear the preview, never the "EasyBoard Sink" / "EasyBoard Mic" inputs.
         self.mixer.play_local_from("_preview", Arc::new(out), 1.0, looping, offset);
         Ok(())
+    }
+
+    /// "busy", "idle", "ok" or an error message, for a background `editor_preview`.
+    pub fn editor_preview_poll(&self) -> String {
+        self.preview_job.poll()
     }
 
     /// Length in seconds of what the last preview plays (for a smooth playhead).
@@ -114,6 +173,7 @@ impl Core {
     }
 
     pub fn editor_stop_preview(&self) {
+        self.preview_job.cancel();
         self.mixer.stop("_preview");
     }
 

@@ -10,6 +10,10 @@
 #include <QQuickWindow>
 #include <QQuickItem>
 #include <QQmlEngine>
+#include <QQmlContext>
+#include <QTranslator>
+#include <QLocale>
+#include <QCoreApplication>
 #include <QMouseEvent>
 #include <QDateTime>
 #include <QCursor>
@@ -169,6 +173,41 @@ extern "C" void easyboard_set_window_icon(const char *path) {
 // Registers a font from the bytes of its file.
 extern "C" void easyboard_add_font(const unsigned char *data, unsigned long len) {
     QFontDatabase::addApplicationFontFromData(QByteArray(reinterpret_cast<const char *>(data), qsizetype(len)));
+}
+
+// Installs the translation in `qm` (the bytes of a compiled .qm file, which must stay valid; none = English) and has
+// the QML engine re-read all its texts.
+extern "C" void easyboard_set_translation(const unsigned char *qm, size_t len) {
+    static QTranslator *current = nullptr;
+    if (current) {
+        QCoreApplication::removeTranslator(current);
+        delete current;
+        current = nullptr;
+    }
+    if (qm && len) {
+        current = new QTranslator;
+        if (current->load(qm, int(len)))
+            QCoreApplication::installTranslator(current);
+        else {
+            delete current;
+            current = nullptr;
+        }
+    }
+    for (QWindow *w : QGuiApplication::allWindows()) {
+        if (QQmlContext *ctx = QQmlEngine::contextForObject(w)) {
+            ctx->engine()->retranslate();
+            break;
+        }
+    }
+}
+
+// The system's language and region, like "de_DE".
+extern "C" int easyboard_system_locale(char *buf, int cap) {
+    const QByteArray b = QLocale::system().name().toUtf8();
+    const int n = qMin(int(b.size()), cap - 1);
+    memcpy(buf, b.constData(), size_t(n));
+    buf[n] = 0;
+    return n;
 }
 
 // The system's window title font as "family|point size|weight|pixel size".

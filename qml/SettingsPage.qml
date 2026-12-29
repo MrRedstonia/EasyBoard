@@ -513,10 +513,7 @@ Item {
                 enabled: !root.themed
                 Layout.topMargin: 14
                 text: qsTr("Use a picture as the background")
-                onToggled: {
-                    root.applyWallpaper()
-                    if (checked && !root.wallpaperSet) wpDialog.openDialog()
-                }
+                onToggled: root.applyWallpaper()
             }
             ColumnLayout {
                 id: wpGroup

@@ -41,6 +41,8 @@ fn main() {
     println!("cargo:rerun-if-changed=cpp/mac_app.mm");
     println!("cargo:rerun-if-changed=cpp/apptap_win.cpp");
 
+    compile_translations();
+
     CxxQtBuilder::new()
         .qt_module("Quick")
         .qt_module("QuickControls2")
@@ -116,6 +118,49 @@ fn main() {
     println!("cargo:rerun-if-changed=assets/app_icon.png");
     println!("cargo:rerun-if-changed=assets/tray_icon.png");
     println!("cargo:rerun-if-changed=assets/tray_icon_light.png");
+}
+
+/// Compiles translations/*.ts into .qm files (Qt's lrelease) and writes `translations.rs`, the list that
+/// src/i18n.rs embeds. Without lrelease the program is built with English only.
+fn compile_translations() {
+    use std::{fmt::Write, path::PathBuf};
+    println!("cargo:rerun-if-changed=translations");
+    let out = PathBuf::from(std::env::var("OUT_DIR").unwrap());
+    let qmake = std::env::var("QMAKE").unwrap_or_else(|_| {
+        ["qmake6", "qmake"].iter().find(|q| std::process::Command::new(q).arg("-v").output().is_ok()).unwrap_or(&"qmake").to_string()
+    });
+    let bins = std::process::Command::new(&qmake)
+        .args(["-query", "QT_INSTALL_BINS"])
+        .output()
+        .map(|o| String::from_utf8_lossy(&o.stdout).trim().to_string())
+        .unwrap_or_default();
+    let lrelease = ["lrelease", "lrelease6", "lrelease.exe"]
+        .iter()
+        .map(|n| PathBuf::from(&bins).join(n))
+        .find(|p| p.exists())
+        .unwrap_or_else(|| PathBuf::from("lrelease"));
+    let mut list = String::from("pub static CATALOGS: &[(&str, &[u8])] = &[\n");
+    let mut files: Vec<_> = std::fs::read_dir("translations").map(|d| d.flatten().map(|e| e.path()).collect()).unwrap_or_default();
+    files.sort();
+    for ts in files.iter().filter(|p| p.extension().is_some_and(|e| e == "ts")) {
+        let stem = ts.file_stem().unwrap().to_string_lossy().to_string();
+        let Some(code) = stem.strip_prefix("easyboard_") else { continue };
+        let qm = out.join(format!("{stem}.qm"));
+        let ok = std::process::Command::new(&lrelease)
+            .args(["-silent", "-compress"])
+            .arg(ts)
+            .arg("-qm")
+            .arg(&qm)
+            .status()
+            .is_ok_and(|s| s.success());
+        if ok {
+            writeln!(list, "    ({code:?}, include_bytes!({:?})),", qm.to_string_lossy()).unwrap();
+        } else {
+            println!("cargo:warning=lrelease failed for {stem}: that language is left out");
+        }
+    }
+    list.push_str("];\n");
+    std::fs::write(out.join("translations.rs"), list).unwrap();
 }
 
 /// Where Qt keeps QtGui's private headers (<qt>/include/QtGui/<version>/QtGui), found through qmake.

@@ -45,6 +45,20 @@ pub fn peaks(d: &Decoded, n: usize) -> Vec<f32> {
 
 type Frame = [f32; 2];
 
+/// Interleaved stereo samples seen as frames, without copying.
+fn as_frames(s: &[f32]) -> &[Frame] {
+    assert!(s.len() % 2 == 0);
+    // SAFETY: [f32; 2] has the alignment of f32 and the size of two of them.
+    unsafe { std::slice::from_raw_parts(s.as_ptr().cast::<Frame>(), s.len() / 2) }
+}
+
+/// The samples of a run of frames, without copying.
+fn into_samples(v: Vec<Frame>) -> Vec<f32> {
+    let mut v = std::mem::ManuallyDrop::new(v);
+    // SAFETY: same allocation, same alignment, and twice the elements of half the size.
+    unsafe { Vec::from_raw_parts(v.as_mut_ptr().cast::<f32>(), v.len() * 2, v.capacity() * 2) }
+}
+
 fn resample(x: &[Frame], ratio: f64) -> Vec<Frame> {
     // ratio > 1 reads faster: shorter and higher pitched.
     let n = x.len();
@@ -171,18 +185,20 @@ fn compress(x: &mut [Frame], rate: u32) {
 }
 
 /// The effects (speed, pitch, reverse, compressor, volume, balance, fades) on a run of frames.
-fn effects(mut x: Vec<Frame>, p: &Params, rate: u32) -> Vec<Frame> {
-    if x.is_empty() {
-        return x;
+fn effects(src: &[Frame], p: &Params, rate: u32) -> Vec<Frame> {
+    if src.is_empty() {
+        return Vec::new();
     }
     let pitch_ratio = 2f64.powf(p.pitch / 12.0);
     let tempo = p.speed.clamp(0.25, 4.0) / pitch_ratio;
+    let mut owned: Option<Vec<Frame>> = None;
     if (tempo - 1.0).abs() > 0.001 {
-        x = stretch(&x, tempo);
+        owned = Some(stretch(src, tempo));
     }
     if (pitch_ratio - 1.0).abs() > 0.001 {
-        x = resample(&x, pitch_ratio);
+        owned = Some(resample(owned.as_deref().unwrap_or(src), pitch_ratio));
     }
+    let mut x = owned.unwrap_or_else(|| src.to_vec());
     if p.reverse {
         x.reverse();
     }
@@ -220,9 +236,8 @@ pub fn process_selection(d: &Decoded, p: &Params) -> Decoded {
     let a = ((p.start.clamp(0.0, 1.0)) * frames as f64) as usize;
     let b = (((p.end.clamp(0.0, 1.0)) * frames as f64) as usize).max(a + 1).min(frames);
     let a = a.min(b.saturating_sub(1));
-    let x: Vec<Frame> = (a..b).map(|f| [d.samples[f * 2], d.samples[f * 2 + 1]]).collect();
-    let out = effects(x, p, d.rate);
-    Decoded { samples: out.into_iter().flatten().collect(), rate: d.rate }
+    let out = effects(as_frames(&d.samples[a * 2..b * 2]), p, d.rate);
+    Decoded { samples: into_samples(out), rate: d.rate }
 }
 
 /// Effects for one selected part of the clip: (start, end as fractions of the whole clip, effects).
@@ -625,5 +640,21 @@ mod video_tests {
         }
         eprintln!("{tried} videos with sound tried");
         let _ = std::fs::remove_dir_all(&dir);
+    }
+}
+
+#[cfg(test)]
+mod frame_tests {
+    use super::*;
+
+    #[test]
+    fn frames_and_samples_convert_without_changing_anything() {
+        let d = Decoded { samples: (0..12).map(|i| i as f32).collect(), rate: 48_000 };
+        assert_eq!(as_frames(&d.samples)[3], [6.0, 7.0]);
+        let p = Params { start: 0.25, end: 0.75, speed: 1.0, gain_db: 0.0, fade_in: 0.0, fade_out: 0.0, pitch: 0.0, reverse: false, compress: false, balance: 0.0 };
+        let out = process_selection(&d, &p);
+        assert_eq!(out.samples, vec![2.0, 3.0, 4.0, 5.0, 6.0, 7.0]);
+        let back = into_samples(vec![[1.0, 2.0], [3.0, 4.0]]);
+        assert_eq!(back, vec![1.0, 2.0, 3.0, 4.0]);
     }
 }
