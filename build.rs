@@ -92,6 +92,7 @@ fn main() {
                 "qml/Rim.qml",
                 "qml/LiquidPopup.qml",
                 "qml/EbPopupBackground.qml",
+                "qml/ReleaseNotesPopup.qml",
             ],
             qrc_files: &["qml/rounded.frag.qsb"],
             ..Default::default()

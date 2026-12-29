@@ -116,6 +116,9 @@ pub struct Config {
     /// Language code (see i18n::LANGUAGES); empty follows the system.
     #[serde(default)]
     pub language: String,
+    /// The version whose release notes were shown after an update.
+    #[serde(default)]
+    pub notes_seen: String,
     /// Theme: follow the system, or force dark / light.
     #[serde(default = "yes")]
     pub theme_follow: bool,
@@ -204,6 +207,7 @@ impl Default for Config {
             close_to_tray: true,
             check_updates: true,
             language: String::new(),
+            notes_seen: String::new(),
             theme_follow: true,
             theme_dark: true,
             tray_follow: true,

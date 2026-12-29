@@ -404,10 +404,18 @@ ApplicationWindow {
             board.suspended = false
             if (!visited[page]) { var vv = Object.assign({}, visited); vv[page] = true; visited = vv }
         }
-        if (visible) frameTimer.restart()
+        if (visible) { frameTimer.restart(); Qt.callLater(maybeShowNotes) }
         // macOS: a Dock icon only while the window is open (in the menu bar only, like other menu bar apps)
         if (Qt.platform.os === "osx") backend.setDockIcon(visible)
     }
+    // After an update the release notes pop up once, the first time the window is shown
+    property bool notesChecked: false
+    function maybeShowNotes() {
+        if (notesChecked || !visible || !setupDone) return
+        notesChecked = true
+        if (backend.notesDue()) { updateNotes.show(backend.releaseNotes()); backend.notesShown() }
+    }
+    ReleaseNotesPopup { id: updateNotes }
     Timer { id: frameTimer; interval: 300; running: win.visible; onTriggered: win.measureFrame() }
     Component.onCompleted: {
         if (Qt.platform.os === "osx" && !visible) backend.setDockIcon(false)   // started in the menu bar
@@ -415,6 +423,7 @@ ApplicationWindow {
         loadTheme()
         restoreGeometry()
         backend.windowReady()
+        Qt.callLater(maybeShowNotes)
     }
 
     // ---- the window's place, size and state are remembered between runs (the normal, not maximized, ones are what is

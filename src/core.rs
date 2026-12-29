@@ -587,6 +587,28 @@ impl Core {
         let _ = cfg.save();
     }
 
+    /// Whether the release notes should pop up: the first start with the window after an update (not on a
+    /// new install, which is remembered here too).
+    pub fn notes_due(&self) -> bool {
+        let version = env!("CARGO_PKG_VERSION");
+        let mut cfg = self.cfg.lock();
+        if cfg.notes_seen == version {
+            return false;
+        }
+        if !cfg.setup_done {
+            cfg.notes_seen = version.to_string();
+            let _ = cfg.save();
+            return false;
+        }
+        true
+    }
+
+    pub fn notes_shown(&self) {
+        let mut cfg = self.cfg.lock();
+        cfg.notes_seen = env!("CARGO_PKG_VERSION").to_string();
+        let _ = cfg.save();
+    }
+
     pub fn set_language(&self, code: &str) {
         let mut cfg = self.cfg.lock();
         cfg.language = code.to_string();

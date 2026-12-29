@@ -394,6 +394,13 @@ pub mod qobject {
         #[qinvokable]
         #[cxx_name = "setAppearance"]
         fn set_appearance(self: &Backend, follow: bool, dark: bool, tray_follow: bool, tray_dark: bool, tint: bool, show_ids: bool);
+        /// The release notes pop up once after an update: asks whether it is due, and says it was shown.
+        #[qinvokable]
+        #[cxx_name = "notesDue"]
+        fn notes_due(self: &Backend) -> bool;
+        #[qinvokable]
+        #[cxx_name = "notesShown"]
+        fn notes_shown(self: &Backend);
         /// The chosen language ("" = the system's) and, as JSON, the languages to choose from: [{code, name}].
         /// The migration window (see migrate.rs): its progress as JSON, a new try after an error, and quitting.
         #[qinvokable]
@@ -1528,6 +1535,14 @@ impl qobject::Backend {
 
     fn migration_quit(&self) {
         std::process::exit(1);
+    }
+
+    fn notes_due(&self) -> bool {
+        core().notes_due()
+    }
+
+    fn notes_shown(&self) {
+        core().notes_shown()
     }
 
     fn language_setting(&self) -> QString {
