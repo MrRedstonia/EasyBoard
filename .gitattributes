@@ -1,3 +1,6 @@
 # shell scripts and PKGBUILDs must keep Unix line endings, also when checked out on Windows
 *.sh text eol=lf
 PKGBUILD text eol=lf
+
+# the installer script is not part of the app: keep it out of the GitHub language bar
+packaging/windows/easyboard.iss linguist-vendored
