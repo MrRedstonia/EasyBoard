@@ -47,7 +47,7 @@ Root: HKCU; Subkey: "Software\Classes\.ebtheme"; ValueType: string; ValueName: "
 Root: HKCU; Subkey: "Software\Classes\.ebtheme"; ValueType: string; ValueName: "Content Type"; ValueData: "application/x-ebtheme"
 Root: HKCU; Subkey: "Software\Classes\EasyBoard.Theme"; ValueType: string; ValueName: ""; ValueData: "EasyBoard theme"; Flags: uninsdeletekey
 Root: HKCU; Subkey: "Software\Classes\EasyBoard.Theme\DefaultIcon"; ValueType: string; ValueName: ""; ValueData: "{app}\easyboard.exe,0"
-Root: HKCU; Subkey: "Software\Classes\EasyBoard.Theme\shell\open\command"; ValueType: string; ValueName: ""; ValueData: """"{app}\easyboard.exe"" ""%1"""
+Root: HKCU; Subkey: "Software\Classes\EasyBoard.Theme\shell\open\command"; ValueType: string; ValueName: ""; ValueData: """{app}\easyboard.exe"" ""%1"""
 
 [Files]
 Source: "..\..\dist\EasyBoard\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
