@@ -14,6 +14,7 @@ mod fileassoc;
 mod fx;
 mod hotkeys;
 mod i18n;
+mod migrate;
 mod ipc;
 mod library;
 mod mixer;
@@ -38,6 +39,7 @@ extern "C" {
     fn easyboard_create_app();
     fn easyboard_register_sandbox();
     fn easyboard_exec() -> i32;
+    fn easyboard_pump_until(done: extern "C" fn() -> bool);
     fn easyboard_install_theme();
     fn easyboard_set_theme(follow: bool, dark: bool);
     fn easyboard_apply_titlebars();
@@ -76,7 +78,6 @@ fn main() {
     #[cfg(windows)]
     attach_console();
     env_logger::Builder::from_env(env_logger::Env::default().default_filter_or("warn")).init();
-    config::migrate_to_data_dir();
     let cli = cli::Cli::parse();
     if let Some(opts) = &cli.list {
         let mut full = false;
@@ -92,6 +93,9 @@ fn main() {
             }
         }
         let opt = sort;
+        if !migrate::run_blocking() {
+            std::process::exit(2);
+        }
         match core::core().list_text(&opt, full) {
             Ok(t) => print!("{t}"),
             Err(e) => {
@@ -151,6 +155,66 @@ fn main() {
         std::process::exit(1);
     }
 
+    // The app comes first, before anything is loaded: the first start after an update may have to show a window
+    // while the files are moved (migrate.rs).
+    let early = config::Config::load();
+    // Follow the system theme with a style that honors the platform palette.
+    if std::env::var_os("QT_QUICK_CONTROLS_STYLE").is_none() {
+        std::env::set_var("QT_QUICK_CONTROLS_STYLE", "Fusion");
+    }
+
+    // Windows: let Qt draw dark title bars when the system is in dark mode.
+    #[cfg(windows)]
+    if std::env::var_os("QT_QPA_PLATFORM").is_none() {
+        std::env::set_var("QT_QPA_PLATFORM", "windows:darkmode=2");
+    }
+
+    // The tray menu's widget fallback makes Qt's Wayland plugin print a harmless
+    // "Failed to create grabbing popup" warning; hide just that category.
+    if std::env::var_os("QT_LOGGING_RULES").is_none() {
+        std::env::set_var("QT_LOGGING_RULES", "qt.qpa.wayland.warning=false");
+    }
+
+    unsafe {
+        easyboard_create_app();
+        easyboard_register_sandbox();
+        easyboard_set_app_names();
+        easyboard_set_quit_on_last_window_closed(false);
+        easyboard_install_theme();
+        easyboard_set_theme(early.theme_follow, early.theme_dark);
+    }
+    // Bundled fonts: Assistant for all text, Nunito Bold for page titles
+    for font in [
+        &include_bytes!("../assets/fonts/Nunito-Bold.ttf")[..],
+        &include_bytes!("../assets/fonts/Assistant-Light.ttf")[..],
+        &include_bytes!("../assets/fonts/Assistant-Regular.ttf")[..],
+        &include_bytes!("../assets/fonts/Assistant-SemiBold.ttf")[..],
+        &include_bytes!("../assets/fonts/Assistant-Bold.ttf")[..],
+    ] {
+        unsafe { easyboard_add_font(font.as_ptr(), font.len() as std::os::raw::c_ulong) };
+    }
+    unsafe { easyboard_set_app_font(c"Assistant".as_ptr()) };
+    // the language: EASYBOARD_LANGUAGE (for trying one out), else the setting, else the system's
+    i18n::apply(&std::env::var("EASYBOARD_LANGUAGE").unwrap_or_else(|_| early.language.clone()));
+    // Window icon (also used by the taskbar).
+    // Loaded from the bytes compiled into the binary, so it never depends on a file path.
+    let icon_bytes = ui::backend::app_icon_bytes();
+    unsafe { easyboard_set_window_icon_data(icon_bytes.as_ptr(), icon_bytes.len() as std::os::raw::c_ulong) };
+
+    {
+        // another EasyBoard may be moving the files right now: wait for it
+        let _lock = migrate::lock();
+        if migrate::pending() {
+            migrate::start();
+            let mut engine = QQmlApplicationEngine::new();
+            if let Some(engine) = engine.as_mut() {
+                engine.load(&QUrl::from("qrc:/qt/qml/EasyBoard/qml/Migration.qml"));
+            }
+            unsafe { easyboard_pump_until(migrate::finished) };
+            drop(engine);
+        }
+    }
+
     let core = core::core();
     core.start_mute_watcher();
     if let Err(e) = ipc::serve(core.clone()) {
@@ -176,7 +240,7 @@ fn main() {
     core.start_audio();
     notes::refresh();
     themes::install_builtins();
-    fx::prune_video_audio(&core.cfg.lock().sounds.iter().map(|s| s.path.clone()).collect::<Vec<_>>());
+    fx::clean_video_audio();
     // activate the theme's icons before the window loads
     let theme = core.cfg.lock().theme.clone();
     themes::set_styles(core.cfg.lock().theme_styles.clone().into_iter().collect());
@@ -197,36 +261,7 @@ fn main() {
     // double clicking a .ebtheme file opens EasyBoard (set up in the background; best effort)
     std::thread::spawn(fileassoc::register);
 
-    // Follow the system theme with a style that honors the platform palette.
-    if std::env::var_os("QT_QUICK_CONTROLS_STYLE").is_none() {
-        std::env::set_var("QT_QUICK_CONTROLS_STYLE", "Fusion");
-    }
 
-    // Windows: let Qt draw dark title bars when the system is in dark mode.
-    #[cfg(windows)]
-    if std::env::var_os("QT_QPA_PLATFORM").is_none() {
-        std::env::set_var("QT_QPA_PLATFORM", "windows:darkmode=2");
-    }
-
-    // The tray menu's widget fallback makes Qt's Wayland plugin print a harmless
-    // "Failed to create grabbing popup" warning; hide just that category.
-    if std::env::var_os("QT_LOGGING_RULES").is_none() {
-        std::env::set_var("QT_LOGGING_RULES", "qt.qpa.wayland.warning=false");
-    }
-
-
-    unsafe {
-        easyboard_create_app();
-        easyboard_register_sandbox();
-        easyboard_set_app_names();
-        easyboard_set_quit_on_last_window_closed(false);
-        easyboard_install_theme();
-        let (follow, dark) = {
-            let c = core.cfg.lock();
-            (c.theme_follow, c.theme_dark)
-        };
-        easyboard_set_theme(follow, dark);
-    }
     // The autostart entry is written again at every start: entries from before 0.3.1 don't have -n for
     // "Start minimized on startup", and EasyBoard may have moved since it was made.
     // Only after the QApplication exists: on Windows this uses Qt, and the first thread to touch Qt
@@ -239,24 +274,6 @@ fn main() {
             }
         });
     }
-    // Bundled fonts: Assistant for all text, Nunito Bold for page titles
-    for font in [
-        &include_bytes!("../assets/fonts/Nunito-Bold.ttf")[..],
-        &include_bytes!("../assets/fonts/Assistant-Light.ttf")[..],
-        &include_bytes!("../assets/fonts/Assistant-Regular.ttf")[..],
-        &include_bytes!("../assets/fonts/Assistant-SemiBold.ttf")[..],
-        &include_bytes!("../assets/fonts/Assistant-Bold.ttf")[..],
-    ] {
-        unsafe { easyboard_add_font(font.as_ptr(), font.len() as std::os::raw::c_ulong) };
-    }
-    unsafe { easyboard_set_app_font(c"Assistant".as_ptr()) };
-    // the language: EASYBOARD_LANGUAGE (for trying one out), else the setting, else the system's
-    i18n::apply(&std::env::var("EASYBOARD_LANGUAGE").unwrap_or_else(|_| core.cfg.lock().language.clone()));
-    // Window icon (also used by the taskbar).
-    // Loaded from the bytes compiled into the binary, so it never depends on a file path.
-    let icon_bytes = ui::backend::app_icon_bytes();
-    unsafe { easyboard_set_window_icon_data(icon_bytes.as_ptr(), icon_bytes.len() as std::os::raw::c_ulong) };
-
     // If the QML UI fails to load (missing Qt QML module, bad QML...), Qt only logs a
     // warning and the app would idle invisibly, blocking later launches. Detect it.
     {

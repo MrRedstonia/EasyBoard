@@ -445,8 +445,8 @@ pub fn is_video(path: &Path) -> bool {
         .unwrap_or(false)
 }
 
-/// Where the sound of a video is kept: a FLAC file next to the program's other data, named after the video
-/// and a short mark of the file it came from (so adding the same video twice reuses the first copy).
+/// Where the sound of a video is kept: a FLAC file in the cache folder, named after the video and a short mark
+/// of the file it came from (so opening the same video twice reuses the first copy).
 fn extracted_path(video: &Path) -> Result<std::path::PathBuf, String> {
     use std::hash::{Hash, Hasher};
     let meta = std::fs::metadata(video).map_err(|e| format!("cannot read {}: {e}", video.display()))?;
@@ -504,27 +504,20 @@ fn extract_to(video: &Path, dest: &Path) -> Result<(), String> {
     std::fs::rename(&tmp, dest).map_err(|e| format!("cannot write {}: {e}", dest.display()))
 }
 
-/// Removes sound taken out of videos that no sound on the board uses and that is over a day old (the sound
-/// editor leaves its copies behind). Called once at startup.
-pub fn prune_video_audio(in_use: &[String]) {
-    let Ok(rd) = std::fs::read_dir(crate::config::video_audio_dir()) else { return };
-    let day = std::time::Duration::from_secs(24 * 3600);
-    for e in rd.flatten() {
-        let p = e.path();
-        let old = e.metadata().and_then(|m| m.modified()).ok().and_then(|t| t.elapsed().ok()).map(|a| a > day).unwrap_or(false);
-        if old && !in_use.iter().any(|u| Path::new(u) == p) {
-            let _ = std::fs::remove_file(&p);
-        }
-    }
+/// Empties the folder of extracted video sound (what a crash left behind). Called once at startup.
+pub fn clean_video_audio() {
+    let _ = std::fs::remove_dir_all(crate::config::video_audio_dir());
 }
 
-/// The file to use for a chosen sound: videos are replaced by the extracted sound, everything else stays.
-pub fn audio_source(path: &str) -> Result<String, String> {
+/// The file to read for a chosen sound, and the temporary file made for it (to delete when done): videos are
+/// replaced by the extracted sound, everything else stays.
+pub fn audio_source(path: &str) -> Result<(String, Option<std::path::PathBuf>), String> {
     let p = Path::new(path);
     if is_video(p) && p.is_file() {
-        return extract_audio(p).map(|d| d.to_string_lossy().into_owned());
+        let d = extract_audio(p)?;
+        return Ok((d.to_string_lossy().into_owned(), Some(d)));
     }
-    Ok(path.to_string())
+    Ok((path.to_string(), None))
 }
 
 /// Runs `ffmpeg -version`; the error says what was tried.

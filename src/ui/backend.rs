@@ -395,6 +395,16 @@ pub mod qobject {
         #[cxx_name = "setAppearance"]
         fn set_appearance(self: &Backend, follow: bool, dark: bool, tray_follow: bool, tray_dark: bool, tint: bool, show_ids: bool);
         /// The chosen language ("" = the system's) and, as JSON, the languages to choose from: [{code, name}].
+        /// The migration window (see migrate.rs): its progress as JSON, a new try after an error, and quitting.
+        #[qinvokable]
+        #[cxx_name = "migrationState"]
+        fn migration_state(self: &Backend) -> QString;
+        #[qinvokable]
+        #[cxx_name = "migrationRetry"]
+        fn migration_retry(self: &Backend);
+        #[qinvokable]
+        #[cxx_name = "migrationQuit"]
+        fn migration_quit(self: &Backend);
         #[qinvokable]
         #[cxx_name = "languageSetting"]
         fn language_setting(self: &Backend) -> QString;
@@ -1506,6 +1516,18 @@ impl qobject::Backend {
             Ok(m) => c.report(m),
             Err(e) => c.report(e),
         }
+    }
+
+    fn migration_state(&self) -> QString {
+        QString::from(&crate::migrate::state_json())
+    }
+
+    fn migration_retry(&self) {
+        crate::migrate::start();
+    }
+
+    fn migration_quit(&self) {
+        std::process::exit(1);
     }
 
     fn language_setting(&self) -> QString {

@@ -249,6 +249,7 @@ impl Core {
 
     pub fn shutdown(&self) {
         self.flush_save();
+        self.editor.lock().clear();
         self.mixer.stop_all();
         if let Some(mut o) = self.outputs.lock().take() {
             o.stop();
@@ -742,10 +743,6 @@ impl Core {
         let s = cfg.sounds.remove(pos);
         if let Some(img) = &s.image {
             config::delete_image(img);
-        }
-        // the sound taken out of a video goes too, when no other sound uses it
-        if Path::new(&s.path).starts_with(config::video_audio_dir()) && !cfg.sounds.iter().any(|o| o.path == s.path) {
-            let _ = std::fs::remove_file(&s.path);
         }
         cfg.save().map_err(|e| e.to_string())?;
         drop(cfg);

@@ -706,6 +706,65 @@
     </message>
 </context>
 <context>
+    <name>Migration</name>
+    <message>
+        <source>Copying files…</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Verifying files…</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Updating your settings…</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Cleaning old files…</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Done</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Something went wrong</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Getting ready…</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Migration failed</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Migrating</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Your files were not touched: nothing is deleted before everything has been copied and checked. Reason: %1</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>EasyBoard is moving your files to a new folder structure. This only happens once and can take a moment. Please keep EasyBoard open.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>%1 of %2 files</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Quit</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Try again</source>
+        <translation type="unfinished"></translation>
+    </message>
+</context>
+<context>
     <name>SettingsPage</name>
     <message>
         <source>No input</source>

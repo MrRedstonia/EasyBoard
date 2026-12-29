@@ -22,6 +22,8 @@ struct Snap {
 pub struct Session {
     pub buf: Option<Arc<Decoded>>,
     pub path: String,
+    /// The sound taken out of a video that `path` is: deleted when the editor lets go of it.
+    temp: Option<std::path::PathBuf>,
     undo: Vec<Snap>,
     redo: Vec<Snap>,
     clip: Option<Arc<Decoded>>,
@@ -32,7 +34,21 @@ fn frames_of(d: &Option<Arc<Decoded>>) -> usize {
 }
 
 impl Session {
-    pub fn open(&mut self, data: Arc<Decoded>, path: &str) {
+    pub fn is_video(&self) -> bool {
+        self.temp.is_some()
+    }
+
+    fn drop_temp(&mut self, keep: Option<&std::path::Path>) {
+        if let Some(t) = self.temp.take() {
+            if Some(t.as_path()) != keep {
+                let _ = std::fs::remove_file(t);
+            }
+        }
+    }
+
+    pub fn open(&mut self, data: Arc<Decoded>, path: &str, temp: Option<std::path::PathBuf>) {
+        self.drop_temp(temp.as_deref());
+        self.temp = temp;
         self.buf = Some(data);
         self.path = path.to_string();
         self.undo.clear();
@@ -40,6 +56,7 @@ impl Session {
     }
 
     pub fn clear(&mut self) {
+        self.drop_temp(None);
         self.buf = None;
         self.path.clear();
         self.undo.clear();
@@ -60,6 +77,7 @@ impl Session {
             "hasClip": self.clip.is_some(),
             "loaded": self.buf.is_some(),
             "path": self.path,
+            "video": self.temp.is_some(),
             "name": std::path::Path::new(&self.path).file_name().and_then(|n| n.to_str()).unwrap_or(""),
             "start": start,
             "end": end,
@@ -173,3 +191,29 @@ impl Session {
     }
 }
 
+
+#[cfg(test)]
+mod temp_tests {
+    use super::*;
+
+    #[test]
+    fn the_extracted_file_goes_when_the_editor_lets_go_of_it() {
+        let dir = std::env::temp_dir().join(format!("eb-temp-test-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let (a, b) = (dir.join("a.flac"), dir.join("b.flac"));
+        for f in [&a, &b] {
+            std::fs::write(f, b"x").unwrap();
+        }
+        let data = Arc::new(Decoded { samples: vec![0.0; 8], rate: 48_000 });
+        let mut s = Session::default();
+        s.open(data.clone(), "/v/a.mp4", Some(a.clone()));
+        assert!(s.is_video() && a.exists());
+        s.open(data.clone(), "/v/a.mp4", Some(a.clone())); // the same video again: its file stays
+        assert!(a.exists());
+        s.open(data.clone(), "/v/b.mp4", Some(b.clone())); // another one: the first goes
+        assert!(!a.exists() && b.exists());
+        s.open(data, "/music/c.mp3", None); // an audio file: the video's is gone
+        assert!(!b.exists() && !s.is_video());
+        let _ = std::fs::remove_dir_all(dir);
+    }
+}

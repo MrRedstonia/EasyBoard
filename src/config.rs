@@ -253,81 +253,16 @@ pub fn data_dir() -> PathBuf {
     config_dir()
 }
 
-/// Moves what older versions kept in the config folder (everything except config.json) into
-/// `data_dir()`, and points the sounds' paths in config.json at their new place. Safe to run on every
-/// start: it does nothing once everything has moved. Linux only.
-pub fn migrate_to_data_dir() {
-    let (old, new) = (config_dir(), data_dir());
-    if old == new || !old.is_dir() {
-        return;
-    }
-    let mut moved = false;
-    if let Ok(rd) = fs::read_dir(&old) {
-        for e in rd.flatten() {
-            let name = e.file_name();
-            let n = name.to_string_lossy();
-            if n == "config.json" || n == "config.json.tmp" {
-                continue;
-            }
-            // icons older versions wrote here: they are made in the temporary folder now
-            if n == "app_icon.png" || n.starts_with("tray_icon") {
-                let _ = fs::remove_file(e.path());
-                continue;
-            }
-            let target = new.join(&name);
-            if target.exists() {
-                continue; // never overwrite
-            }
-            let _ = fs::create_dir_all(&new);
-            if fs::rename(e.path(), &target).is_ok() {
-                moved = true;
-            } else if copy_all(&e.path(), &target).is_ok() {
-                let _ = if e.path().is_dir() { fs::remove_dir_all(e.path()) } else { fs::remove_file(e.path()) };
-                moved = true;
-            } else {
-                log::warn!("could not move {} to {}", e.path().display(), target.display());
-            }
-        }
-    }
-    // sounds in the library folder are stored in config.json by their full path
-    let file = config_file();
-    if let Ok(text) = fs::read_to_string(&file) {
-        let esc = |p: &Path| {
-            let q = serde_json::to_string(&p.join("sounds").to_string_lossy()).unwrap_or_default();
-            q.trim_matches('"').to_string()
-        };
-        let (from, to) = (esc(&old), esc(&new));
-        if moved || text.contains(&format!("{from}/")) {
-            let fixed = text.replace(&format!("{from}/"), &format!("{to}/"));
-            if fixed != text {
-                let tmp = old.join("config.json.tmp");
-                if fs::write(&tmp, fixed).is_ok() {
-                    let _ = fs::rename(&tmp, &file);
-                }
-            }
-        }
-    }
-}
-
-fn copy_all(from: &Path, to: &Path) -> io::Result<()> {
-    if from.is_dir() {
-        fs::create_dir_all(to)?;
-        for e in fs::read_dir(from)? {
-            let e = e?;
-            copy_all(&e.path(), &to.join(e.file_name()))?;
-        }
-        Ok(())
-    } else {
-        fs::copy(from, to).map(|_| ())
-    }
-}
-
 pub fn images_dir() -> PathBuf { data_dir().join("images") }
 /// Where sounds downloaded from the Sound Library are stored.
 pub fn library_dir() -> PathBuf { data_dir().join("sounds") }
-/// The sound taken out of videos (see fx::extract_audio).
-pub fn video_audio_dir() -> PathBuf { data_dir().join("video-audio") }
-fn config_file() -> PathBuf { config_dir().join("config.json") }
+/// The sound taken out of videos while the editor has them open (see fx::extract_audio): a cache, emptied at every start.
+pub fn video_audio_dir() -> PathBuf {
+    ProjectDirs::from("com", "MrRedstonia", "EasyBoard")
+        .map(|d| d.cache_dir().join("video-audio"))
+        .unwrap_or_else(|| std::env::temp_dir().join("easyboard-video-audio"))
+}
+pub fn config_file() -> PathBuf { config_dir().join("config.json") }
 
 const OLD_BLUE: &str = "#0090ff";
 pub const NEW_BLUE: &str = "#0b74d1";

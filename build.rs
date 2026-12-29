@@ -55,6 +55,7 @@ fn main() {
             rust_files: &["src/ui/backend.rs"],
             qml_files: &[
                 "qml/Main.qml",
+                "qml/Migration.qml",
                 "qml/FrostSurface.qml",
                 "qml/SetupWizard.qml",
                 "qml/BoardPage.qml",

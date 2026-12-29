@@ -28,13 +28,25 @@ impl Core {
     }
 
     fn editor_open(&self, path: &str, gen: Option<u64>) -> Result<String, String> {
-        let path = &crate::fx::audio_source(path)?;
-        let data = self.load(path)?;
+        let (audio, temp) = crate::fx::audio_source(path)?;
+        let forget = |temp: &Option<std::path::PathBuf>| {
+            if let Some(t) = temp {
+                let _ = std::fs::remove_file(t);
+            }
+        };
+        let data = match self.load(&audio) {
+            Ok(d) => d,
+            Err(e) => {
+                forget(&temp);
+                return Err(e);
+            }
+        };
         if gen.is_some_and(|g| !self.load_job.current(g)) {
+            forget(&temp);
             return Err("cancelled".into());
         }
         let mut s = self.editor.lock();
-        s.open(data, path);
+        s.open(data, path, temp);
         Ok(s.state(0.0, 1.0).to_string())
     }
 
@@ -182,11 +194,14 @@ impl Core {
     /// it, and board sounds using the old file are repointed. `dest` given: write a copy there
     /// (format from its extension) and leave everything else alone.
     pub fn editor_save(&self, p: fx::Params, sel: Option<fx::SelFx>, dest: &str, format: &str) -> Result<String, String> {
-        let (data, path) = {
+        let (data, path, video) = {
             let s = self.editor.lock();
-            (s.data().ok_or("There is nothing to save.")?, s.path.clone())
+            (s.data().ok_or("There is nothing to save.")?, s.path.clone(), s.is_video())
         };
         let path = path.as_str();
+        if video && dest.trim().is_empty() {
+            return Err("A video can't be replaced. Use \"Save as Copy\".".into());
+        }
         if path.is_empty() && dest.trim().is_empty() {
             return Err("This audio has no file yet. Use \"Save as Copy\".".into());
         }

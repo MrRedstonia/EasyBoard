@@ -7,6 +7,7 @@
 #include <QGuiApplication>
 #include <QIcon>
 #include <QTimer>
+#include <QEventLoop>
 #include <QQuickWindow>
 #include <QQuickItem>
 #include <QQmlEngine>
@@ -97,6 +98,10 @@ public:
 };
 
 extern "C" void easyboard_create_app() {
+    static bool made = false;    // the window that shows a migration needs the app before the rest of the start
+    if (made)
+        return;
+    made = true;
     // Rust's std::env::set_var does not reach the C runtime copy Qt reads on
     // Windows, so the style and platform options are set here instead.
     if (!qEnvironmentVariableIsSet("QT_QUICK_CONTROLS_STYLE"))
@@ -154,6 +159,19 @@ extern "C" int easyboard_clipboard_file(char *buf, int cap) {
 
 extern "C" void easyboard_clipboard_clear() {
     QGuiApplication::clipboard()->clear();
+}
+
+// Runs the event loop until `done()` says so, for a window that is shown before the real start.
+extern "C" void easyboard_pump_until(bool (*done)()) {
+    QEventLoop loop;
+    QTimer tick;
+    tick.setInterval(40);
+    QObject::connect(&tick, &QTimer::timeout, [&] {
+        if (done())
+            loop.quit();
+    });
+    tick.start();
+    loop.exec();
 }
 
 extern "C" int easyboard_exec() {

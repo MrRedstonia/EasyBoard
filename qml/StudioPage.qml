@@ -15,6 +15,8 @@ Item {
     property var progressMap: ({})
 
     property string filePath: ""
+    property bool isVideo: false   // filePath is a video: its sound is edited, the video itself is never replaced
+    readonly property bool canOverwrite: filePath !== "" && !isVideo
     property string fileName: ""
     property var peaks: []
     property real duration: 0
@@ -328,6 +330,7 @@ Item {
         peaks = d.peaks
         duration = d.duration
         filePath = d.path
+        isVideo = d.video === true
         fileName = d.name
         hasClip = d.hasClip
         loaded = d.loaded
@@ -589,7 +592,7 @@ Item {
 
     // "dest" empty = overwrite the original; otherwise save a copy there.
     function save(dest) {
-        if (dest === "" && filePath === "") { askCopy(); return false }   // nothing to overwrite yet
+        if (dest === "" && !canOverwrite) { askCopy(); return false }   // nothing to overwrite yet
         var r = backend.editorSave(paramsJson(), dest, formatExts[formatBox.currentIndex])
         if (r.indexOf("ok:") === 0) {
             setStatus(qsTr("Saved: %1").arg(r.substring(3)), false)
@@ -602,7 +605,7 @@ Item {
     function extOf(p) { var m = /\.([^.\/\\]+)$/.exec(p); return m ? m[1].toLowerCase() : "" }
     // "Save" overwrites the file (and with another format selected, changes its format): ask first
     function trySave() {
-        if (filePath === "") save("")   // nothing to overwrite: asks where to save
+        if (!canOverwrite) save("")   // nothing to overwrite: asks where to save
         else if (extOf(filePath) !== formatExts[formatBox.currentIndex]) formatPopup.open()
         else overwritePopup.open()
     }
@@ -765,7 +768,7 @@ Item {
                     accent: true
                     onClicked: {
                         leavePopup.close()
-                        if (root.filePath === "") { root.afterSave = root.pendingOpen; root.askCopy() }
+                        if (!root.canOverwrite) { root.afterSave = root.pendingOpen; root.askCopy() }
                         else if (root.save("")) root.load(root.pendingOpen)
                     }
                 }
