@@ -16,6 +16,7 @@ extern "C" {
     fn easyboard_set_theme(follow: bool, dark: bool);
     fn easyboard_system_dark() -> bool;
     fn easyboard_title_font(buf: *mut std::os::raw::c_char, cap: i32) -> i32;
+    fn easyboard_system_font(buf: *mut std::os::raw::c_char, cap: i32) -> i32;
     fn easyboard_clipboard_file(buf: *mut std::os::raw::c_char, cap: i32) -> i32;
     fn easyboard_clipboard_clear();
     fn easyboard_frame_height() -> i32;
@@ -577,6 +578,9 @@ pub mod qobject {
         #[qinvokable]
         #[cxx_name = "titleFont"]
         fn title_font(self: &Backend) -> QString;
+        #[qinvokable]
+        #[cxx_name = "systemFont"]
+        fn system_font(self: &Backend) -> QString;
         #[qinvokable]
         #[cxx_name = "windowMenu"]
         fn window_menu(self: &Backend, x: i32, y: i32) -> bool;
@@ -1403,6 +1407,15 @@ impl qobject::Backend {
     fn title_font(&self) -> QString {
         let mut buf = vec![0u8; 512];
         let n = unsafe { easyboard_title_font(buf.as_mut_ptr() as *mut std::os::raw::c_char, buf.len() as i32) };
+        if n <= 0 {
+            return QString::from("");
+        }
+        QString::from(&String::from_utf8_lossy(&buf[..n as usize]).to_string())
+    }
+
+    fn system_font(&self) -> QString {
+        let mut buf = vec![0u8; 512];
+        let n = unsafe { easyboard_system_font(buf.as_mut_ptr() as *mut std::os::raw::c_char, buf.len() as i32) };
         if n <= 0 {
             return QString::from("");
         }

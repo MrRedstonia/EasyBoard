@@ -659,6 +659,7 @@ pub fn load(id: &str) -> Result<Value, String> {
             "size": num(&font, "size", 0.0),
             // weight of the page titles (100..900; 0 = a light 300, as in EasyBoard 0.3)
             "titleWeight": num(&font, "titleWeight", 0.0).clamp(0.0, 900.0),
+            "titleFamily": font.get("titleFamily").and_then(|v| v.as_str()).unwrap_or(""),
         },
         "background": {
             "color": bg_s("color"),
@@ -1114,6 +1115,23 @@ mod tests {
         let (report, ok) = check(&dir);
         assert!(ok && report.contains("sandbox is turned off") && report.contains("Needs it."), "{report}");
         let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn the_install_check_reports_why_the_sandbox_is_off() {
+        use std::io::Write;
+        let path = std::env::temp_dir().join(format!("eb-inspect-test-{}.zip", std::process::id()));
+        let mut zip = zip::ZipWriter::new(fs::File::create(&path).unwrap());
+        let opts = zip::write::SimpleFileOptions::default();
+        zip.start_file("theme.xml", opts).unwrap();
+        zip.write_all(br#"<theme id="me.inspect" name="T" author="Me"><sandbox enabled="false" reason="Needs the keyboard."/></theme>"#).unwrap();
+        zip.start_file("Bg.qml", opts).unwrap();
+        zip.write_all(b"import QtQuick\nItem {}\n").unwrap();
+        zip.finish().unwrap();
+        let r = inspect_zip(&path).unwrap();
+        let _ = fs::remove_file(&path);
+        assert_eq!(r["unsandboxed"], true);
+        assert_eq!(r["unsandboxedReason"], "Needs the keyboard.");
     }
 
     #[test]

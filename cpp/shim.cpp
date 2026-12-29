@@ -238,6 +238,16 @@ extern "C" int easyboard_title_font(char *buf, int cap) {
     return n;
 }
 
+// The system's normal text font as "family|point size|pixel size" (the Legacy theme's font).
+extern "C" int easyboard_system_font(char *buf, int cap) {
+    const QFont f = QFontDatabase::systemFont(QFontDatabase::GeneralFont);
+    const QByteArray b = QStringLiteral("%1|%2|%3").arg(f.family()).arg(f.pointSizeF()).arg(f.pixelSize()).toUtf8();
+    const int n = qMin(int(b.size()), cap - 1);
+    memcpy(buf, b.constData(), size_t(n));
+    buf[n] = 0;
+    return n;
+}
+
 // Sets the font of all text: the system size plus 1 px, since the bundled font runs small.
 extern "C" void easyboard_set_app_font(const char *family) {
     QFont f = QGuiApplication::font();

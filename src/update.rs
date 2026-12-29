@@ -28,6 +28,9 @@ enum Method {
     AppImage,
     Tarball,
     Windows,
+    /// An all-users install (Program Files) that the installer made writable for everyone: the files are replaced
+    /// from a zip by a small script, so there is no installer and no administrator prompt.
+    WindowsFiles,
     Mac,
     Page,
 }
@@ -37,7 +40,7 @@ impl Method {
         match self {
             Method::AppImage => "appimage",
             Method::Tarball => "tarball",
-            Method::Windows => "windows",
+            Method::Windows | Method::WindowsFiles => "windows",
             Method::Mac => "mac",
             Method::Page => "page",
         }
@@ -154,6 +157,7 @@ fn pick_asset(assets: &[serde_json::Value], method: Method) -> Option<(String, S
         Method::AppImage => n.ends_with(".AppImage"),
         Method::Tarball => n.ends_with(".tar.gz"),
         Method::Windows => n.ends_with("-setup.exe"),
+        Method::WindowsFiles => n.ends_with("-windows.zip"),
         Method::Mac => n.ends_with(".dmg"),
         Method::Page => false,
     };
@@ -230,7 +234,12 @@ fn check() -> serde_json::Value {
         return serde_json::json!({ "state": "uptodate", "current": current, "latest": latest, "url": page });
     }
     let assets = body["assets"].as_array().cloned().unwrap_or_default();
-    let (method, target) = detect();
+    let (mut method, mut target) = detect();
+    if method == Method::Windows && pick_asset(&assets, Method::WindowsFiles).is_some() {
+        if let Some(dir) = target.parent().filter(|d| in_program_files(d) && writable_dir(d)) {
+            (method, target) = (Method::WindowsFiles, dir.to_path_buf());
+        }
+    }
     let asset = pick_asset(&assets, method);
     let sums = pick_by_name(&assets, "SHA256SUMS.txt");
     let installable = method != Method::Page && asset.is_some() && sums.is_some();
@@ -393,6 +402,12 @@ fn run_install(rel: &Release) -> Result<(), String> {
                 .map_err(|e| format!("could not start the installer: {e}"))?;
             Ok(())
         }
+        Method::WindowsFiles => {
+            let zip = staging.join(&rel.asset_name);
+            download(&rel.asset_url, &zip, &want)?;
+            set_progress("installing", 0, 0);
+            install_windows_files(&zip, &rel.target)
+        }
         Method::Mac => {
             let dmg = staging.join(&rel.asset_name);
             download(&rel.asset_url, &dmg, &want)?;
@@ -475,6 +490,106 @@ fn install_tarball(archive: &Path, root: &Path) -> Result<(), String> {
     Ok(())
 }
 
+/// True for a folder in Program Files (the places an all-users install goes to).
+fn in_program_files(dir: &Path) -> bool {
+    let lower = |p: &Path| p.to_string_lossy().to_lowercase().replace('/', "\\");
+    let dir = lower(dir);
+    ["ProgramFiles", "ProgramFiles(x86)", "ProgramW6432"].iter().filter_map(|v| std::env::var(v).ok()).any(|root| {
+        let root = lower(Path::new(&root)).trim_end_matches('\\').to_string();
+        !root.is_empty() && dir.starts_with(&format!("{root}\\"))
+    })
+}
+
+/// Unpacks a zip into `dest`, keeping only safe relative paths (no `..`, no drive letters).
+fn unzip_to(zip_path: &Path, dest: &Path) -> Result<(), String> {
+    let mut zip = zip::ZipArchive::new(std::fs::File::open(zip_path).map_err(|e| e.to_string())?).map_err(|e| e.to_string())?;
+    for i in 0..zip.len() {
+        let mut f = zip.by_index(i).map_err(|e| e.to_string())?;
+        let name = f.name().replace('\\', "/");
+        let parts: Vec<&str> = name.split('/').filter(|p| !p.is_empty() && *p != ".").collect();
+        if parts.is_empty() || parts.iter().any(|p| *p == ".." || p.contains(':')) {
+            continue;
+        }
+        let out = parts.iter().fold(dest.to_path_buf(), |p, c| p.join(c));
+        if f.is_dir() || name.ends_with('/') {
+            std::fs::create_dir_all(&out).map_err(|e| e.to_string())?;
+        } else {
+            if let Some(p) = out.parent() {
+                std::fs::create_dir_all(p).map_err(|e| e.to_string())?;
+            }
+            let mut file = std::fs::File::create(&out).map_err(|e| format!("{}: {e}", out.display()))?;
+            std::io::copy(&mut f, &mut file).map_err(|e| e.to_string())?;
+        }
+    }
+    Ok(())
+}
+
+/// The script that finishes a files update: waits until this program has quit, copies the new files over the old
+/// ones, starts EasyBoard again and removes the unpacked update.
+fn windows_update_script(pid: u32, new: &Path, app: &Path) -> String {
+    format!(
+        "@echo off\r\n\
+         set \"NEW={new}\"\r\n\
+         set \"APP={app}\"\r\n\
+         set /a n=0\r\n\
+         :wait\r\n\
+         set /a n+=1\r\n\
+         if %n% gtr 120 goto copy\r\n\
+         tasklist /FI \"PID eq {pid}\" /NH 2>nul | find \"{pid}\" >nul\r\n\
+         if not errorlevel 1 (\r\n\
+           ping -n 2 127.0.0.1 >nul\r\n\
+           goto wait\r\n\
+         )\r\n\
+         :copy\r\n\
+         robocopy \"%NEW%\" \"%APP%\" /E /IS /IT /R:10 /W:1 /NFL /NDL /NJH /NJS /NP >nul\r\n\
+         start \"\" \"%APP%\\easyboard.exe\"\r\n\
+         rd /s /q \"%NEW%\"\r\n",
+        new = new.display(),
+        app = app.display(),
+        pid = pid
+    )
+}
+
+/// Unpacks the update next to the files it replaces (the folder is writable, that is the point) and starts a script that
+/// swaps the files in once this program has quit, then starts it again.
+fn install_windows_files(zip: &Path, app: &Path) -> Result<(), String> {
+    let stage = app.join(format!(".easyboard-update-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&stage);
+    std::fs::create_dir_all(&stage).map_err(|e| format!("could not make a folder for the update: {e}"))?;
+    let fail = |e: String| {
+        let _ = std::fs::remove_dir_all(&stage);
+        Err(e)
+    };
+    if let Err(e) = unzip_to(zip, &stage) {
+        return fail(format!("could not unpack the update: {e}"));
+    }
+    if !stage.join("easyboard.exe").is_file() {
+        return fail("the update has an unexpected layout".into());
+    }
+    let script = std::env::temp_dir().join("easyboard-update.cmd");
+    if let Err(e) = std::fs::write(&script, windows_update_script(std::process::id(), &stage, app)) {
+        return fail(format!("could not write the update script: {e}"));
+    }
+    #[cfg(windows)]
+    {
+        use std::os::windows::process::CommandExt;
+        // no console window, and it must outlive this program: CREATE_NO_WINDOW | DETACHED_PROCESS | CREATE_NEW_PROCESS_GROUP
+        let started = std::process::Command::new("cmd")
+            .raw_arg(format!("/C \"\"{}\"\"", script.display()))
+            .creation_flags(0x0800_0000 | 0x0000_0008 | 0x0000_0200)
+            .spawn();
+        match started {
+            Ok(_) => Ok(()),
+            Err(e) => fail(format!("could not start the update script: {e}")),
+        }
+    }
+    #[cfg(not(windows))]
+    {
+        let _ = &script;
+        fail("this kind of update only exists on Windows".into())
+    }
+}
+
 /// Copies the new app out of the .dmg next to the old one; a helper swaps them once this process has quit.
 fn install_mac(dmg: &Path, app: &Path) -> Result<(), String> {
     let run = |cmd: &str, args: &[&std::ffi::OsStr]| -> Result<(), String> {
@@ -518,6 +633,43 @@ mod tests {
     use std::net::TcpListener;
 
     #[test]
+    fn a_files_update_is_unpacked_safely_and_scripted() {
+        use std::io::Write;
+        let dir = std::env::temp_dir().join(format!("eb-upd-test-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        let zip_path = dir.join("u.zip");
+        let mut zip = zip::ZipWriter::new(std::fs::File::create(&zip_path).unwrap());
+        let o = zip::write::SimpleFileOptions::default();
+        zip.start_file("easyboard.exe", o).unwrap();
+        zip.write_all(b"exe").unwrap();
+        zip.start_file("plugins\\\\a.dll", o).unwrap();
+        zip.write_all(b"dll").unwrap();
+        zip.start_file("../evil.txt", o).unwrap();
+        zip.write_all(b"x").unwrap();
+        zip.start_file("C:/evil2.txt", o).unwrap();
+        zip.write_all(b"x").unwrap();
+        zip.finish().unwrap();
+        let out = dir.join("out");
+        unzip_to(&zip_path, &out).unwrap();
+        assert_eq!(std::fs::read(out.join("easyboard.exe")).unwrap(), b"exe");
+        assert_eq!(std::fs::read(out.join("plugins").join("a.dll")).unwrap(), b"dll");
+        assert!(!dir.join("evil.txt").exists() && !out.join("evil2.txt").exists());
+        let script = windows_update_script(4242, Path::new("C:\\Program Files\\EasyBoard\\.up"), Path::new("C:\\Program Files\\EasyBoard"));
+        assert!(script.contains("PID eq 4242") && script.contains("set \"APP=C:\\Program Files\\EasyBoard\"") && script.contains("robocopy") && script.contains("\r\n"));
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn program_files_folders_are_recognized() {
+        std::env::set_var("ProgramFiles", "C:\\Program Files");
+        assert!(in_program_files(Path::new("C:\\Program Files\\EasyBoard")));
+        assert!(in_program_files(Path::new("c:/program files/EasyBoard")));
+        assert!(!in_program_files(Path::new("C:\\Program Files Evil\\EasyBoard")));
+        assert!(!in_program_files(Path::new("C:\\Users\\me\\AppData\\Local\\Programs\\EasyBoard")));
+    }
+
+    #[test]
     fn versions_compare() {
         assert!(newer("0.4.0", "0.3.2"));
         assert!(newer("0.4.0", "0.4.0-rc"));
@@ -544,6 +696,7 @@ mod tests {
         assert_eq!(pick(Method::AppImage).as_deref(), Some("EasyBoard-0.4.0-x86_64.AppImage"));
         assert_eq!(pick(Method::Tarball).as_deref(), Some("EasyBoard-0.4.0-linux-x86_64.tar.gz"));
         assert_eq!(pick(Method::Windows).as_deref(), Some("EasyBoard-0.4.0-setup.exe"));
+        assert_eq!(pick(Method::WindowsFiles), None, "no zip in the release");
         assert_eq!(pick(Method::Mac).as_deref(), Some("EasyBoard-0.4.0-macOS-universal.dmg"));
         assert_eq!(pick(Method::Page), None);
     }

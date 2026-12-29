@@ -110,7 +110,9 @@ jobs:
       - uses: actions/upload-artifact@v7
         with:
           name: EasyBoard-Windows
-          path: dist/*-setup.exe
+          path: |
+            dist/*-setup.exe
+            dist/*-windows.zip
 
   linux:
     # the oldest Ubuntu GitHub offers: the result then runs on most distributions

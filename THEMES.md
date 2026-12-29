@@ -162,9 +162,10 @@ Colors are `#rrggbb`, or `#aarrggbb` with transparency in front (`#80ffffff` = h
 | Attribute | Meaning |
 |-----------|---------|
 | `file`    | A `.ttf` / `.otf` file in the theme, used for the whole app. |
-| `family`  | A font installed on the computer (used when there is no `file`). |
+| `family`  | A font installed on the computer (used when there is no `file`). `system` is the computer's normal text font, which is what EasyBoard 0.3 used (EasyBoard's own look uses the bundled Assistant). |
 | `size`    | Base text size in pixels. Titles and some labels keep their own sizes. |
-| `titleWeight` | Weight of the page titles, 100 to 900 (default: a light 300, as in EasyBoard 0.3; the new look uses 600). |
+| `titleWeight` | Weight of the page titles, 100 to 900 (default: a light 300, as in EasyBoard 0.3; EasyBoard's own look uses 700). |
+| `titleFamily` | Font of the page titles (default: the theme's text font). `Nunito` is the rounded font EasyBoard's own look uses for its titles; it comes with EasyBoard. |
 
 Check a font's license before you share it in a theme.
 

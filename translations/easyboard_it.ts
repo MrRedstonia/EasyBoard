@@ -1447,19 +1447,15 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>“%1” by %2 turns off the sandbox that normally keeps a theme&apos;s code contained.</source>
+        <source>“%1” by %2 turns off the sandbox that keeps a theme&apos;s code contained.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>“%1” turns off the sandbox that normally keeps a theme&apos;s code contained.</source>
+        <source>“%1” turns off the sandbox that keeps a theme&apos;s code contained.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>Its code can then do anything EasyBoard can: read and change your files, see everything in EasyBoard and connect to the internet. Only install this theme if you trust where it came from.</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Make sure its code is safe first: a theme file is a zip archive, so you can open it and read its .qml and .js files yourself (or ask someone you trust to), and check that they only do what the theme says it needs.</source>
+        <source>Its code can then read and change your files and connect to the internet. Only install it if you trust the author.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>

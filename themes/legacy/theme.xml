@@ -14,5 +14,7 @@
           sidebar="#323232" board="#1d1d1d"/>
   <tiles radius="18" pictureStyle="inset" addStyle="solid"/>
   <layout boardButtonStyle="text"/>
+  <font family="system"/>
+  <sidebar fontSize="14"/>
   <controls hiddenColors="dots"/>
 </theme>

@@ -197,7 +197,7 @@ ApplicationWindow {
     readonly property bool borderHiddenColors: !themed || theme.controls.hiddenColors === "border"
     readonly property bool dashedAdd: !themed || theme.tiles.addStyle === "dashed"
     // Page titles: Nunito in the default look, the theme's font otherwise
-    readonly property string titleFamily: themed ? font.family : "Nunito"
+    readonly property string titleFamily: themed ? (theme.font.titleFamily !== "" ? theme.font.titleFamily : font.family) : "Nunito"
     readonly property int titleWeight: themed ? (theme.font.titleWeight > 0 ? theme.font.titleWeight : Font.Light) : Font.Bold
     // Loop / Stop sit on the right in the new design, on the left in a theme
     readonly property var boardButtonOrder: !newLayout ? ["loop", "stop", "hear", "|"] : ["|", "hear", "loop", "stop"]
@@ -246,6 +246,13 @@ ApplicationWindow {
         if (!themed) return Qt.application.font
         var f = { family: Qt.application.font.family, pointSize: Qt.application.font.pointSize }
         if (theme.font.url !== "" && themeFont.status === FontLoader.Ready) f.family = themeFont.name
+        else if (theme.font.family === "system") {
+            // the platform's normal text font, as EasyBoard 0.3 used it (family|point size|pixel size)
+            var s = backend.systemFont().split("|")
+            if (s[0] !== "") f.family = s[0]
+            if (parseFloat(s[1]) > 0) f.pointSize = parseFloat(s[1])
+            else if (parseInt(s[2]) > 0) { delete f.pointSize; f.pixelSize = parseInt(s[2]) }
+        }
         else if (theme.font.family !== "") f.family = theme.font.family
         if (theme.font.size > 0) { delete f.pointSize; f.pixelSize = theme.font.size }
         return Qt.font(f)

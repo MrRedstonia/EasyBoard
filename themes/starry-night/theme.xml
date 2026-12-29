@@ -8,8 +8,8 @@
           base="#141a3a" button="#1b2250" tooltip="#1b2250"
           sidebar="#b3080c1f" panel="#e60c1230" board="#59070b20" control="#33aab4ff"/>
   <background mode="behind"/>
-  <layout design="modern" radius="18" boardButtonStyle="glyph"/>
-  <font titleWeight="600"/>
+  <layout design="modern" radius="18" boardButtonStyle="glyph" pageWidth="full"/>
+  <font titleFamily="Nunito" titleWeight="700"/>
   <controls hiddenColors="border"/>
   <tiles pictureStyle="cover" addStyle="dashed"/>
   <!-- space colors: planets, nebulae and auroras; progress in starlight gold -->

@@ -6,14 +6,14 @@
   <colors dark="true"
           window="#000000" background="#000000" text="#f2f2f2"
           base="#000000" button="#0d0d0d" tooltip="#0d0d0d"
-          sidebar="#000000" panel="#000000" board="#000000"
+          sidebar="#121212" panel="#000000" board="#000000"
           control="#141414" controlBorder="#2b2b2b"/>
   <hide element="board.colors"/>
   <hide element="editor.color"/>
   <!-- every tile black, whatever color the sound has -->
   <tiles uniform="true" pictureStyle="cover" addStyle="dashed"/>
-  <layout design="modern" boardButtonStyle="glyph"/>
-  <font titleWeight="600"/>
+  <layout design="modern" boardButtonStyle="glyph" pageWidth="full"/>
+  <font titleFamily="Nunito" titleWeight="700"/>
   <controls hiddenColors="border"/>
   <tilecolor name="default" primary="#0d0d0d" secondary="#000000" text="#f2f2f2"/>
 </theme>

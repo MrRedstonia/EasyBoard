@@ -543,7 +543,7 @@ Item {
         Overlay.modal: Rectangle { color: Qt.rgba(0, 0, 0, 0.5) }
         enter: Transition { NumberAnimation { property: "opacity"; from: 0; to: 1; duration: 120 } }
         background: EbPopupBackground { kind: "dialog" }
-        readonly property string reason: theme && theme.jsReason ? theme.jsReason : ""
+        readonly property string reason: theme ? (theme.unsandboxedReason || theme.jsReason || "") : ""
         contentItem: ColumnLayout {
             spacing: 14
             EbLabel { 
@@ -559,10 +559,9 @@ Item {
                 opacity: 0.8
                 text: jsPopup.theme
                       ? (jsPopup.theme.author !== ""
-                         ? qsTr("“%1” by %2 turns off the sandbox that normally keeps a theme's code contained.").arg(jsPopup.theme.name).arg(jsPopup.theme.author)
-                         : qsTr("“%1” turns off the sandbox that normally keeps a theme's code contained.").arg(jsPopup.theme.name))
-                        + " " + qsTr("Its code can then do anything EasyBoard can: read and change your files, see everything in EasyBoard and connect to the internet. Only install this theme if you trust where it came from.")
-                        + " " + qsTr("Make sure its code is safe first: a theme file is a zip archive, so you can open it and read its .qml and .js files yourself (or ask someone you trust to), and check that they only do what the theme says it needs.")
+                         ? qsTr("“%1” by %2 turns off the sandbox that keeps a theme's code contained.").arg(jsPopup.theme.name).arg(jsPopup.theme.author)
+                         : qsTr("“%1” turns off the sandbox that keeps a theme's code contained.").arg(jsPopup.theme.name))
+                        + " " + qsTr("Its code can then read and change your files and connect to the internet. Only install it if you trust the author.")
                       : ""
             }
             // the author's reason, or a warning in red when there is none

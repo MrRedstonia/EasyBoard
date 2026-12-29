@@ -7,7 +7,7 @@
  Usage (PowerShell, from the project root):
    .\packaging\windows\build-installer.ps1 -QtBin C:\Qt\6.12.0\msvc2022_64\bin `
        -Ffmpeg C:\path\to\ffmpeg.exe
- Result: dist\EasyBoard-<version>-setup.exe
+ Result: dist\EasyBoard-<version>-setup.exe and dist\EasyBoard-<version>-windows.zip
 #>
 param(
   [Parameter(Mandatory)] [string]$QtBin,
@@ -48,4 +48,8 @@ if (-not (Test-Path $Iscc)) {
 }
 & $Iscc "/DAppVersion=$version" packaging\windows\easyboard.iss
 if ($LASTEXITCODE -ne 0) { throw "Inno Setup failed" }
-Write-Host "Done: dist\EasyBoard-$version-setup.exe"
+# the same files as a zip: what an all-users install updates itself from (no installer, so no admin prompt)
+$zip = "dist\EasyBoard-$version-windows.zip"
+if (Test-Path $zip) { Remove-Item -Force $zip }
+Compress-Archive -Path "$stage\*" -DestinationPath $zip
+Write-Host "Done: dist\EasyBoard-$version-setup.exe and $zip"
