@@ -340,17 +340,17 @@ ApplicationWindow {
     // Startup update check (can be switched off in Settings > Updates).
     property int updateTries: 0
     Timer {
-        interval: 4000; running: true
+        interval: 500; running: true
         onTriggered: {
             if (JSON.parse(backend.settings()).checkUpdates) { backend.startUpdateCheck(); updatePoll.start() }
         }
     }
     Timer {
         id: updatePoll
-        interval: 500; repeat: true
+        interval: 250; repeat: true
         onTriggered: {
             var raw = backend.updateResult()
-            if (raw === "" && ++win.updateTries < 40) return
+            if (raw === "" && ++win.updateTries < 80) return
             updatePoll.stop()
             if (raw === "") return
             var r = JSON.parse(raw)
@@ -1322,7 +1322,8 @@ ApplicationWindow {
                     text: win.glyphBoardButtons ? "" : qsTr("Hear Yourself")
                     accent: win.hearSelf && !win.glyphBoardButtons
                     implicitWidth: win.glyphBoardButtons ? 40 : 140
-                    ToolTip.visible: hovered
+                    // the text style says it on the button; the tooltip stays to explain why it is switched off
+                    ToolTip.visible: hovered && (win.glyphBoardButtons || !win.canHearSelf)
                     ToolTip.delay: 500
                     ToolTip.text: !win.canHearSelf ? qsTr("Choose a microphone in Settings to hear yourself")
                                   : win.hearSelf ? qsTr("Stop hearing yourself") : qsTr("Hear yourself")

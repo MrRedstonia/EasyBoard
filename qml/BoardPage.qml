@@ -446,32 +446,29 @@ Item {
                     ctx.lineWidth = lw
                     ctx.lineCap = "butt"
                     ctx.lineJoin = "round"
-                    // the colors blend into each other around the outline (a conical gradient; each color
-                    // is strongest in the middle of its share, and the seam is a mix of the last and first)
-                    function rgb(c) { var q = Qt.color(c); return [q.r, q.g, q.b] }
-                    function css(v) { return "rgb(" + Math.round(v[0] * 255) + "," + Math.round(v[1] * 255) + "," + Math.round(v[2] * 255) + ")" }
+                    // each hidden color gets an equal, plain stretch of the outline: no blending, so only colors that
+                    // are really hidden show
                     if (n === 1) {
                         ctx.strokeStyle = hues[0]
-                    } else {
-                        var g = ctx.createConicalGradient(width / 2, height / 2, -Math.PI / 2)
-                        var first = rgb(hues[0]), last = rgb(hues[n - 1])
-                        var seam = css([(first[0] + last[0]) / 2, (first[1] + last[1]) / 2, (first[2] + last[2]) / 2])
-                        g.addColorStop(0, seam)
-                        // each color holds for the middle of its share and only blends near the borders, so
-                        // the individual colors stay easy to tell apart
-                        for (var k = 0; k < n; k++) {
-                            g.addColorStop((k + 0.22) / n, hues[k])
-                            g.addColorStop((k + 0.78) / n, hues[k])
-                        }
-                        g.addColorStop(1, seam)
-                        ctx.strokeStyle = g
+                        ctx.beginPath()
+                        var p0 = at(0)
+                        ctx.moveTo(p0[0], p0[1])
+                        for (var d = 1.5; d < total; d += 1.5) { var q = at(d); ctx.lineTo(q[0], q[1]) }
+                        ctx.closePath()
+                        ctx.stroke()
+                        return
                     }
-                    ctx.beginPath()
-                    var p0 = at(0)
-                    ctx.moveTo(p0[0], p0[1])
-                    for (var d = 1.5; d < total; d += 1.5) { var q = at(d); ctx.lineTo(q[0], q[1]) }
-                    ctx.closePath()
-                    ctx.stroke()
+                    for (var k = 0; k < n; k++) {
+                        var from = total * k / n, to = total * (k + 1) / n
+                        ctx.strokeStyle = hues[k]
+                        ctx.beginPath()
+                        var s0 = at(from)
+                        ctx.moveTo(s0[0], s0[1])
+                        for (var e = from + 1.5; e < to; e += 1.5) { var t = at(e); ctx.lineTo(t[0], t[1]) }
+                        var s1 = at(to)
+                        ctx.lineTo(s1[0], s1[1])
+                        ctx.stroke()
+                    }
                 }
             }
             ToolTip.visible: colorMouse.containsMouse && !colorPopup.opened

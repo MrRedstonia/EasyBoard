@@ -125,16 +125,9 @@ fn installed_with_id(base: &Path, id: &str) -> Option<PathBuf> {
 }
 
 /// Where an installed theme goes. With an id: the folder of the installed theme with the same id (it is replaced), or a
-/// new folder named after the id. Without one: the folder named after where it came from, replaced if a theme without
-/// an id is already there (the older way); a built-in theme or one that has an id is never replaced that way.
+/// new folder named after the id. Without one: a new folder named after where it came from.
 /// (the folder, whether it replaces one)
 fn plan_install(base: &Path, id: Option<&str>, fallback: &str) -> Result<(PathBuf, bool), String> {
-    let has_id = |dir: &Path| -> bool {
-        fs::read_to_string(dir.join("theme.xml"))
-            .ok()
-            .and_then(|t| roxmltree::Document::parse(t.trim_start_matches('\u{feff}')).ok().map(|d| d.root_element().attribute("id").is_some_and(|i| !i.trim().is_empty())))
-            .unwrap_or(false)
-    };
     let name = match id {
         Some(id) => {
             if let Some(dir) = installed_with_id(base, id) {
@@ -145,13 +138,7 @@ fn plan_install(base: &Path, id: Option<&str>, fallback: &str) -> Result<(PathBu
             }
             id
         }
-        None => {
-            let dir = base.join(fallback);
-            if dir.is_dir() && !is_builtin(&dir) && !has_id(&dir) {
-                return Ok((dir, true));
-            }
-            fallback
-        }
+        None => fallback,
     };
     let mut dir = base.join(name);
     let mut n = 2;
@@ -854,7 +841,7 @@ pub fn inspect_zip(path: &Path) -> Result<Value, String> {
     let root = doc.root_element();
     let fallback = prefix.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
     let id = id_of(root)?;
-    // an installed theme with the same id (or, without one, the same folder name) is replaced by this one
+    // an installed theme with the same id is replaced by this one
     let (_, replaces) = plan_install(&themes_dir(), id.as_deref(), &fallback_folder(&prefix, path))?;
     Ok(json!({
         "id": id.unwrap_or_default(),
@@ -937,7 +924,7 @@ pub fn check(path: &Path) -> (String, bool) {
     say("•", format!("{} by {}", root.attribute("name").unwrap_or("(no name)"), root.attribute("author").filter(|a| !a.is_empty()).unwrap_or("(no author)")));
     match id_of(root) {
         Ok(Some(id)) => say("✓", format!("id: {id}")),
-        Ok(None) => say("!", "no id (id=\"yourname.themename\" on <theme>): it still installs, by its folder name, but a new version can't replace it reliably and it can end up twice".into()),
+        Ok(None) => say("!", "no id (id=\"yourname.themename\" on <theme>): recommended".into()),
         Err(e) => {
             ok = false;
             say("✗", e);
@@ -985,7 +972,7 @@ pub fn check(path: &Path) -> (String, bool) {
 }
 
 /// Installs a theme file. A theme goes by its `id` (in theme.xml, if it has one): an installed theme with the same id is
-/// replaced by the new version, whatever its folder is called. Without an id it goes by the folder name. Returns the theme's folder name and whether it replaced one.
+/// replaced by the new version, whatever its folder is called. Returns the theme's folder name and whether it replaced one.
 pub fn install_zip(path: &Path) -> Result<(String, bool), String> {
     let mut zip = open_zip(path)?;
     let prefix = zip_prefix(&mut zip)?;
@@ -1062,11 +1049,11 @@ mod tests {
         fs::write(base.join("kitty/theme.xml"), r#"<theme id="easyboard.kitty" name="Kitty"/>"#).unwrap();
         fs::write(base.join("kitty").join(MARKER), "x").unwrap();
         assert!(plan_install(&base, Some("easyboard.kitty"), "x").is_err());
-        // a theme without an id: a theme without one in the same folder is replaced (the older way) ...
+        // a theme without an id gets its own folder ...
         fs::create_dir_all(base.join("Plain")).unwrap();
         fs::write(base.join("Plain/theme.xml"), r#"<theme name="Plain"/>"#).unwrap();
         let (dir, replaced) = plan_install(&base, None, "Plain").unwrap();
-        assert!(replaced && dir.ends_with("Plain"));
+        assert!(!replaced && dir.ends_with("Plain-2"));
         // ... a new name just gets its folder ...
         let (dir, replaced) = plan_install(&base, None, "Brand new").unwrap();
         assert!(!replaced && dir.ends_with("Brand new"));

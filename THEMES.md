@@ -17,7 +17,7 @@ The Themes page links to the folder ("themes folder" in the text at the top).
   opens on the Themes page and asks if you want to install it.
 * Or click **+** on the Themes page (or drop the file onto the page) and choose an `.ebtheme` file. It holds
   `theme.xml` at the top or inside one folder. The theme is unpacked into the themes
-  folder; an installed theme with the same `id` (or, for a theme without one, the same folder name) is replaced by the new version.
+  folder; an installed theme with the same `id` is replaced by the new version.
 * Or copy the theme's folder into the themes folder yourself. It shows up the next time you open the
   Themes page.
 
@@ -82,7 +82,7 @@ File paths are relative to the theme folder and can't point outside it.
 | Attribute     | Meaning |
 |---------------|---------|
 | `name`        | Name on the Themes page. |
-| `id`          | Recommended. A short name that belongs to your theme alone, like `liquidglass`, `mrredstonia.liquidglass` or `com.mrredstonia.liquidglass` (3 to 64 lowercase letters, digits, dots, dashes and underscores). EasyBoard goes by it when installing: if a theme with the same `id` is already installed, the new version **replaces** it (whatever its folder is called), and a different `id` is a different theme. Keep the same `id` for every version, and put your own name in it so it doesn't clash with someone else's. A theme **without** an `id` still installs, named after the folder it was packed in (a theme already in that folder is replaced), but updates can't replace it reliably and it can end up installed twice. |
+| `id`          | Recommended. A short name that belongs to your theme alone, like `liquidglass`, `mrredstonia.liquidglass` or `com.mrredstonia.liquidglass` (3 to 64 lowercase letters, digits, dots, dashes and underscores). EasyBoard goes by it when installing: if a theme with the same `id` is already installed, the new version **replaces** it (whatever its folder is called), and a different `id` is a different theme. Keep the same `id` for every version, and put your own name in it so it doesn't conflict with someone else's. |
 | `author`      | Shown under the description: `author="EasyBoard"` shows as "by EasyBoard". Leave it out to show no author. |
 | `version`     | Your own version number (`1.2`, `2.0.1`, anything). It shows next to the author on the theme's card as "v1.2". Built-in themes don't show one. |
 | `description` | A short description, shown under the name. The card shows two lines at most and ends longer ones with "…", so keep it to about 60 characters. |

@@ -48,6 +48,10 @@ Item {
     readonly property bool picturesOn: !themeTiles || themeTiles.pictures
     property color boardColor: "transparent"     // the color behind the tiles (the board box)
     readonly property bool cover: Window.window && Window.window.coverPictures !== undefined ? Window.window.coverPictures : true
+    // a tile that looks like one without a color (also in a theme where every tile does): with a theme's default tile
+    // color, the cover fades from that color; otherwise from gray
+    readonly property bool plainLook: !hasColor || !!(themeTiles && themeTiles.uniform)
+    readonly property bool themedPlain: plainLook && !!(themeTiles && themeTiles.colors && themeTiles.colors["default"] && themeTiles.colors["default"].primary)
     readonly property bool isDarkLook: Window.window ? Window.window.isDark : true
     readonly property color cardColor: style.primary
     readonly property color textColor: style.text
@@ -91,7 +95,7 @@ Item {
             radius: card.radius
             color: "transparent"
             border.width: (tile.isPlaying || tile.selected) ? 3 : 1
-            border.color: tile.selected ? palette.highlight : (tile.isPlaying ? palette.highlight : Qt.rgba(1, 1, 1, 0.16))
+            border.color: tile.selected ? palette.highlight : (tile.isPlaying ? palette.highlight : (tile.themedPlain && tile.style.border ? tile.style.border : Qt.rgba(1, 1, 1, 0.16)))
         }
         // raised look (<depth shadow sheen>), and the theme's surface under the tile (<tiles surface="true">)
         ThemeSurface { anchors.fill: parent; z: -1; radius: card.radius; tile: true }
@@ -288,17 +292,19 @@ Item {
             radius: card.radius - 1
             // a color: bright at the top, a deep shade of the same hue at the bottom (more contrast than
             // simply darkening it, which turns yellow into mud)
-            readonly property color topColor: tile.hasColor ? Qt.lighter(tile.cardColor, 1.12) : (tile.isDarkLook ? "#3a3a3a" : "#d9d9de")
+            readonly property color topColor: !tile.plainLook ? Qt.lighter(tile.cardColor, 1.12)
+                : tile.themedPlain ? tile.style.primary : (tile.isDarkLook ? "#3a3a3a" : "#d9d9de")
             // the backdrop's color a fraction `t` of the way down
             function colorAt(t) {
                 var a = topColor, b = bottomColor
                 return Qt.rgba(a.r + (b.r - a.r) * t, a.g + (b.g - a.g) * t, a.b + (b.b - a.b) * t, 1)
             }
-            readonly property color bottomColor: tile.hasColor ? coverBackdrop.deep : (tile.isDarkLook ? "#181818" : "#9a9aa3")
+            readonly property color bottomColor: !tile.plainLook ? coverBackdrop.deep
+                : tile.themedPlain ? tile.style.secondary : (tile.isDarkLook ? "#181818" : "#9a9aa3")
             readonly property color deep: Qt.hsla(tile.cardColor.hslHue, Math.min(1, tile.cardColor.hslSaturation * 1.1), 0.17, 1)
             gradient: Gradient {
-                GradientStop { position: 0; color: tile.hasColor ? Qt.lighter(tile.cardColor, 1.12) : (tile.isDarkLook ? "#3a3a3a" : "#d9d9de") }
-                GradientStop { position: 1; color: tile.hasColor ? coverBackdrop.deep : (tile.isDarkLook ? "#181818" : "#9a9aa3") }
+                GradientStop { position: 0; color: coverBackdrop.topColor }
+                GradientStop { position: 1; color: coverBackdrop.bottomColor }
             }
         }
         EbText {
@@ -311,7 +317,7 @@ Item {
             anchors.rightMargin: 14
             anchors.bottomMargin: 22
             text: tile.name
-            color: "white"
+            color: tile.themedPlain ? tile.textColor : "white"
             font.pixelSize: 16
             font.weight: Font.Bold
             wrapMode: Text.Wrap
@@ -328,7 +334,7 @@ Item {
             anchors.bottomMargin: 11
             height: 4
             radius: 2
-            color: Qt.rgba(1, 1, 1, 0.22)
+            color: tile.themedPlain ? Qt.rgba(tile.textColor.r, tile.textColor.g, tile.textColor.b, 0.2) : Qt.rgba(1, 1, 1, 0.22)
             opacity: tile.isPlaying ? 1 : 0
             Behavior on opacity { NumberAnimation { duration: 150 } }
             Rectangle {

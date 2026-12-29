@@ -6,7 +6,7 @@
           accent="#ff5fa2" highlightedText="#ffffff"
           window="#ffe4ef" background="#ffe4ef" text="#5a2340"
           base="#fff5f9" button="#ffd1e3" tooltip="#fff5f9"
-          sidebar="#ffcfe2" panel="#f2fff0f6" board="#b3fff3f8" control="#ffffd6e7"/>
+          sidebar="#ffcfe2" panel="#f2fff0f6" board="#b3fff3f8" control="#ffffd6e7" border="#f0a3c0"/>
   <background mode="behind"/>
   <sidebar radius="16"/>
   <layout design="modern" radius="22" boardButtonStyle="glyph" pageWidth="full"/>
