@@ -25,7 +25,7 @@ EbPlainWindow {
 
     // what EbTitleBar reads from its window
     readonly property var backendRef: backend
-    readonly property real windowRadius: 12
+    readonly property real windowRadius: backend.platformWindowRadius() > 0 ? backend.platformWindowRadius() : 12
     readonly property bool windowBlurActive: false
     readonly property bool canMaximize: false
     property bool done: false

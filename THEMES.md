@@ -189,8 +189,7 @@ Check a font's license before you share it in a theme.
 | `blur`    | `true`: the window becomes see-through, and the system blurs what is behind it (your desktop and the windows under EasyBoard), like frosted glass. |
 | `opacity` | 0 to 1 (default 0.6): how solid the window's own background (`background` in `<colors>`, and the title bar) is while the blur is on. Your `<element slot="background">` is drawn on top of it as usual. |
 
-EasyBoard can't read what is behind its own window; the system does the blur, and only where it can: **Wayland on KDE
-Plasma** today (with the *Blur* desktop effect on; Windows and macOS are planned). Everywhere else the window simply
+EasyBoard can't read what is behind its own window; the system does the blur, and only where it can: **KDE Plasma** (Wayland and X11, with the *Blur* desktop effect on), **Windows 11** (22H2 or newer) and **macOS**. Everywhere else the window simply
 stays solid, so a theme with this looks fine, just not see-through. A theme can tell which it is: **`Window.window.windowBlurActive`** is
 `true` while the system blurs behind the window. Use it to draw differently: *Liquid Glass*'s **Translucent** style (`translucent.xml`, which sets `<window blur="true">`) stops drawing its drifting shapes (what is behind the window is its
 background then), and its glass stops redrawing the background (that would make the window solid again),

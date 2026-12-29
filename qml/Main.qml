@@ -306,7 +306,9 @@ ApplicationWindow {
     // Rounded window corners (a theme can change them: <layout windowRadius="0"/>), none while maximized. The window
     // is always see-through, since that can't change after creation; the background below paints the whole window.
     readonly property real windowRadius: visibility === Window.Maximized || visibility === Window.FullScreen ? 0
-                                         : themed && theme.layout.windowRadius >= 0 ? theme.layout.windowRadius : 12
+                                         : themed && theme.layout.windowRadius >= 0 ? theme.layout.windowRadius : (platformRadius > 0 ? platformRadius : 12)
+    // where the system rounds windows itself (Windows 11), EasyBoard's corners match
+    readonly property int platformRadius: backend.platformWindowRadius()
     color: "transparent"
 
     // <window blur="true"> in theme.xml: the system blurs what is behind the window (where it can), and the
@@ -985,7 +987,7 @@ ApplicationWindow {
     }
     Platform.SystemTrayIcon {
         id: trayIcon
-        visible: true
+        visible: win.setupDone   // (not while the setup window is open)
         icon.source: trayProbe.status === Image.Ready
                      ? trayProbe.source
                      : backend.trayIconUrl(!win.trayDark)

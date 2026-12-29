@@ -40,3 +40,57 @@ extern "C" void easyboard_set_dock_icon(bool visible) {
         if (visible) [NSApp activateIgnoringOtherApps:YES];
     });
 }
+
+// The window's blur and shadow (see cpp/blur.cpp). `view` is the window's QWindow::winId(), an NSView.
+// Blur: a system "behind window" effect view under Qt's own view (Qt's drawing is see-through), cut to the
+// window's rounded corners. Shadow: the system draws it around what the window shows, so it only has to be on.
+extern "C" bool easyboard_mac_blur(uintptr_t view, bool on, int radius) {
+    @autoreleasepool {
+        NSView *v = (__bridge NSView *)(void *)view;
+        NSWindow *window = v.window;
+        NSView *frame = window.contentView.superview;
+        if (!window || !frame)
+            return false;
+        NSVisualEffectView *fx = nil;
+        for (NSView *sub in frame.subviews)
+            if ([sub.identifier isEqualToString:@"easyboard-blur"])
+                fx = (NSVisualEffectView *)sub;
+        if (!on) {
+            [fx removeFromSuperview];
+            return false;
+        }
+        window.opaque = NO;
+        window.backgroundColor = [NSColor clearColor];
+        if (!fx) {
+            fx = [[NSVisualEffectView alloc] initWithFrame:window.contentView.frame];
+            fx.identifier = @"easyboard-blur";
+            fx.blendingMode = NSVisualEffectBlendingModeBehindWindow;
+            fx.material = NSVisualEffectMaterialUnderWindowBackground;
+            fx.state = NSVisualEffectStateActive;
+            fx.autoresizingMask = NSViewWidthSizable | NSViewHeightSizable;
+            [frame addSubview:fx positioned:NSWindowBelow relativeTo:window.contentView];
+        }
+        const CGFloat r = radius > 0 ? radius : 0;
+        NSImage *mask = [NSImage imageWithSize:NSMakeSize(2 * r + 1, 2 * r + 1) flipped:NO drawingHandler:^BOOL(NSRect rect) {
+            [[NSColor blackColor] set];
+            [[NSBezierPath bezierPathWithRoundedRect:rect xRadius:r yRadius:r] fill];
+            return YES;
+        }];
+        mask.capInsets = NSEdgeInsetsMake(r, r, r, r);
+        mask.resizingMode = NSImageResizingModeStretch;
+        fx.maskImage = mask;
+        [window invalidateShadow];
+        return true;
+    }
+}
+
+extern "C" bool easyboard_mac_shadow(uintptr_t view, int radius) {
+    @autoreleasepool {
+        NSWindow *window = ((__bridge NSView *)(void *)view).window;
+        if (!window)
+            return false;
+        window.hasShadow = radius >= 0;
+        [window invalidateShadow];
+        return radius >= 0;
+    }
+}

@@ -23,6 +23,7 @@ extern "C" {
     fn easyboard_window_blur(on: bool, radius: i32) -> bool;
     fn easyboard_window_shadow(radius: i32) -> bool;
     fn easyboard_window_menu(x: i32, y: i32) -> bool;
+    fn easyboard_platform_window_radius() -> i32;
     fn easyboard_clear_qml_cache();
     fn easyboard_release_memory();
     fn easyboard_save_screenshot(path: *const std::os::raw::c_char) -> bool;
@@ -623,6 +624,10 @@ pub mod qobject {
         #[qinvokable]
         #[cxx_name = "windowMenu"]
         fn window_menu(self: &Backend, x: i32, y: i32) -> bool;
+        /// The corner radius the system gives windows (Windows 11: 8), 0 where it doesn't.
+        #[qinvokable]
+        #[cxx_name = "platformWindowRadius"]
+        fn platform_window_radius(self: &Backend) -> i32;
         #[qinvokable]
         #[cxx_name = "setSidebarExpanded"]
         fn set_sidebar_expanded(self: &Backend, on: bool);
@@ -953,6 +958,10 @@ impl qobject::Backend {
     /// Window shadow with the given corner radius; a negative one removes it.
     fn window_shadow(&self, radius: i32) -> bool {
         unsafe { easyboard_window_shadow(radius) }
+    }
+
+    fn platform_window_radius(&self) -> i32 {
+        unsafe { easyboard_platform_window_radius() }
     }
 
     /// The system's window menu at (x, y); false where there is none.
