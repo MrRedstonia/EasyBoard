@@ -80,7 +80,7 @@ pub fn fetch_image(url: &str) {
     std::thread::spawn(move || {
         let result = (|| -> Result<String, String> {
             if !(url.starts_with("http://") || url.starts_with("https://")) {
-                return Err("That is not a web link.".into());
+                return Err(tr!("That is not a web link."));
             }
             use std::hash::{Hash, Hasher};
             let mut h = std::collections::hash_map::DefaultHasher::new();
@@ -93,10 +93,10 @@ pub fn fetch_image(url: &str) {
             let ext = sniff_image(&head[..n]);
             if ext.is_empty() {
                 let _ = std::fs::remove_file(&tmp);
-                return Err("That link is not a picture.".into());
+                return Err(tr!("That link is not a picture."));
             }
             let dest = tmp.with_extension(ext);
-            std::fs::rename(&tmp, &dest).map_err(|e| format!("Could not save the picture: {e}"))?;
+            std::fs::rename(&tmp, &dest).map_err(|e| tr!("Could not save the picture: %1", e))?;
             let shown = crate::pictures::displayable(&dest)?;
             Ok(shown.to_string_lossy().to_string())
         })();

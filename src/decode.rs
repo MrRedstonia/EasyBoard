@@ -63,7 +63,7 @@ pub struct StreamDecoder {
 
 impl StreamDecoder {
     pub fn open(path: &Path) -> Result<Self, String> {
-        let file = File::open(path).map_err(|e| format!("cannot open {}: {e}", path.display()))?;
+        let file = File::open(path).map_err(|e| tr!("cannot open %1: %2", path.display(), e))?;
         let mss = MediaSourceStream::new(Box::new(file), Default::default());
 
         let mut hint = Hint::new();
@@ -73,20 +73,20 @@ impl StreamDecoder {
 
         let probed = symphonia::default::get_probe()
             .format(&hint, mss, &FormatOptions::default(), &MetadataOptions::default())
-            .map_err(|e| format!("unsupported or corrupt audio file: {e}"))?;
+            .map_err(|e| tr!("unsupported or corrupt audio file: %1", e))?;
         let format = probed.format;
 
         let track = format
             .tracks()
             .iter()
             .find(|t| t.codec_params.codec != symphonia::core::codecs::CODEC_TYPE_NULL)
-            .ok_or("no audio track found")?;
+            .ok_or_else(|| tr!("no audio track found"))?;
         let track_id = track.id;
         let rate = track.codec_params.sample_rate.unwrap_or(44_100);
 
         let decoder = symphonia::default::get_codecs()
             .make(&track.codec_params, &DecoderOptions::default())
-            .map_err(|e| format!("unsupported codec: {e}"))?;
+            .map_err(|e| tr!("unsupported codec: %1", e))?;
         Ok(Self { format, decoder, track_id, sbuf: None, rate })
     }
 
@@ -134,7 +134,7 @@ pub fn decode_file(path: &Path) -> Result<Decoded, String> {
         out.extend_from_slice(&block);
     }
     if out.is_empty() {
-        return Err("file contains no audio".into());
+        return Err(tr!("file contains no audio"));
     }
     Ok(Decoded { samples: out, rate: d.rate })
 }

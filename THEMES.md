@@ -88,6 +88,34 @@ File paths are relative to the theme folder and can't point outside it.
 | `description` | A short description, shown under the name. The card shows two lines at most and ends longer ones with "…", so keep it to about 60 characters. |
 | `thumbnail`   | A picture for the theme's card on the Themes page (about 480×240, shown with rounded corners). Without it, a small sketch of the app is drawn from the theme's colors. `preview` works too. |
 
+### `<translation>` – the theme's texts in other languages
+The name, the description and the names of the theme styles are the only texts EasyBoard shows for a theme. Give them in
+other languages with one `<translation>` per language; people who use EasyBoard in that language see them instead of the
+plain `name`, `description` and `<style name>` (which stay as the fallback, for every other language):
+
+```xml
+<theme name="Ocean" id="yourname.ocean" description="Calm blue waves, with a little foam.">
+  <styles>
+    <style id="light" name="Light"/>
+    <style id="dark"  name="Dark" file="dark.xml"/>
+  </styles>
+  <translation lang="de" name="Ozean" description="Ruhige blaue Wellen mit etwas Schaum.">
+    <style id="light" name="Hell"/>
+    <style id="dark"  name="Dunkel"/>
+  </translation>
+  <translation lang="ja" description="穏やかな青い波と、少しの泡。"/>
+</theme>
+```
+
+* `lang` is a language code of EasyBoard's Language setting: `bg`, `da`, `de`, `es`, `fr`, `it`, `ja`, `ko`, `nl`, `pl`,
+  `pt_BR`, `ru`, `sv`, `tr`, `uk` or `zh_CN` (`pt-BR` and capital letters work too). A translation for `pt` is used for
+  any Portuguese; one for `pt_BR` wins for Brazilian Portuguese. English is the plain `name` and `description`.
+* Every part is optional: a `<translation>` without a `name` keeps the plain name. A `<style>` in it is matched by `id`.
+* Put the `<translation>` elements in `theme.xml` (not in a style's file).
+* Code in your own QML files can read the language in use as `Window.window.language` (the same code, `"en"`, `"de"`,
+  `"pt_BR"`, ...), also inside the sandbox, to show its own texts in that language.
+* `easyboard --check-theme` lists the languages a theme is translated into.
+
 ### `<styles>` – theme styles: a light and a dark version (or more)
 A theme can offer **theme styles**: versions of itself that share most of their files, for example a light and a
 dark one. On the Themes page a theme with more than one style gets a drop-down in the corner of its card;
@@ -562,7 +590,7 @@ that EasyBoard puts in the slot. So:
   change what the theme draws, but it can't play a sound or change a setting. A theme that needs that
   has to turn the sandbox off.
 - **It can read** only these on `Window.window`: `animSpeed`, `isDark`, `systemAccent`, `page`,
-  `soundPlaying`, `soundLevel`, `playing`. Pictures, fonts and other QML files must be inside the theme's
+  `soundPlaying`, `soundLevel`, `playing`, `language`. Pictures, fonts and other QML files must be inside the theme's
   folder. Only Qt's drawing modules can be imported (`QtQuick`, `QtQuick.Shapes`, `QtQuick.Layouts`,
   `QtQuick.Particles`, `QtQuick.Effects`, `QtQuick.Window`, `QtQml`); the network is shut.
 - **Small parts share one picture**, so keep them small: a part is drawn into a cell as big as its

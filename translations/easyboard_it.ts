@@ -5,1640 +5,2127 @@
     <name>AppRoutingPage</name>
     <message>
         <source>App routing</source>
-        <translation type="unfinished"></translation>
+        <translation>Instradamento app</translation>
     </message>
     <message>
         <source>App routing needs macOS 14.2 or newer.</source>
-        <translation type="unfinished"></translation>
+        <translation>L’instradamento delle app richiede macOS 14.2 o versioni successive.</translation>
     </message>
     <message>
         <source>App routing needs Windows 10 version 2004 or newer.</source>
-        <translation type="unfinished"></translation>
+        <translation>L’instradamento delle app richiede Windows 10 versione 2004 o successive.</translation>
     </message>
     <message>
         <source>Sound from these apps is also sent through EasyBoard Mic. You still hear them as usual.</source>
-        <translation type="unfinished"></translation>
+        <translation>L’audio di queste app viene inviato anche tramite EasyBoard Mic. Continui a sentirle come al solito.</translation>
     </message>
     <message>
         <source>Sound from these apps is also sent through the virtual cable. You still hear them as usual.</source>
-        <translation type="unfinished"></translation>
+        <translation>L’audio di queste app viene inviato anche tramite il cavo virtuale. Continui a sentirle come al solito.</translation>
     </message>
     <message>
         <source>Apps playing audio</source>
-        <translation type="unfinished"></translation>
+        <translation>App che riproducono audio</translation>
     </message>
     <message>
         <source>Added</source>
-        <translation type="unfinished"></translation>
+        <translation>Aggiunta</translation>
     </message>
     <message>
         <source>No apps are playing audio right now. Start playing something, it shows up here.</source>
-        <translation type="unfinished"></translation>
+        <translation>Nessuna app sta riproducendo audio in questo momento. Avvia una riproduzione e comparirà qui.</translation>
     </message>
     <message>
         <source>No apps yet. Click + to add one.</source>
-        <translation type="unfinished"></translation>
+        <translation>Ancora nessuna app. Fai clic su + per aggiungerne una.</translation>
     </message>
 </context>
 <context>
     <name>BoardPage</name>
     <message>
         <source>Default</source>
-        <translation type="unfinished"></translation>
+        <translation>Predefinito</translation>
     </message>
     <message>
         <source>Red</source>
-        <translation type="unfinished"></translation>
+        <translation>Rosso</translation>
     </message>
     <message>
         <source>Orange</source>
-        <translation type="unfinished"></translation>
+        <translation>Arancione</translation>
     </message>
     <message>
         <source>Yellow</source>
-        <translation type="unfinished"></translation>
+        <translation>Giallo</translation>
     </message>
     <message>
         <source>Green</source>
-        <translation type="unfinished"></translation>
+        <translation>Verde</translation>
     </message>
     <message>
         <source>Teal</source>
-        <translation type="unfinished"></translation>
+        <translation>Turchese</translation>
     </message>
     <message>
         <source>Blue</source>
-        <translation type="unfinished"></translation>
+        <translation>Blu</translation>
     </message>
     <message>
         <source>Purple</source>
-        <translation type="unfinished"></translation>
+        <translation>Viola</translation>
     </message>
     <message>
         <source>Magenta</source>
-        <translation type="unfinished"></translation>
+        <translation>Magenta</translation>
     </message>
     <message>
         <source>Pink</source>
-        <translation type="unfinished"></translation>
+        <translation>Rosa</translation>
     </message>
     <message>
         <source>Light green</source>
-        <translation type="unfinished"></translation>
+        <translation>Verde chiaro</translation>
     </message>
     <message>
         <source>Light blue</source>
-        <translation type="unfinished"></translation>
+        <translation>Azzurro</translation>
     </message>
     <message>
         <source>Manual</source>
-        <translation type="unfinished"></translation>
+        <translation>Manuale</translation>
     </message>
     <message>
         <source>A-Z</source>
-        <translation type="unfinished"></translation>
+        <translation>A-Z</translation>
     </message>
     <message>
         <source>ID</source>
-        <translation type="unfinished"></translation>
+        <translation>ID</translation>
     </message>
     <message>
         <source>Length</source>
-        <translation type="unfinished"></translation>
+        <translation>Durata</translation>
     </message>
     <message>
         <source>Color</source>
-        <translation type="unfinished"></translation>
+        <translation>Colore</translation>
     </message>
     <message>
         <source>Added</source>
-        <translation type="unfinished"></translation>
+        <translation>Aggiunta</translation>
     </message>
     <message>
         <source>Soundboard</source>
-        <translation type="unfinished"></translation>
+        <translation>Soundboard</translation>
     </message>
     <message>
         <source>Search sounds…</source>
-        <translation type="unfinished"></translation>
+        <translation>Cerca suoni…</translation>
     </message>
     <message>
         <source>Colors</source>
-        <translation type="unfinished"></translation>
+        <translation>Colori</translation>
     </message>
     <message>
         <source>Hide specific colors (%1 hidden)</source>
-        <translation type="unfinished"></translation>
+        <translation>Nascondi colori specifici (%1 nascosti)</translation>
     </message>
     <message>
         <source>Hide specific colors</source>
-        <translation type="unfinished"></translation>
+        <translation>Nascondi colori specifici</translation>
     </message>
     <message>
         <source>Show all</source>
-        <translation type="unfinished"></translation>
+        <translation>Mostra tutti</translation>
     </message>
     <message>
         <source>Hide all</source>
-        <translation type="unfinished"></translation>
+        <translation>Nascondi tutti</translation>
     </message>
     <message>
         <source>Sort: %1</source>
-        <translation type="unfinished"></translation>
+        <translation>Ordine: %1</translation>
     </message>
     <message>
         <source>Sort the board</source>
-        <translation type="unfinished"></translation>
+        <translation>Ordina la board</translation>
     </message>
     <message>
         <source>Reverse order</source>
-        <translation type="unfinished"></translation>
+        <translation>Inverti l’ordine</translation>
     </message>
     <message>
         <source>Manually</source>
-        <translation type="unfinished"></translation>
+        <translation>Manualmente</translation>
     </message>
     <message>
         <source>Alphabetically</source>
-        <translation type="unfinished"></translation>
+        <translation>In ordine alfabetico</translation>
     </message>
     <message>
         <source>By ID</source>
-        <translation type="unfinished"></translation>
+        <translation>Per ID</translation>
     </message>
     <message>
         <source>By Sound Length</source>
-        <translation type="unfinished"></translation>
+        <translation>Per durata del suono</translation>
     </message>
     <message>
         <source>By Color</source>
-        <translation type="unfinished"></translation>
+        <translation>Per colore</translation>
     </message>
     <message>
         <source>By Date Added</source>
-        <translation type="unfinished"></translation>
+        <translation>Per data di aggiunta</translation>
     </message>
     <message>
         <source>Edit</source>
-        <translation type="unfinished"></translation>
+        <translation>Modifica</translation>
     </message>
     <message>
         <source>Rename</source>
-        <translation type="unfinished"></translation>
+        <translation>Rinomina</translation>
     </message>
     <message>
         <source>Delete</source>
-        <translation type="unfinished"></translation>
+        <translation>Elimina</translation>
     </message>
     <message>
         <source>Cancel</source>
-        <translation type="unfinished"></translation>
+        <translation>Annulla</translation>
     </message>
     <message>
         <source>Rename sound</source>
-        <translation type="unfinished"></translation>
+        <translation>Rinomina suono</translation>
     </message>
     <message>
         <source>No sounds match “%1”</source>
-        <translation type="unfinished"></translation>
+        <translation>Nessun suono corrisponde a “%1”</translation>
     </message>
     <message>
         <source>%1 selected</source>
-        <translation type="unfinished"></translation>
+        <translation>%1 selezionati</translation>
     </message>
     <message>
         <source>Select all</source>
-        <translation type="unfinished"></translation>
+        <translation>Seleziona tutto</translation>
     </message>
     <message>
         <source>Clear</source>
-        <translation type="unfinished"></translation>
+        <translation>Cancella</translation>
     </message>
     <message>
         <source>Add sound</source>
-        <translation type="unfinished"></translation>
+        <translation>Aggiungi suono</translation>
     </message>
     <message>
         <source>Drop to import 1 sound</source>
-        <translation type="unfinished"></translation>
+        <translation>Rilascia per importare 1 suono</translation>
     </message>
     <message>
         <source>Drop to import %1 sounds</source>
-        <translation type="unfinished"></translation>
+        <translation>Rilascia per importare %1 suoni</translation>
     </message>
 </context>
 <context>
     <name>EbAudioPicker</name>
     <message>
         <source>Select File</source>
-        <translation type="unfinished"></translation>
+        <translation>Seleziona file</translation>
     </message>
     <message>
         <source>Downloaded</source>
-        <translation type="unfinished"></translation>
+        <translation>Scaricati</translation>
     </message>
     <message>
         <source>Search downloaded sounds…</source>
-        <translation type="unfinished"></translation>
+        <translation>Cerca nei suoni scaricati…</translation>
     </message>
     <message>
         <source>No downloaded sounds yet</source>
-        <translation type="unfinished"></translation>
+        <translation>Ancora nessun suono scaricato</translation>
     </message>
     <message>
         <source>No matches</source>
-        <translation type="unfinished"></translation>
+        <translation>Nessuna corrispondenza</translation>
     </message>
     <message>
         <source>Custom</source>
-        <translation type="unfinished"></translation>
+        <translation>Personalizzato</translation>
     </message>
     <message>
         <source>Select file…</source>
-        <translation type="unfinished"></translation>
+        <translation>Seleziona file…</translation>
     </message>
 </context>
 <context>
     <name>EbField</name>
     <message>
         <source>Clear</source>
-        <translation type="unfinished"></translation>
+        <translation>Cancella</translation>
     </message>
 </context>
 <context>
     <name>EbHotkey</name>
     <message>
         <source>Press a key combination…</source>
-        <translation type="unfinished"></translation>
+        <translation>Premi una combinazione di tasti…</translation>
     </message>
     <message>
         <source>Click to record</source>
-        <translation type="unfinished"></translation>
+        <translation>Fai clic per registrare</translation>
     </message>
     <message>
         <source>Clear</source>
-        <translation type="unfinished"></translation>
+        <translation>Cancella</translation>
     </message>
 </context>
 <context>
     <name>EditorPanel</name>
     <message>
         <source>Default</source>
-        <translation type="unfinished"></translation>
+        <translation>Predefinito</translation>
     </message>
     <message>
         <source>Red</source>
-        <translation type="unfinished"></translation>
+        <translation>Rosso</translation>
     </message>
     <message>
         <source>Orange</source>
-        <translation type="unfinished"></translation>
+        <translation>Arancione</translation>
     </message>
     <message>
         <source>Yellow</source>
-        <translation type="unfinished"></translation>
+        <translation>Giallo</translation>
     </message>
     <message>
         <source>Green</source>
-        <translation type="unfinished"></translation>
+        <translation>Verde</translation>
     </message>
     <message>
         <source>Teal</source>
-        <translation type="unfinished"></translation>
+        <translation>Turchese</translation>
     </message>
     <message>
         <source>Blue</source>
-        <translation type="unfinished"></translation>
+        <translation>Blu</translation>
     </message>
     <message>
         <source>Purple</source>
-        <translation type="unfinished"></translation>
+        <translation>Viola</translation>
     </message>
     <message>
         <source>Magenta</source>
-        <translation type="unfinished"></translation>
+        <translation>Magenta</translation>
     </message>
     <message>
         <source>Pink</source>
-        <translation type="unfinished"></translation>
+        <translation>Rosa</translation>
     </message>
     <message>
         <source>Light green</source>
-        <translation type="unfinished"></translation>
+        <translation>Verde chiaro</translation>
     </message>
     <message>
         <source>Light blue</source>
-        <translation type="unfinished"></translation>
+        <translation>Azzurro</translation>
     </message>
     <message>
         <source>Choose an audio file.</source>
-        <translation type="unfinished"></translation>
+        <translation>Scegli un file audio.</translation>
     </message>
     <message>
         <source>Choose an audio file</source>
-        <translation type="unfinished"></translation>
+        <translation>Scegli un file audio</translation>
     </message>
     <message>
         <source>Audio files (*.mp3 *.wav *.flac *.ogg *.oga *.opus *.m4a *.aac *.aif *.aiff *.caf)</source>
-        <translation type="unfinished"></translation>
+        <translation>File audio (*.mp3 *.wav *.flac *.ogg *.oga *.opus *.m4a *.aac *.aif *.aiff *.caf)</translation>
     </message>
     <message>
         <source>All files (*)</source>
-        <translation type="unfinished"></translation>
+        <translation>Tutti i file (*)</translation>
     </message>
     <message>
         <source>Choose a picture</source>
-        <translation type="unfinished"></translation>
+        <translation>Scegli un’immagine</translation>
     </message>
     <message>
         <source>Pictures (*.png *.jpg *.jpeg *.webp *.avif *.heic *.heif *.bmp *.gif *.svg)</source>
-        <translation type="unfinished"></translation>
+        <translation>Immagini (*.png *.jpg *.jpeg *.webp *.avif *.heic *.heif *.bmp *.gif *.svg)</translation>
     </message>
     <message>
         <source>New sound</source>
-        <translation type="unfinished"></translation>
+        <translation>Nuovo suono</translation>
     </message>
     <message>
         <source>Edit sound</source>
-        <translation type="unfinished"></translation>
+        <translation>Modifica suono</translation>
     </message>
     <message>
         <source>ID %1</source>
-        <translation type="unfinished"></translation>
+        <translation>ID %1</translation>
     </message>
     <message>
         <source>Add a sound to your board</source>
-        <translation type="unfinished"></translation>
+        <translation>Aggiungi un suono alla tua board</translation>
     </message>
     <message>
         <source>Downloading…</source>
-        <translation type="unfinished"></translation>
+        <translation>Download in corso…</translation>
     </message>
     <message>
         <source>Add picture</source>
-        <translation type="unfinished"></translation>
+        <translation>Aggiungi immagine</translation>
     </message>
     <message>
         <source>Remove picture</source>
-        <translation type="unfinished"></translation>
+        <translation>Rimuovi immagine</translation>
     </message>
     <message>
         <source>Name</source>
-        <translation type="unfinished"></translation>
+        <translation>Nome</translation>
     </message>
     <message>
         <source>Sound name</source>
-        <translation type="unfinished"></translation>
+        <translation>Nome del suono</translation>
     </message>
     <message>
         <source>Audio file</source>
-        <translation type="unfinished"></translation>
+        <translation>File audio</translation>
     </message>
     <message>
         <source>Clear</source>
-        <translation type="unfinished"></translation>
+        <translation>Cancella</translation>
     </message>
     <message>
         <source>Color</source>
-        <translation type="unfinished"></translation>
+        <translation>Colore</translation>
     </message>
     <message>
         <source>Volume</source>
-        <translation type="unfinished"></translation>
+        <translation>Volume</translation>
     </message>
     <message>
         <source>Loop this sound</source>
-        <translation type="unfinished"></translation>
+        <translation>Ripeti questo suono in loop</translation>
     </message>
     <message>
         <source>Hotkey</source>
-        <translation type="unfinished"></translation>
+        <translation>Scorciatoia</translation>
     </message>
     <message>
         <source>Delete</source>
-        <translation type="unfinished"></translation>
+        <translation>Elimina</translation>
     </message>
     <message>
         <source>Cancel</source>
-        <translation type="unfinished"></translation>
+        <translation>Annulla</translation>
     </message>
     <message>
         <source>Add</source>
-        <translation type="unfinished"></translation>
+        <translation>Aggiungi</translation>
     </message>
     <message>
         <source>Save</source>
-        <translation type="unfinished"></translation>
+        <translation>Salva</translation>
     </message>
 </context>
 <context>
     <name>LibraryPage</name>
     <message>
         <source>Sound library</source>
-        <translation type="unfinished"></translation>
+        <translation>Libreria suoni</translation>
     </message>
     <message>
         <source>Browse</source>
-        <translation type="unfinished"></translation>
+        <translation>Esplora</translation>
     </message>
     <message>
         <source>Downloaded</source>
-        <translation type="unfinished"></translation>
+        <translation>Scaricati</translation>
     </message>
     <message>
         <source>Search sounds…</source>
-        <translation type="unfinished"></translation>
+        <translation>Cerca suoni…</translation>
     </message>
     <message>
         <source>Filter downloaded sounds…</source>
-        <translation type="unfinished"></translation>
+        <translation>Filtra i suoni scaricati…</translation>
     </message>
     <message>
         <source>Search</source>
-        <translation type="unfinished"></translation>
+        <translation>Cerca</translation>
     </message>
     <message>
         <source>Results for “%1”</source>
-        <translation type="unfinished"></translation>
+        <translation>Risultati per “%1”</translation>
     </message>
     <message>
         <source>Trending</source>
-        <translation type="unfinished"></translation>
+        <translation>Di tendenza</translation>
     </message>
     <message>
         <source>Sounds</source>
-        <translation type="unfinished"></translation>
+        <translation>Suoni</translation>
     </message>
     <message>
         <source>Loading…</source>
-        <translation type="unfinished"></translation>
+        <translation>Caricamento…</translation>
     </message>
     <message>
         <source>No sounds found.</source>
-        <translation type="unfinished"></translation>
+        <translation>Nessun suono trovato.</translation>
     </message>
     <message>
         <source>Stop</source>
-        <translation type="unfinished"></translation>
+        <translation>Ferma</translation>
     </message>
     <message>
         <source>Play</source>
-        <translation type="unfinished"></translation>
+        <translation>Riproduci</translation>
     </message>
     <message>
         <source>Downloaded ✓</source>
-        <translation type="unfinished"></translation>
+        <translation>Scaricato ✓</translation>
     </message>
     <message>
         <source>Retry</source>
-        <translation type="unfinished"></translation>
+        <translation>Riprova</translation>
     </message>
     <message>
         <source>Download</source>
-        <translation type="unfinished"></translation>
+        <translation>Scarica</translation>
     </message>
     <message>
         <source>Load more</source>
-        <translation type="unfinished"></translation>
+        <translation>Carica altri</translation>
     </message>
     <message>
         <source>Downloaded sounds</source>
-        <translation type="unfinished"></translation>
+        <translation>Suoni scaricati</translation>
     </message>
     <message>
         <source>Nothing downloaded yet. Sounds you download show up here.</source>
-        <translation type="unfinished"></translation>
+        <translation>Ancora nessun download. I suoni che scarichi compaiono qui.</translation>
     </message>
     <message>
         <source>No matches.</source>
-        <translation type="unfinished"></translation>
+        <translation>Nessuna corrispondenza.</translation>
     </message>
     <message>
         <source>Revert sound to its original version</source>
-        <translation type="unfinished"></translation>
+        <translation>Ripristina la versione originale del suono</translation>
     </message>
     <message>
         <source>Rename</source>
-        <translation type="unfinished"></translation>
+        <translation>Rinomina</translation>
     </message>
     <message>
         <source>Delete</source>
-        <translation type="unfinished"></translation>
+        <translation>Elimina</translation>
     </message>
     <message>
         <source>Save</source>
-        <translation type="unfinished"></translation>
+        <translation>Salva</translation>
     </message>
     <message>
         <source>Cancel</source>
-        <translation type="unfinished"></translation>
+        <translation>Annulla</translation>
     </message>
     <message>
         <source>Powered by </source>
-        <translation type="unfinished"></translation>
+        <translation>Realizzato con </translation>
     </message>
     <message>
         <source>. EasyBoard is not affiliated with or endorsed by MyInstants.</source>
-        <translation type="unfinished"></translation>
+        <translation>. EasyBoard non è affiliato a MyInstants né approvato da MyInstants.</translation>
     </message>
 </context>
 <context>
     <name>Main</name>
     <message>
         <source>Hide EasyBoard</source>
-        <translation type="unfinished"></translation>
+        <translation>Nascondi EasyBoard</translation>
     </message>
     <message>
         <source>Show EasyBoard</source>
-        <translation type="unfinished"></translation>
+        <translation>Mostra EasyBoard</translation>
     </message>
     <message>
         <source>Stop All Sounds</source>
-        <translation type="unfinished"></translation>
+        <translation>Ferma tutti i suoni</translation>
     </message>
     <message>
         <source>Loop Sounds</source>
-        <translation type="unfinished"></translation>
+        <translation>Suoni in loop</translation>
     </message>
     <message>
         <source>Hear Yourself</source>
-        <translation type="unfinished"></translation>
+        <translation>Ascoltati</translation>
     </message>
     <message>
         <source>Quit</source>
-        <translation type="unfinished"></translation>
+        <translation>Esci</translation>
     </message>
     <message>
         <source>Collapse sidebar</source>
-        <translation type="unfinished"></translation>
+        <translation>Comprimi la barra laterale</translation>
     </message>
     <message>
         <source>Expand sidebar</source>
-        <translation type="unfinished"></translation>
+        <translation>Espandi la barra laterale</translation>
     </message>
     <message>
         <source>Soundboard</source>
-        <translation type="unfinished"></translation>
+        <translation>Soundboard</translation>
     </message>
     <message>
         <source>Home</source>
-        <translation type="unfinished"></translation>
+        <translation>Home</translation>
     </message>
     <message>
         <source>Sound editor</source>
-        <translation type="unfinished"></translation>
+        <translation>Editor suoni</translation>
     </message>
     <message>
         <source>Editor</source>
-        <translation type="unfinished"></translation>
+        <translation>Editor</translation>
     </message>
     <message>
         <source>Sound library</source>
-        <translation type="unfinished"></translation>
+        <translation>Libreria suoni</translation>
     </message>
     <message>
         <source>Library</source>
-        <translation type="unfinished"></translation>
+        <translation>Libreria</translation>
     </message>
     <message>
         <source>App routing</source>
-        <translation type="unfinished"></translation>
+        <translation>Instradamento app</translation>
     </message>
     <message>
         <source>Routing</source>
-        <translation type="unfinished"></translation>
+        <translation>Instradamento</translation>
     </message>
     <message>
         <source>Themes</source>
-        <translation type="unfinished"></translation>
+        <translation>Temi</translation>
     </message>
     <message>
         <source>Settings</source>
-        <translation type="unfinished"></translation>
+        <translation>Impostazioni</translation>
     </message>
     <message>
         <source>Added 1 sound</source>
-        <translation type="unfinished"></translation>
+        <translation>1 suono aggiunto</translation>
     </message>
     <message>
         <source>Added %1 sounds</source>
-        <translation type="unfinished"></translation>
+        <translation>%1 suoni aggiunti</translation>
     </message>
     <message>
         <source>Stop looping sounds</source>
-        <translation type="unfinished"></translation>
+        <translation>Ferma i suoni in loop</translation>
     </message>
     <message>
         <source>Loop sounds</source>
-        <translation type="unfinished"></translation>
+        <translation>Suoni in loop</translation>
     </message>
     <message>
         <source>Stop all sounds</source>
-        <translation type="unfinished"></translation>
+        <translation>Ferma tutti i suoni</translation>
     </message>
     <message>
         <source>Choose a microphone in Settings to hear yourself</source>
-        <translation type="unfinished"></translation>
+        <translation>Scegli un microfono nelle Impostazioni per ascoltarti</translation>
     </message>
     <message>
         <source>Stop hearing yourself</source>
-        <translation type="unfinished"></translation>
+        <translation>Smetti di ascoltarti</translation>
     </message>
     <message>
         <source>Hear yourself</source>
-        <translation type="unfinished"></translation>
+        <translation>Ascoltati</translation>
     </message>
     <message>
         <source>Delete downloaded sound?</source>
-        <translation type="unfinished"></translation>
+        <translation>Eliminare il suono scaricato?</translation>
     </message>
     <message>
         <source>Delete %1 sounds?</source>
-        <translation type="unfinished"></translation>
+        <translation>Eliminare %1 suoni?</translation>
     </message>
     <message>
         <source>Delete sound?</source>
-        <translation type="unfinished"></translation>
+        <translation>Eliminare il suono?</translation>
     </message>
     <message>
         <source>“%1” will be deleted from your computer. Sounds on your board that use it will stop working.</source>
-        <translation type="unfinished"></translation>
+        <translation>“%1” verrà eliminato dal tuo computer. I suoni della tua board che lo usano smetteranno di funzionare.</translation>
     </message>
     <message>
         <source>They will be removed from the board. The audio files themselves are not touched.</source>
-        <translation type="unfinished"></translation>
+        <translation>Verranno rimossi dalla board. I file audio non vengono toccati.</translation>
     </message>
     <message>
         <source>It will be removed from the board. The audio file itself is not touched.</source>
-        <translation type="unfinished"></translation>
+        <translation>Verrà rimosso dalla board. Il file audio non viene toccato.</translation>
     </message>
     <message>
         <source>Cancel</source>
-        <translation type="unfinished"></translation>
+        <translation>Annulla</translation>
     </message>
     <message>
         <source>Delete</source>
-        <translation type="unfinished"></translation>
+        <translation>Elimina</translation>
     </message>
     <message>
         <source>Revert sound?</source>
-        <translation type="unfinished"></translation>
+        <translation>Ripristinare il suono?</translation>
     </message>
     <message>
         <source>“%1” will be downloaded again and replace your edited version. Your edits will be lost.</source>
-        <translation type="unfinished"></translation>
+        <translation>“%1” verrà scaricato di nuovo e sostituirà la tua versione modificata. Le modifiche andranno perse.</translation>
     </message>
     <message>
         <source>Revert</source>
-        <translation type="unfinished"></translation>
+        <translation>Ripristina</translation>
     </message>
     <message>
         <source>Hide page names</source>
-        <translation type="unfinished"></translation>
+        <translation>Nascondi i nomi delle pagine</translation>
     </message>
     <message>
         <source>Show page names</source>
-        <translation type="unfinished"></translation>
+        <translation>Mostra i nomi delle pagine</translation>
     </message>
 </context>
 <context>
     <name>Migration</name>
     <message>
         <source>Copying files…</source>
-        <translation type="unfinished"></translation>
+        <translation>Copia dei file in corso…</translation>
     </message>
     <message>
         <source>Verifying files…</source>
-        <translation type="unfinished"></translation>
+        <translation>Verifica dei file in corso…</translation>
     </message>
     <message>
         <source>Updating your settings…</source>
-        <translation type="unfinished"></translation>
+        <translation>Aggiornamento delle impostazioni…</translation>
     </message>
     <message>
         <source>Cleaning old files…</source>
-        <translation type="unfinished"></translation>
+        <translation>Pulizia dei vecchi file…</translation>
     </message>
     <message>
         <source>Done</source>
-        <translation type="unfinished"></translation>
+        <translation>Fatto</translation>
     </message>
     <message>
         <source>Something went wrong</source>
-        <translation type="unfinished"></translation>
+        <translation>Qualcosa è andato storto</translation>
     </message>
     <message>
         <source>Getting ready…</source>
-        <translation type="unfinished"></translation>
+        <translation>Preparazione…</translation>
     </message>
     <message>
         <source>Migration failed</source>
-        <translation type="unfinished"></translation>
+        <translation>Migrazione non riuscita</translation>
     </message>
     <message>
         <source>Migrating</source>
-        <translation type="unfinished"></translation>
+        <translation>Migrazione in corso</translation>
     </message>
     <message>
         <source>Your files were not touched: nothing is deleted before everything has been copied and checked. Reason: %1</source>
-        <translation type="unfinished"></translation>
+        <translation>I tuoi file non sono stati toccati: non viene eliminato nulla finché tutto non è stato copiato e controllato. Motivo: %1</translation>
     </message>
     <message>
         <source>EasyBoard is moving your files to a new folder structure. This only happens once and can take a moment. Please keep EasyBoard open.</source>
-        <translation type="unfinished"></translation>
+        <translation>EasyBoard sta spostando i tuoi file in una nuova struttura di cartelle. Succede una sola volta e può richiedere un momento. Tieni EasyBoard aperto.</translation>
     </message>
     <message>
         <source>%1 of %2 files</source>
-        <translation type="unfinished"></translation>
+        <translation>%1 di %2 file</translation>
     </message>
     <message>
         <source>Quit</source>
-        <translation type="unfinished"></translation>
+        <translation>Esci</translation>
     </message>
     <message>
         <source>Try again</source>
-        <translation type="unfinished"></translation>
+        <translation>Riprova</translation>
     </message>
 </context>
 <context>
     <name>ReleaseNotesPopup</name>
     <message>
         <source>%1 release notes</source>
-        <translation type="unfinished"></translation>
+        <translation>Note di rilascio di %1</translation>
     </message>
     <message>
         <source>Release notes</source>
-        <translation type="unfinished"></translation>
+        <translation>Note di rilascio</translation>
     </message>
     <message>
         <source>Close</source>
-        <translation type="unfinished"></translation>
+        <translation>Chiudi</translation>
+    </message>
+</context>
+<context>
+    <name>Rust</name>
+    <message>
+        <source>%1 already exists; use &quot;Save as Copy&quot; instead</source>
+        <translation>%1 esiste già; usa invece “Salva come copia”</translation>
+    </message>
+    <message>
+        <source>&apos;%1&apos; is not a theme file (.ebtheme or .zip)</source>
+        <translation>“%1” non è un file di tema (.ebtheme o .zip)</translation>
+    </message>
+    <message>
+        <source>Already recording.</source>
+        <translation>Una registrazione è già in corso.</translation>
+    </message>
+    <message>
+        <source>A sound with that name already exists.</source>
+        <translation>Esiste già un suono con quel nome.</translation>
+    </message>
+    <message>
+        <source>audio file not found: %1</source>
+        <translation>file audio non trovato: %1</translation>
+    </message>
+    <message>
+        <source>A video can&apos;t be replaced. Use &quot;Save as Copy&quot;.</source>
+        <translation>Un video non può essere sostituito. Usa “Salva come copia”.</translation>
+    </message>
+    <message>
+        <source>Built-in themes can&apos;t be removed.</source>
+        <translation>I temi integrati non possono essere rimossi.</translation>
+    </message>
+    <message>
+        <source>cannot find &apos;%1&apos;</source>
+        <translation>impossibile trovare “%1”</translation>
+    </message>
+    <message>
+        <source>cannot open %1: %2</source>
+        <translation>impossibile aprire %1: %2</translation>
+    </message>
+    <message>
+        <source>cannot read %1: %2</source>
+        <translation>impossibile leggere %1: %2</translation>
+    </message>
+    <message>
+        <source>cannot write %1: %2</source>
+        <translation>impossibile scrivere %1: %2</translation>
+    </message>
+    <message>
+        <source>could not check %1: %2</source>
+        <translation>impossibile controllare %1: %2</translation>
+    </message>
+    <message>
+        <source>Could not convert the picture: %1</source>
+        <translation>Impossibile convertire l’immagine: %1</translation>
+    </message>
+    <message>
+        <source>could not copy %1: %2</source>
+        <translation>impossibile copiare %1: %2</translation>
+    </message>
+    <message>
+        <source>could not create %1: %2</source>
+        <translation>impossibile creare %1: %2</translation>
+    </message>
+    <message>
+        <source>Could not create the folder: %1</source>
+        <translation>Impossibile creare la cartella: %1</translation>
+    </message>
+    <message>
+        <source>Could not delete: %1</source>
+        <translation>Impossibile eliminare: %1</translation>
+    </message>
+    <message>
+        <source>could not download %1: %2</source>
+        <translation>impossibile scaricare %1: %2</translation>
+    </message>
+    <message>
+        <source>could not download the update: %1</source>
+        <translation>impossibile scaricare l’aggiornamento: %1</translation>
+    </message>
+    <message>
+        <source>Could not install the theme: %1</source>
+        <translation>Impossibile installare il tema: %1</translation>
+    </message>
+    <message>
+        <source>could not make a folder for the update: %1</source>
+        <translation>impossibile creare una cartella per l’aggiornamento: %1</translation>
+    </message>
+    <message>
+        <source>Could not open the microphone.</source>
+        <translation>Impossibile aprire il microfono.</translation>
+    </message>
+    <message>
+        <source>Could not open the microphone: %1</source>
+        <translation>Impossibile aprire il microfono: %1</translation>
+    </message>
+    <message>
+        <source>Could not open the theme file: %1</source>
+        <translation>Impossibile aprire il file del tema: %1</translation>
+    </message>
+    <message>
+        <source>could not put the update in place: %1</source>
+        <translation>impossibile mettere a posto l’aggiornamento: %1</translation>
+    </message>
+    <message>
+        <source>Could not reach GitHub: %1</source>
+        <translation>Impossibile raggiungere GitHub: %1</translation>
+    </message>
+    <message>
+        <source>Could not reach the sound service: %1</source>
+        <translation>Impossibile raggiungere il servizio dei suoni: %1</translation>
+    </message>
+    <message>
+        <source>Could not read the sound service&apos;s answer: %1</source>
+        <translation>Impossibile leggere la risposta del servizio dei suoni: %1</translation>
+    </message>
+    <message>
+        <source>Could not rename: %1</source>
+        <translation>Impossibile rinominare: %1</translation>
+    </message>
+    <message>
+        <source>could not replace %1: %2</source>
+        <translation>impossibile sostituire %1: %2</translation>
+    </message>
+    <message>
+        <source>could not replace the AppImage: %1</source>
+        <translation>impossibile sostituire l’AppImage: %1</translation>
+    </message>
+    <message>
+        <source>could not run %1: %2</source>
+        <translation>impossibile eseguire %1: %2</translation>
+    </message>
+    <message>
+        <source>could not run ffmpeg: %1</source>
+        <translation>impossibile eseguire ffmpeg: %1</translation>
+    </message>
+    <message>
+        <source>could not run pactl (%1). Install pulseaudio-utils / pipewire-pulse.</source>
+        <translation>impossibile eseguire pactl (%1). Installa pulseaudio-utils / pipewire-pulse.</translation>
+    </message>
+    <message>
+        <source>could not run parec (%1). Install pulseaudio-utils / libpulse.</source>
+        <translation>impossibile eseguire parec (%1). Installa pulseaudio-utils / libpulse.</translation>
+    </message>
+    <message>
+        <source>could not run tar: %1</source>
+        <translation>impossibile eseguire tar: %1</translation>
+    </message>
+    <message>
+        <source>Could not save: %1</source>
+        <translation>Impossibile salvare: %1</translation>
+    </message>
+    <message>
+        <source>Could not save the file: %1</source>
+        <translation>Impossibile salvare il file: %1</translation>
+    </message>
+    <message>
+        <source>Could not save the picture: %1</source>
+        <translation>Impossibile salvare l’immagine: %1</translation>
+    </message>
+    <message>
+        <source>could not start the installer: %1</source>
+        <translation>impossibile avviare il programma di installazione: %1</translation>
+    </message>
+    <message>
+        <source>Could not start the microphone.</source>
+        <translation>Impossibile avviare il microfono.</translation>
+    </message>
+    <message>
+        <source>could not start the update helper: %1</source>
+        <translation>impossibile avviare l’helper di aggiornamento: %1</translation>
+    </message>
+    <message>
+        <source>could not start the update script: %1</source>
+        <translation>impossibile avviare lo script di aggiornamento: %1</translation>
+    </message>
+    <message>
+        <source>Could not take the sound from this video: %1</source>
+        <translation>Impossibile estrarre l’audio da questo video: %1</translation>
+    </message>
+    <message>
+        <source>could not unpack the update: %1</source>
+        <translation>impossibile decomprimere l’aggiornamento: %1</translation>
+    </message>
+    <message>
+        <source>could not update the settings: %1</source>
+        <translation>impossibile aggiornare le impostazioni: %1</translation>
+    </message>
+    <message>
+        <source>Could not use that picture: %1</source>
+        <translation>Impossibile usare quell’immagine: %1</translation>
+    </message>
+    <message>
+        <source>could not write %1: %2</source>
+        <translation>impossibile scrivere %1: %2</translation>
+    </message>
+    <message>
+        <source>could not write the update: %1</source>
+        <translation>impossibile scrivere l’aggiornamento: %1</translation>
+    </message>
+    <message>
+        <source>could not write the update script: %1</source>
+        <translation>impossibile scrivere lo script di aggiornamento: %1</translation>
+    </message>
+    <message>
+        <source>could not write to the registry</source>
+        <translation>impossibile scrivere nel registro</translation>
+    </message>
+    <message>
+        <source>Download failed: %1</source>
+        <translation>Download non riuscito: %1</translation>
+    </message>
+    <message>
+        <source>EasyBoard can&apos;t open this kind of picture.</source>
+        <translation>EasyBoard non può aprire questo tipo di immagine.</translation>
+    </message>
+    <message>
+        <source>EasyBoard could not find itself.</source>
+        <translation>EasyBoard non è riuscito a trovare sé stesso.</translation>
+    </message>
+    <message>
+        <source>Enter a pause length in milliseconds.</source>
+        <translation>Inserisci la durata della pausa in millisecondi.</translation>
+    </message>
+    <message>
+        <source>ffmpeg was not found</source>
+        <translation>ffmpeg non è stato trovato</translation>
+    </message>
+    <message>
+        <source>file contains no audio</source>
+        <translation>il file non contiene audio</translation>
+    </message>
+    <message>
+        <source>GitHub answered with status %1.</source>
+        <translation>GitHub ha risposto con lo stato %1.</translation>
+    </message>
+    <message>
+        <source>GitHub is limiting requests from your network right now. Try again later.</source>
+        <translation>GitHub sta limitando le richieste dalla tua rete in questo momento. Riprova più tardi.</translation>
+    </message>
+    <message>
+        <source>Hotkey &apos;%1&apos; could not be registered: %2</source>
+        <translation>Impossibile registrare la scorciatoia “%1”: %2</translation>
+    </message>
+    <message>
+        <source>Invalid hotkey &apos;%1&apos;: %2</source>
+        <translation>Scorciatoia “%1” non valida: %2</translation>
+    </message>
+    <message>
+        <source>Launch on startup: %1</source>
+        <translation>Avvia all’avvio del sistema: %1</translation>
+    </message>
+    <message>
+        <source>no audio track found</source>
+        <translation>nessuna traccia audio trovata</translation>
+    </message>
+    <message>
+        <source>no config directory</source>
+        <translation>nessuna cartella di configurazione</translation>
+    </message>
+    <message>
+        <source>no folder to install into</source>
+        <translation>nessuna cartella in cui installare</translation>
+    </message>
+    <message>
+        <source>no home directory</source>
+        <translation>nessuna cartella home</translation>
+    </message>
+    <message>
+        <source>No microphone found.</source>
+        <translation>Nessun microfono trovato.</translation>
+    </message>
+    <message>
+        <source>No releases have been published yet.</source>
+        <translation>Non è ancora stata pubblicata nessuna versione.</translation>
+    </message>
+    <message>
+        <source>Nothing to apply the effect to.</source>
+        <translation>Non c’è niente a cui applicare l’effetto.</translation>
+    </message>
+    <message>
+        <source>Nothing to play.</source>
+        <translation>Niente da riprodurre.</translation>
+    </message>
+    <message>
+        <source>Nothing to redo.</source>
+        <translation>Niente da ripetere.</translation>
+    </message>
+    <message>
+        <source>Nothing to undo.</source>
+        <translation>Niente da annullare.</translation>
+    </message>
+    <message>
+        <source>Nothing was recorded.</source>
+        <translation>Non è stato registrato nulla.</translation>
+    </message>
+    <message>
+        <source>Not recording.</source>
+        <translation>Nessuna registrazione in corso.</translation>
+    </message>
+    <message>
+        <source>No virtual cable selected. Install VB-Cable and choose it in Settings.</source>
+        <translation>Nessun cavo virtuale selezionato. Installa VB-Cable e sceglilo nelle Impostazioni.</translation>
+    </message>
+    <message>
+        <source>saving as .%1 needs ffmpeg: %2 (WAV works without it)</source>
+        <translation>per salvare come .%1 serve ffmpeg: %2 (il WAV funziona senza)</translation>
+    </message>
+    <message>
+        <source>Saving as .%1 needs ffmpeg, which was not found.</source>
+        <translation>Per salvare come .%1 serve ffmpeg, che non è stato trovato.</translation>
+    </message>
+    <message>
+        <source>Select a part of the audio first.</source>
+        <translation>Seleziona prima una parte dell’audio.</translation>
+    </message>
+    <message>
+        <source>Taking the sound from a video needs ffmpeg: %1</source>
+        <translation>Per estrarre l’audio da un video serve ffmpeg: %1</translation>
+    </message>
+    <message>
+        <source>That file is not in the sounds folder.</source>
+        <translation>Quel file non è nella cartella dei suoni.</translation>
+    </message>
+    <message>
+        <source>That id belongs to one of EasyBoard&apos;s built-in themes, which can&apos;t be replaced. The theme&apos;s maker needs to choose its own id.</source>
+        <translation>Quell’ID appartiene a uno dei temi integrati di EasyBoard, che non possono essere sostituiti. L’autore del tema deve scegliere un proprio ID.</translation>
+    </message>
+    <message>
+        <source>That is not a theme file (.ebtheme or .zip).</source>
+        <translation>Questo non è un file di tema (.ebtheme o .zip).</translation>
+    </message>
+    <message>
+        <source>That is not a web link.</source>
+        <translation>Questo non è un link web.</translation>
+    </message>
+    <message>
+        <source>That link is not a picture.</source>
+        <translation>Quel link non è un’immagine.</translation>
+    </message>
+    <message>
+        <source>That picture could not be found.</source>
+        <translation>Impossibile trovare quell’immagine.</translation>
+    </message>
+    <message>
+        <source>The clipboard is empty. Copy a part of the audio first.</source>
+        <translation>Gli appunti sono vuoti. Copia prima una parte dell’audio.</translation>
+    </message>
+    <message>
+        <source>the copy of %1 does not match the original</source>
+        <translation>la copia di %1 non corrisponde all’originale</translation>
+    </message>
+    <message>
+        <source>the download doesn&apos;t match its checksum, so nothing was installed</source>
+        <translation>il download non corrisponde al suo checksum, quindi non è stato installato nulla</translation>
+    </message>
+    <message>
+        <source>The downloaded file was empty.</source>
+        <translation>Il file scaricato era vuoto.</translation>
+    </message>
+    <message>
+        <source>the download is incomplete</source>
+        <translation>il download è incompleto</translation>
+    </message>
+    <message>
+        <source>the download stopped: %1</source>
+        <translation>il download si è interrotto: %1</translation>
+    </message>
+    <message>
+        <source>The latest release has no version tag.</source>
+        <translation>L’ultima versione non ha un tag di versione.</translation>
+    </message>
+    <message>
+        <source>The microphone stopped.</source>
+        <translation>Il microfono si è fermato.</translation>
+    </message>
+    <message>
+        <source>The name can&apos;t be empty.</source>
+        <translation>Il nome non può essere vuoto.</translation>
+    </message>
+    <message>
+        <source>There is nothing to edit.</source>
+        <translation>Non c’è niente da modificare.</translation>
+    </message>
+    <message>
+        <source>There is nothing to install.</source>
+        <translation>Non c’è niente da installare.</translation>
+    </message>
+    <message>
+        <source>There is nothing to play.</source>
+        <translation>Non c’è niente da riprodurre.</translation>
+    </message>
+    <message>
+        <source>There is nothing to save.</source>
+        <translation>Non c’è niente da salvare.</translation>
+    </message>
+    <message>
+        <source>the release has no checksum for this file, so it isn&apos;t installed</source>
+        <translation>la versione non ha un checksum per questo file, quindi non viene installato</translation>
+    </message>
+    <message>
+        <source>The selection is outside the crop.</source>
+        <translation>La selezione è fuori dal ritaglio.</translation>
+    </message>
+    <message>
+        <source>The sound service answered with status %1.</source>
+        <translation>Il servizio dei suoni ha risposto con lo stato %1.</translation>
+    </message>
+    <message>
+        <source>The sound service is busy right now (it only allows so many searches an hour). Try again in about %1 minutes.</source>
+        <translation>Il servizio dei suoni è occupato in questo momento (consente solo un certo numero di ricerche all’ora). Riprova tra circa %1 min.</translation>
+    </message>
+    <message>
+        <source>The sound service is busy right now. Try again in a little while.</source>
+        <translation>Il servizio dei suoni è occupato in questo momento. Riprova tra poco.</translation>
+    </message>
+    <message>
+        <source>The sound service sent an answer EasyBoard could not read.</source>
+        <translation>Il servizio dei suoni ha inviato una risposta che EasyBoard non è riuscito a leggere.</translation>
+    </message>
+    <message>
+        <source>The theme file has no theme.xml.</source>
+        <translation>Il file del tema non contiene theme.xml.</translation>
+    </message>
+    <message>
+        <source>the update has an unexpected layout</source>
+        <translation>l’aggiornamento ha una struttura inattesa</translation>
+    </message>
+    <message>
+        <source>the update isn&apos;t on EasyBoard&apos;s release page</source>
+        <translation>l’aggiornamento non è nella pagina delle release di EasyBoard</translation>
+    </message>
+    <message>
+        <source>This audio has no file yet. Use &quot;Save as Copy&quot;.</source>
+        <translation>Questo audio non ha ancora un file. Usa “Salva come copia”.</translation>
+    </message>
+    <message>
+        <source>this kind of install can&apos;t update itself</source>
+        <translation>questo tipo di installazione non può aggiornarsi da solo</translation>
+    </message>
+    <message>
+        <source>this kind of update only exists on Windows</source>
+        <translation>questo tipo di aggiornamento esiste solo su Windows</translation>
+    </message>
+    <message>
+        <source>This video has no sound.</source>
+        <translation>Questo video non ha audio.</translation>
+    </message>
+    <message>
+        <source>Unexpected answer from GitHub: %1</source>
+        <translation>Risposta inattesa da GitHub: %1</translation>
+    </message>
+    <message>
+        <source>Unknown app</source>
+        <translation>App sconosciuta</translation>
+    </message>
+    <message>
+        <source>Unknown theme.</source>
+        <translation>Tema sconosciuto.</translation>
+    </message>
+    <message>
+        <source>unsupported codec: %1</source>
+        <translation>codec non supportato: %1</translation>
+    </message>
+    <message>
+        <source>unsupported or corrupt audio file: %1</source>
+        <translation>file audio non supportato o danneggiato: %1</translation>
+    </message>
+    <message>
+        <source>Videos are opened in the Sound editor: take the sound out there, then add it to the board.</source>
+        <translation>I video si aprono nell’editor di suoni: estrai l’audio lì, poi aggiungilo alla board.</translation>
+    </message>
+    <message>
+        <source>Virtual input: %1</source>
+        <translation>Ingresso virtuale: %1</translation>
+    </message>
+    <message>
+        <source>You are searching too fast. Wait a minute and try again.</source>
+        <translation>Stai cercando troppo in fretta. Aspetta un minuto e riprova.</translation>
     </message>
 </context>
 <context>
     <name>SettingsPage</name>
     <message>
+        <source>System</source>
+        <translation>Sistema</translation>
+    </message>
+    <message>
         <source>System Default (%1)</source>
-        <translation type="unfinished"></translation>
+        <translation>Predefinito del sistema (%1)</translation>
     </message>
     <message>
         <source>System Default</source>
-        <translation type="unfinished"></translation>
+        <translation>Predefinito del sistema</translation>
     </message>
     <message>
         <source>No input</source>
-        <translation type="unfinished"></translation>
+        <translation>Nessun ingresso</translation>
     </message>
     <message>
         <source>You&apos;re up to date (version %1).</source>
-        <translation type="unfinished"></translation>
+        <translation>Sei aggiornato (versione %1).</translation>
     </message>
     <message>
         <source>Choose a background picture</source>
-        <translation type="unfinished"></translation>
+        <translation>Scegli un’immagine di sfondo</translation>
     </message>
     <message>
         <source>Pictures (*.png *.jpg *.jpeg *.webp *.avif *.heic *.heif *.bmp *.gif *.svg)</source>
-        <translation type="unfinished"></translation>
+        <translation>Immagini (*.png *.jpg *.jpeg *.webp *.avif *.heic *.heif *.bmp *.gif *.svg)</translation>
     </message>
     <message>
         <source>All files (*)</source>
-        <translation type="unfinished"></translation>
+        <translation>Tutti i file (*)</translation>
     </message>
     <message>
         <source>Settings</source>
-        <translation type="unfinished"></translation>
+        <translation>Impostazioni</translation>
     </message>
     <message>
         <source>Volumes</source>
-        <translation type="unfinished"></translation>
+        <translation>Volumi</translation>
     </message>
     <message>
         <source>Personal volume</source>
-        <translation type="unfinished"></translation>
+        <translation>Volume personale</translation>
     </message>
     <message>
         <source>EasyBoard Sink volume</source>
-        <translation type="unfinished"></translation>
+        <translation>Volume di EasyBoard Sink</translation>
     </message>
     <message>
         <source>Soundboard volume</source>
-        <translation type="unfinished"></translation>
+        <translation>Volume del soundboard</translation>
     </message>
     <message>
         <source>Microphone volume</source>
-        <translation type="unfinished"></translation>
+        <translation>Volume del microfono</translation>
     </message>
     <message>
         <source>EasyBoard Mic volume</source>
-        <translation type="unfinished"></translation>
+        <translation>Volume di EasyBoard Mic</translation>
     </message>
     <message>
         <source>Input</source>
-        <translation type="unfinished"></translation>
+        <translation>Ingresso</translation>
     </message>
     <message>
         <source>Please Select Your Input</source>
-        <translation type="unfinished"></translation>
+        <translation>Seleziona il tuo ingresso</translation>
     </message>
     <message>
         <source>Remember to choose &quot;CABLE Output (VB-Audio Virtual Cable)&quot; as your microphone in apps or as the system default</source>
-        <translation type="unfinished"></translation>
+        <translation>Ricordati di scegliere “CABLE Output (VB-Audio Virtual Cable)” come microfono nelle app o come predefinito del sistema</translation>
     </message>
     <message>
         <source>Remember to choose &quot;VB-Cable&quot; as your microphone in apps or as the system default</source>
-        <translation type="unfinished"></translation>
+        <translation>Ricordati di scegliere “VB-Cable” come microfono nelle app o come predefinito del sistema</translation>
     </message>
     <message>
         <source>Output</source>
-        <translation type="unfinished"></translation>
+        <translation>Uscita</translation>
     </message>
     <message>
         <source>Please Select Your Output</source>
-        <translation type="unfinished"></translation>
+        <translation>Seleziona la tua uscita</translation>
     </message>
     <message>
         <source>Virtual cable output</source>
-        <translation type="unfinished"></translation>
+        <translation>Uscita del cavo virtuale</translation>
     </message>
     <message>
         <source>Select your virtual cable output</source>
-        <translation type="unfinished"></translation>
+        <translation>Seleziona l’uscita del tuo cavo virtuale</translation>
     </message>
     <message>
         <source>VB-Cable wasn&apos;t found. Download it &lt;a href=&quot;https://vb-audio.com/Cable/&quot;&gt;here&lt;/a&gt;, install it and restart EasyBoard.</source>
-        <translation type="unfinished"></translation>
+        <translation>VB-Cable non è stato trovato. Scaricalo &lt;a href=&quot;https://vb-audio.com/Cable/&quot;&gt;qui&lt;/a&gt;, installalo e riavvia EasyBoard.</translation>
     </message>
     <message>
         <source>Behavior</source>
-        <translation type="unfinished"></translation>
+        <translation>Comportamento</translation>
     </message>
     <message>
         <source>Launch on startup</source>
-        <translation type="unfinished"></translation>
+        <translation>Avvia all’avvio del sistema</translation>
     </message>
     <message>
         <source>Start minimized on startup</source>
-        <translation type="unfinished"></translation>
+        <translation>Avvia ridotto a icona all’avvio del sistema</translation>
     </message>
     <message>
         <source>Close to system tray</source>
-        <translation type="unfinished"></translation>
+        <translation>Chiudi nell’area di notifica</translation>
     </message>
     <message>
         <source>Hotkeys</source>
-        <translation type="unfinished"></translation>
+        <translation>Scorciatoie</translation>
     </message>
     <message>
         <source>Stop all sounds</source>
-        <translation type="unfinished"></translation>
+        <translation>Ferma tutti i suoni</translation>
     </message>
     <message>
         <source>Loop all sounds</source>
-        <translation type="unfinished"></translation>
+        <translation>Ripeti tutti i suoni in loop</translation>
     </message>
     <message>
         <source>Mute Personal volume</source>
-        <translation type="unfinished"></translation>
+        <translation>Silenzia il volume personale</translation>
     </message>
     <message>
         <source>Mute EasyBoard Sink</source>
-        <translation type="unfinished"></translation>
+        <translation>Silenzia EasyBoard Sink</translation>
     </message>
     <message>
         <source>Mute Soundboard volume</source>
-        <translation type="unfinished"></translation>
+        <translation>Silenzia il volume del soundboard</translation>
     </message>
     <message>
         <source>Mute Microphone volume</source>
-        <translation type="unfinished"></translation>
+        <translation>Silenzia il volume del microfono</translation>
     </message>
     <message>
         <source>Mute EasyBoard Mic</source>
-        <translation type="unfinished"></translation>
+        <translation>Silenzia EasyBoard Mic</translation>
     </message>
     <message>
         <source>Appearance</source>
-        <translation type="unfinished"></translation>
+        <translation>Aspetto</translation>
     </message>
     <message>
         <source>The theme &quot;%1&quot; is in use, so the theme, accent tint and background picture options are turned off. Choose &quot;Default&quot; on the Themes page to use them.</source>
-        <translation type="unfinished"></translation>
+        <translation>Il tema “%1” è in uso, quindi le opzioni di tema, tinta d’accento e immagine di sfondo sono disattivate. Scegli “Default” nella pagina Temi per usarle.</translation>
     </message>
     <message>
         <source>App follows system theme</source>
-        <translation type="unfinished"></translation>
+        <translation>L’app segue il tema del sistema</translation>
     </message>
     <message>
         <source>Dark</source>
-        <translation type="unfinished"></translation>
+        <translation>Scuro</translation>
     </message>
     <message>
         <source>Light</source>
-        <translation type="unfinished"></translation>
+        <translation>Chiaro</translation>
     </message>
     <message>
         <source>Tray follows system theme</source>
-        <translation type="unfinished"></translation>
+        <translation>L’icona nell’area di notifica segue il tema del sistema</translation>
     </message>
     <message>
         <source>Tint the app with the accent color</source>
-        <translation type="unfinished"></translation>
+        <translation>Colora l’app con il colore d’accento</translation>
     </message>
     <message>
         <source>Show sound IDs on the board</source>
-        <translation type="unfinished"></translation>
+        <translation>Mostra gli ID dei suoni sulla board</translation>
     </message>
     <message>
         <source>Use a picture as the background</source>
-        <translation type="unfinished"></translation>
+        <translation>Usa un’immagine come sfondo</translation>
     </message>
     <message>
         <source>Downloading…</source>
-        <translation type="unfinished"></translation>
+        <translation>Download in corso…</translation>
     </message>
     <message>
         <source>Drop a picture here</source>
-        <translation type="unfinished"></translation>
+        <translation>Trascina qui un’immagine</translation>
     </message>
     <message>
         <source>Clear picture</source>
-        <translation type="unfinished"></translation>
+        <translation>Rimuovi immagine</translation>
     </message>
     <message>
         <source>Change picture…</source>
-        <translation type="unfinished"></translation>
+        <translation>Cambia immagine…</translation>
     </message>
     <message>
         <source>Choose picture…</source>
-        <translation type="unfinished"></translation>
+        <translation>Scegli immagine…</translation>
     </message>
     <message>
         <source>Picture should appear</source>
-        <translation type="unfinished"></translation>
+        <translation>Dove deve comparire l’immagine</translation>
     </message>
     <message>
         <source>In soundboard section only</source>
-        <translation type="unfinished"></translation>
+        <translation>Solo nella sezione del soundboard</translation>
     </message>
     <message>
         <source>In the background</source>
-        <translation type="unfinished"></translation>
+        <translation>Sullo sfondo</translation>
     </message>
     <message>
         <source>Behind UI elements</source>
-        <translation type="unfinished"></translation>
+        <translation>Dietro gli elementi dell’interfaccia</translation>
     </message>
     <message>
         <source>Blur</source>
-        <translation type="unfinished"></translation>
+        <translation>Sfocatura</translation>
     </message>
     <message>
         <source>Opacity</source>
-        <translation type="unfinished"></translation>
+        <translation>Opacità</translation>
     </message>
     <message>
         <source>Brightness</source>
-        <translation type="unfinished"></translation>
+        <translation>Luminosità</translation>
     </message>
     <message>
         <source>Add shadows to text</source>
-        <translation type="unfinished"></translation>
+        <translation>Aggiungi ombre al testo</translation>
     </message>
     <message>
         <source>Updates</source>
-        <translation type="unfinished"></translation>
+        <translation>Aggiornamenti</translation>
     </message>
     <message>
         <source>Check for updates on startup</source>
-        <translation type="unfinished"></translation>
+        <translation>Cerca aggiornamenti all’avvio</translation>
     </message>
     <message>
         <source>Checking…</source>
-        <translation type="unfinished"></translation>
+        <translation>Controllo in corso…</translation>
     </message>
     <message>
         <source>Check for updates</source>
-        <translation type="unfinished"></translation>
+        <translation>Cerca aggiornamenti</translation>
+    </message>
+    <message>
+        <source>Language</source>
+        <translation>Lingua</translation>
     </message>
     <message>
         <source>About</source>
-        <translation type="unfinished"></translation>
+        <translation>Informazioni</translation>
     </message>
     <message>
         <source>Release notes</source>
-        <translation type="unfinished"></translation>
+        <translation>Note di rilascio</translation>
     </message>
 </context>
 <context>
     <name>SetupWizard</name>
     <message>
         <source>No input</source>
-        <translation type="unfinished"></translation>
+        <translation>Nessun ingresso</translation>
     </message>
     <message>
         <source>EasyBoard Setup</source>
-        <translation type="unfinished"></translation>
+        <translation>Configurazione di EasyBoard</translation>
     </message>
     <message>
         <source>System Default (%1)</source>
-        <translation type="unfinished"></translation>
+        <translation>Predefinito del sistema (%1)</translation>
     </message>
     <message>
         <source>System Default</source>
-        <translation type="unfinished"></translation>
+        <translation>Predefinito del sistema</translation>
     </message>
     <message>
         <source>Back</source>
-        <translation type="unfinished"></translation>
+        <translation>Indietro</translation>
     </message>
     <message>
         <source>Welcome to EasyBoard</source>
-        <translation type="unfinished"></translation>
+        <translation>Benvenuto in EasyBoard</translation>
     </message>
     <message>
         <source>Play sound effects, memes and music with a click or a hotkey. Everyone in your voice chat, game or stream hears them through a virtual microphone, mixed with your own voice, and you hear them too.</source>
-        <translation type="unfinished"></translation>
+        <translation>Riproduci effetti sonori, meme e musica con un clic o una scorciatoia. Tutti nella tua chat vocale, nel tuo gioco o nel tuo stream li sentono tramite un microfono virtuale, mixati con la tua voce, e li senti anche tu.</translation>
     </message>
     <message>
         <source>Choose your audio</source>
-        <translation type="unfinished"></translation>
+        <translation>Scegli il tuo audio</translation>
     </message>
     <message>
         <source>Pick the microphone people hear you with, and where you want to hear the sounds.</source>
-        <translation type="unfinished"></translation>
+        <translation>Scegli il microfono con cui gli altri ti sentono e dove vuoi ascoltare i suoni.</translation>
     </message>
     <message>
         <source>Input</source>
-        <translation type="unfinished"></translation>
+        <translation>Ingresso</translation>
     </message>
     <message>
         <source>No Input Device Found</source>
-        <translation type="unfinished"></translation>
+        <translation>Nessun dispositivo di ingresso trovato</translation>
     </message>
     <message>
         <source>Your voice is mixed with the sounds.</source>
-        <translation type="unfinished"></translation>
+        <translation>La tua voce viene mixata con i suoni.</translation>
     </message>
     <message>
         <source>Output</source>
-        <translation type="unfinished"></translation>
+        <translation>Uscita</translation>
     </message>
     <message>
         <source>No Output Device Found</source>
-        <translation type="unfinished"></translation>
+        <translation>Nessun dispositivo di uscita trovato</translation>
     </message>
     <message>
         <source>Where you hear the sounds.</source>
-        <translation type="unfinished"></translation>
+        <translation>Dove ascolti i suoni.</translation>
     </message>
     <message>
         <source>Connect speakers or headphones to continue.</source>
-        <translation type="unfinished"></translation>
+        <translation>Collega altoparlanti o cuffie per continuare.</translation>
     </message>
     <message>
         <source>Virtual cable output</source>
-        <translation type="unfinished"></translation>
+        <translation>Uscita del cavo virtuale</translation>
     </message>
     <message>
         <source>Select your virtual cable output</source>
-        <translation type="unfinished"></translation>
+        <translation>Seleziona l’uscita del tuo cavo virtuale</translation>
     </message>
     <message>
         <source>VB-Cable wasn&apos;t found. Download it &lt;a href=&quot;https://vb-audio.com/Cable/&quot;&gt;here&lt;/a&gt; (vb-audio.com/Cable), install it (then restart your PC) and restart EasyBoard.</source>
-        <translation type="unfinished"></translation>
+        <translation>VB-Cable non è stato trovato. Scaricalo &lt;a href=&quot;https://vb-audio.com/Cable/&quot;&gt;qui&lt;/a&gt; (vb-audio.com/Cable), installalo (poi riavvia il PC) e riavvia EasyBoard.</translation>
     </message>
     <message>
         <source>VB-Cable wasn&apos;t found. Download it &lt;a href=&quot;https://vb-audio.com/Cable/&quot;&gt;here&lt;/a&gt; (vb-audio.com/Cable), install it and restart EasyBoard.</source>
-        <translation type="unfinished"></translation>
+        <translation>VB-Cable non è stato trovato. Scaricalo &lt;a href=&quot;https://vb-audio.com/Cable/&quot;&gt;qui&lt;/a&gt; (vb-audio.com/Cable), installalo e riavvia EasyBoard.</translation>
     </message>
     <message>
         <source>EasyBoard will use VB-Cable. In Discord, OBS and other apps (or as your system default input), pick &quot;CABLE Output (VB-Audio Virtual Cable)&quot; as the microphone.</source>
-        <translation type="unfinished"></translation>
+        <translation>EasyBoard userà VB-Cable. In Discord, OBS e altre app (o come ingresso predefinito del sistema), scegli “CABLE Output (VB-Audio Virtual Cable)” come microfono.</translation>
     </message>
     <message>
         <source>EasyBoard will use VB-Cable. In your apps, pick &quot;VB-Cable&quot; as the microphone.</source>
-        <translation type="unfinished"></translation>
+        <translation>EasyBoard userà VB-Cable. Nelle tue app, scegli “VB-Cable” come microfono.</translation>
     </message>
     <message>
         <source>Install the easyboard command for Terminal</source>
-        <translation type="unfinished"></translation>
+        <translation>Installa il comando easyboard per il Terminale</translation>
     </message>
     <message>
         <source>Setup complete</source>
-        <translation type="unfinished"></translation>
+        <translation>Configurazione completata</translation>
     </message>
     <message>
         <source>EasyBoard is ready. You can change these choices at any time in Settings.</source>
-        <translation type="unfinished"></translation>
+        <translation>EasyBoard è pronto. Puoi cambiare queste scelte in qualsiasi momento nelle Impostazioni.</translation>
     </message>
     <message>
         <source>Get started</source>
-        <translation type="unfinished"></translation>
+        <translation>Inizia</translation>
     </message>
     <message>
         <source>Next</source>
-        <translation type="unfinished"></translation>
+        <translation>Avanti</translation>
     </message>
     <message>
         <source>The easyboard command couldn&apos;t be installed: %1</source>
-        <translation type="unfinished"></translation>
+        <translation>Impossibile installare il comando easyboard: %1</translation>
     </message>
 </context>
 <context>
     <name>StudioPage</name>
     <message>
         <source>Copied</source>
-        <translation type="unfinished"></translation>
+        <translation>Copiato</translation>
     </message>
     <message>
         <source>Preparing…</source>
-        <translation type="unfinished"></translation>
+        <translation>Preparazione…</translation>
     </message>
     <message>
         <source>Saved: %1</source>
-        <translation type="unfinished"></translation>
+        <translation>Salvato: %1</translation>
     </message>
     <message>
         <source>recording</source>
-        <translation type="unfinished"></translation>
+        <translation>registrazione</translation>
     </message>
     <message>
         <source>Save audio</source>
-        <translation type="unfinished"></translation>
+        <translation>Salva audio</translation>
     </message>
     <message>
         <source>Save as copy</source>
-        <translation type="unfinished"></translation>
+        <translation>Salva come copia</translation>
     </message>
     <message>
         <source>All files (*)</source>
-        <translation type="unfinished"></translation>
+        <translation>Tutti i file (*)</translation>
     </message>
     <message>
         <source>Choose an audio file</source>
-        <translation type="unfinished"></translation>
+        <translation>Scegli un file audio</translation>
     </message>
     <message>
         <source>Audio and video files (*.mp3 *.wav *.flac *.ogg *.oga *.opus *.m4a *.aac *.aif *.aiff *.caf *.mp4 *.m4v *.mov *.mkv *.webm *.avi *.flv *.wmv *.ts *.mts *.m2ts *.mpg *.mpeg *.3gp *.ogv)</source>
-        <translation type="unfinished"></translation>
+        <translation>File audio e video (*.mp3 *.wav *.flac *.ogg *.oga *.opus *.m4a *.aac *.aif *.aiff *.caf *.mp4 *.m4v *.mov *.mkv *.webm *.avi *.flv *.wmv *.ts *.mts *.m2ts *.mpg *.mpeg *.3gp *.ogv)</translation>
     </message>
     <message>
         <source>Change the format?</source>
-        <translation type="unfinished"></translation>
+        <translation>Cambiare formato?</translation>
     </message>
     <message>
         <source>Saving will change this file to %1. Every sound that uses it will be updated to use the new file.</source>
-        <translation type="unfinished"></translation>
+        <translation>Il salvataggio convertirà questo file in %1. Tutti i suoni che lo usano verranno aggiornati per usare il nuovo file.</translation>
     </message>
     <message>
         <source>Cancel</source>
-        <translation type="unfinished"></translation>
+        <translation>Annulla</translation>
     </message>
     <message>
         <source>Save as Copy</source>
-        <translation type="unfinished"></translation>
+        <translation>Salva come copia</translation>
     </message>
     <message>
         <source>Proceed</source>
-        <translation type="unfinished"></translation>
+        <translation>Procedi</translation>
     </message>
     <message>
         <source>Overwrite the file?</source>
-        <translation type="unfinished"></translation>
+        <translation>Sovrascrivere il file?</translation>
     </message>
     <message>
         <source>Saving replaces %1 with your edited version, and the original can&apos;t be brought back. Every sound that uses this file will play the new version.</source>
-        <translation type="unfinished"></translation>
+        <translation>Il salvataggio sostituisce %1 con la tua versione modificata e l’originale non può essere recuperato. Tutti i suoni che usano questo file riprodurranno la nuova versione.</translation>
     </message>
     <message>
         <source>Overwrite</source>
-        <translation type="unfinished"></translation>
+        <translation>Sovrascrivi</translation>
     </message>
     <message>
         <source>Save your changes?</source>
-        <translation type="unfinished"></translation>
+        <translation>Salvare le modifiche?</translation>
     </message>
     <message>
         <source>The sound you are editing has changes that have not been saved.</source>
-        <translation type="unfinished"></translation>
+        <translation>Il suono che stai modificando ha modifiche non salvate.</translation>
     </message>
     <message>
         <source>Discard</source>
-        <translation type="unfinished"></translation>
+        <translation>Scarta</translation>
     </message>
     <message>
         <source>Save</source>
-        <translation type="unfinished"></translation>
+        <translation>Salva</translation>
     </message>
     <message>
         <source>Add silence</source>
-        <translation type="unfinished"></translation>
+        <translation>Aggiungi silenzio</translation>
     </message>
     <message>
         <source>How long should the silence be, in milliseconds?</source>
-        <translation type="unfinished"></translation>
+        <translation>Quanto deve durare il silenzio, in millisecondi?</translation>
     </message>
     <message>
         <source>Milliseconds</source>
-        <translation type="unfinished"></translation>
+        <translation>Millisecondi</translation>
     </message>
     <message>
         <source>Add</source>
-        <translation type="unfinished"></translation>
+        <translation>Aggiungi</translation>
     </message>
     <message>
         <source>Drop an audio file to edit it</source>
-        <translation type="unfinished"></translation>
+        <translation>Rilascia un file audio per modificarlo</translation>
     </message>
     <message>
         <source>Opening the file…</source>
-        <translation type="unfinished"></translation>
+        <translation>Apertura del file…</translation>
     </message>
     <message>
         <source>Sound editor</source>
-        <translation type="unfinished"></translation>
+        <translation>Editor suoni</translation>
     </message>
     <message>
         <source>Undo (Ctrl+Z)</source>
-        <translation type="unfinished"></translation>
+        <translation>Annulla (Ctrl+Z)</translation>
     </message>
     <message>
         <source>Redo (Ctrl+Y)</source>
-        <translation type="unfinished"></translation>
+        <translation>Ripeti (Ctrl+Y)</translation>
     </message>
     <message>
         <source>Clear</source>
-        <translation type="unfinished"></translation>
+        <translation>Cancella</translation>
     </message>
     <message>
         <source>Unsaved audio</source>
-        <translation type="unfinished"></translation>
+        <translation>Audio non salvato</translation>
     </message>
     <message>
         <source>Drop an audio file here, or select one</source>
-        <translation type="unfinished"></translation>
+        <translation>Rilascia qui un file audio o selezionane uno</translation>
     </message>
     <message>
         <source>No audio yet. Open or drop a file, record, or paste.</source>
-        <translation type="unfinished"></translation>
+        <translation>Ancora nessun audio. Apri o rilascia un file, registra o incolla.</translation>
     </message>
     <message>
         <source>Start crop here</source>
-        <translation type="unfinished"></translation>
+        <translation>Inizia il ritaglio qui</translation>
     </message>
     <message>
         <source>End crop here</source>
-        <translation type="unfinished"></translation>
+        <translation>Termina il ritaglio qui</translation>
     </message>
     <message>
         <source>Crop to selection</source>
-        <translation type="unfinished"></translation>
+        <translation>Ritaglia sulla selezione</translation>
     </message>
     <message>
         <source>Clear selection</source>
-        <translation type="unfinished"></translation>
+        <translation>Cancella selezione</translation>
     </message>
     <message>
         <source>Cut</source>
-        <translation type="unfinished"></translation>
+        <translation>Taglia</translation>
     </message>
     <message>
         <source>Copy</source>
-        <translation type="unfinished"></translation>
+        <translation>Copia</translation>
     </message>
     <message>
         <source>Paste</source>
-        <translation type="unfinished"></translation>
+        <translation>Incolla</translation>
     </message>
     <message>
         <source>Delete</source>
-        <translation type="unfinished"></translation>
+        <translation>Elimina</translation>
     </message>
     <message>
         <source>Start %1</source>
-        <translation type="unfinished"></translation>
+        <translation>Inizio %1</translation>
     </message>
     <message>
         <source>Result length %1</source>
-        <translation type="unfinished"></translation>
+        <translation>Durata del risultato %1</translation>
     </message>
     <message>
         <source>End %1</source>
-        <translation type="unfinished"></translation>
+        <translation>Fine %1</translation>
     </message>
     <message>
         <source>Stop  %1</source>
-        <translation type="unfinished"></translation>
+        <translation>Stop  %1</translation>
     </message>
     <message>
         <source>Record</source>
-        <translation type="unfinished"></translation>
+        <translation>Registra</translation>
     </message>
     <message>
         <source>Stop recording</source>
-        <translation type="unfinished"></translation>
+        <translation>Interrompi registrazione</translation>
     </message>
     <message>
         <source>Record from your microphone</source>
-        <translation type="unfinished"></translation>
+        <translation>Registra dal microfono</translation>
     </message>
     <message>
         <source>Reverse</source>
-        <translation type="unfinished"></translation>
+        <translation>Inverti</translation>
     </message>
     <message>
         <source>Compressor</source>
-        <translation type="unfinished"></translation>
+        <translation>Compressore</translation>
     </message>
     <message>
         <source>Make the quiet parts louder and the loud parts quieter</source>
-        <translation type="unfinished"></translation>
+        <translation>Alza le parti piano e abbassa le parti forti</translation>
     </message>
     <message>
         <source>Make the crop start where the playhead is</source>
-        <translation type="unfinished"></translation>
+        <translation>Fai iniziare il ritaglio dove si trova il cursore di riproduzione</translation>
     </message>
     <message>
         <source>Make the crop end where the playhead is</source>
-        <translation type="unfinished"></translation>
+        <translation>Fai finire il ritaglio dove si trova il cursore di riproduzione</translation>
     </message>
     <message>
         <source>Speed</source>
-        <translation type="unfinished"></translation>
+        <translation>Velocità</translation>
     </message>
     <message>
         <source>Pitch</source>
-        <translation type="unfinished"></translation>
+        <translation>Tonalità</translation>
     </message>
     <message>
         <source>Volume</source>
-        <translation type="unfinished"></translation>
+        <translation>Volume</translation>
     </message>
     <message>
         <source>Balance</source>
-        <translation type="unfinished"></translation>
+        <translation>Bilanciamento</translation>
     </message>
     <message>
         <source>Center</source>
-        <translation type="unfinished"></translation>
+        <translation>Centro</translation>
     </message>
     <message>
         <source>L %1%</source>
-        <translation type="unfinished"></translation>
+        <translation>S %1%</translation>
     </message>
     <message>
         <source>R %1%</source>
-        <translation type="unfinished"></translation>
+        <translation>D %1%</translation>
     </message>
     <message>
         <source>Fade in</source>
-        <translation type="unfinished"></translation>
+        <translation>Dissolvenza in entrata</translation>
     </message>
     <message>
         <source>Fade out</source>
-        <translation type="unfinished"></translation>
+        <translation>Dissolvenza in uscita</translation>
     </message>
     <message>
         <source>Stop</source>
-        <translation type="unfinished"></translation>
+        <translation>Ferma</translation>
     </message>
     <message>
         <source>Preview</source>
-        <translation type="unfinished"></translation>
+        <translation>Anteprima</translation>
     </message>
     <message>
         <source>Reset</source>
-        <translation type="unfinished"></translation>
+        <translation>Reimposta</translation>
     </message>
     <message>
         <source>Loop</source>
-        <translation type="unfinished"></translation>
+        <translation>Loop</translation>
     </message>
     <message>
         <source>Pause preview</source>
-        <translation type="unfinished"></translation>
+        <translation>Metti in pausa l’anteprima</translation>
     </message>
     <message>
         <source>Stop looping</source>
-        <translation type="unfinished"></translation>
+        <translation>Interrompi il loop</translation>
     </message>
 </context>
 <context>
     <name>ThemesPage</name>
     <message>
         <source>Choose a theme (.ebtheme)</source>
-        <translation type="unfinished"></translation>
+        <translation>Scegli un tema (.ebtheme)</translation>
     </message>
     <message>
         <source>Theme files (*.ebtheme *.zip)</source>
-        <translation type="unfinished"></translation>
+        <translation>File di tema (*.ebtheme *.zip)</translation>
     </message>
     <message>
         <source>All files (*)</source>
-        <translation type="unfinished"></translation>
+        <translation>Tutti i file (*)</translation>
     </message>
     <message>
         <source>Read the warning at the top and tick “I understand the risks”, then install the theme again</source>
-        <translation type="unfinished"></translation>
+        <translation>Leggi l’avviso in alto e spunta “Ho capito i rischi”, poi installa di nuovo il tema</translation>
     </message>
     <message>
         <source>Theme updated</source>
-        <translation type="unfinished"></translation>
+        <translation>Tema aggiornato</translation>
     </message>
     <message>
         <source>Theme installed</source>
-        <translation type="unfinished"></translation>
+        <translation>Tema installato</translation>
     </message>
     <message>
         <source>by %1</source>
-        <translation type="unfinished"></translation>
+        <translation>di %1</translation>
     </message>
     <message>
         <source>v%1</source>
-        <translation type="unfinished"></translation>
+        <translation>v%1</translation>
     </message>
     <message>
         <source>Tick “I understand the risks” to close this</source>
-        <translation type="unfinished"></translation>
+        <translation>Spunta “Ho capito i rischi” per chiudere questa finestra</translation>
     </message>
     <message>
         <source>Close</source>
-        <translation type="unfinished"></translation>
+        <translation>Chiudi</translation>
     </message>
     <message>
         <source>Only install themes you trust</source>
-        <translation type="unfinished"></translation>
+        <translation>Installa solo temi di cui ti fidi</translation>
     </message>
     <message>
         <source>A theme from someone else contains code, and installing it comes with security risks. EasyBoard runs a theme&apos;s code in a sandbox that keeps it away from your files and the internet, but a theme can ask to run outside it. EasyBoard then shows you a warning and only installs it if you agree, and a theme you install that way can do anything you can on your computer. Only install themes from people you trust, and check that a theme&apos;s code is safe before you install it (a theme file is a zip archive: its .qml and .js files can be read in any text editor).</source>
-        <translation type="unfinished"></translation>
+        <translation>Un tema di qualcun altro contiene codice e installarlo comporta rischi per la sicurezza. EasyBoard esegue il codice di un tema in una sandbox che lo tiene lontano dai tuoi file e da Internet, ma un tema può chiedere di essere eseguito al di fuori. EasyBoard ti mostra allora un avviso e lo installa solo se accetti, e un tema installato in questo modo può fare sul tuo computer tutto ciò che puoi fare tu. Installa solo temi di persone di cui ti fidi e controlla che il codice di un tema sia sicuro prima di installarlo (un file di tema è un archivio zip: i suoi file .qml e .js si possono leggere con qualsiasi editor di testo).</translation>
     </message>
     <message>
         <source>I understand the risks</source>
-        <translation type="unfinished"></translation>
+        <translation>Ho capito i rischi</translation>
     </message>
     <message>
         <source>Themes</source>
-        <translation type="unfinished"></translation>
+        <translation>Temi</translation>
     </message>
     <message>
         <source>Click a theme to use it. Add one with + (an .ebtheme file, or drop it here), or put its folder in the &lt;a href=&quot;folder&quot;&gt;themes folder&lt;/a&gt;. &lt;a href=&quot;docs&quot;&gt;How to make a theme&lt;/a&gt;</source>
-        <translation type="unfinished"></translation>
+        <translation>Fai clic su un tema per usarlo. Aggiungine uno con + (un file .ebtheme, oppure rilascialo qui) o metti la sua cartella nella &lt;a href=&quot;folder&quot;&gt;cartella dei temi&lt;/a&gt;. &lt;a href=&quot;docs&quot;&gt;Come creare un tema&lt;/a&gt;</translation>
     </message>
     <message>
         <source>Read the warning at the top and tick “I understand” to install themes</source>
-        <translation type="unfinished"></translation>
+        <translation>Leggi l’avviso in alto e spunta “Ho capito” per installare i temi</translation>
     </message>
     <message>
         <source>Default</source>
-        <translation type="unfinished"></translation>
+        <translation>Predefinito</translation>
     </message>
     <message>
         <source>EasyBoard&apos;s own look: follows your system, with the options in Settings &gt; Appearance.</source>
-        <translation type="unfinished"></translation>
+        <translation>L’aspetto di EasyBoard: segue il tuo sistema, con le opzioni in Impostazioni &gt; Aspetto.</translation>
     </message>
     <message>
         <source>Its code is not run: %1</source>
-        <translation type="unfinished"></translation>
+        <translation>Il suo codice non viene eseguito: %1</translation>
     </message>
     <message>
         <source>Sandbox turned off</source>
-        <translation type="unfinished"></translation>
+        <translation>Sandbox disattivata</translation>
     </message>
     <message>
         <source>This theme turned the sandbox off. Its code runs with the same access as EasyBoard: it can read and change your files and connect to the internet.</source>
-        <translation type="unfinished"></translation>
+        <translation>Questo tema ha disattivato la sandbox. Il suo codice viene eseguito con gli stessi accessi di EasyBoard: può leggere e modificare i tuoi file e connettersi a Internet.</translation>
     </message>
     <message>
         <source>The author&apos;s reason: %1</source>
-        <translation type="unfinished"></translation>
+        <translation>Il motivo dell’autore: %1</translation>
     </message>
     <message>
         <source>The author did not say why the sandbox is off. That is usually a bad sign.</source>
-        <translation type="unfinished"></translation>
+        <translation>L’autore non ha spiegato perché la sandbox è disattivata. Di solito è un cattivo segno.</translation>
     </message>
     <message>
         <source>This theme turns the sandbox off</source>
-        <translation type="unfinished"></translation>
+        <translation>Questo tema disattiva la sandbox</translation>
     </message>
     <message>
         <source>“%1” by %2 turns off the sandbox that keeps a theme&apos;s code contained.</source>
-        <translation type="unfinished"></translation>
+        <translation>“%1” di %2 disattiva la sandbox che tiene sotto controllo il codice di un tema.</translation>
     </message>
     <message>
         <source>“%1” turns off the sandbox that keeps a theme&apos;s code contained.</source>
-        <translation type="unfinished"></translation>
+        <translation>“%1” disattiva la sandbox che tiene sotto controllo il codice di un tema.</translation>
     </message>
     <message>
         <source>Its code can then read and change your files and connect to the internet. Only install it if you trust the author.</source>
-        <translation type="unfinished"></translation>
+        <translation>Il suo codice può quindi leggere e modificare i tuoi file e connettersi a Internet. Installalo solo se ti fidi dell’autore.</translation>
     </message>
     <message>
         <source>Why the sandbox is off, according to the author:</source>
-        <translation type="unfinished"></translation>
+        <translation>Perché la sandbox è disattivata, secondo l’autore:</translation>
     </message>
     <message>
         <source>Cancel</source>
-        <translation type="unfinished"></translation>
+        <translation>Annulla</translation>
     </message>
     <message>
         <source>Install</source>
-        <translation type="unfinished"></translation>
+        <translation>Installa</translation>
     </message>
 </context>
 <context>
     <name>TrayMenu</name>
     <message>
         <source>Hide EasyBoard</source>
-        <translation type="unfinished"></translation>
+        <translation>Nascondi EasyBoard</translation>
     </message>
     <message>
         <source>Show EasyBoard</source>
-        <translation type="unfinished"></translation>
+        <translation>Mostra EasyBoard</translation>
     </message>
     <message>
         <source>Stop All Sounds</source>
-        <translation type="unfinished"></translation>
+        <translation>Ferma tutti i suoni</translation>
     </message>
     <message>
         <source>Loop Sounds</source>
-        <translation type="unfinished"></translation>
+        <translation>Suoni in loop</translation>
     </message>
     <message>
         <source>Hear Yourself</source>
-        <translation type="unfinished"></translation>
+        <translation>Ascoltati</translation>
     </message>
     <message>
         <source>Quit</source>
-        <translation type="unfinished"></translation>
+        <translation>Esci</translation>
     </message>
 </context>
 <context>
     <name>UpdateDialog</name>
     <message>
         <source>Downloading… %1%</source>
-        <translation type="unfinished"></translation>
+        <translation>Download in corso… %1%</translation>
     </message>
     <message>
         <source>Downloading…</source>
-        <translation type="unfinished"></translation>
+        <translation>Download in corso…</translation>
     </message>
     <message>
         <source>Checking the download…</source>
-        <translation type="unfinished"></translation>
+        <translation>Controllo del download…</translation>
     </message>
     <message>
         <source>Installing…</source>
-        <translation type="unfinished"></translation>
+        <translation>Installazione in corso…</translation>
     </message>
     <message>
         <source>Restarting EasyBoard…</source>
-        <translation type="unfinished"></translation>
+        <translation>Riavvio di EasyBoard…</translation>
     </message>
     <message>
         <source>EasyBoard %1 is available</source>
-        <translation type="unfinished"></translation>
+        <translation>EasyBoard %1 è disponibile</translation>
     </message>
     <message>
         <source>What&apos;s new</source>
-        <translation type="unfinished"></translation>
+        <translation>Novità</translation>
     </message>
     <message>
         <source>You have version %1.</source>
-        <translation type="unfinished"></translation>
+        <translation>Hai la versione %1.</translation>
     </message>
     <message>
         <source>You have version %1. This kind of install can&apos;t update itself: download the new version from the release page.</source>
-        <translation type="unfinished"></translation>
+        <translation>Hai la versione %1. Questo tipo di installazione non può aggiornarsi da solo: scarica la nuova versione dalla pagina delle release.</translation>
     </message>
     <message>
         <source>The update failed: %1</source>
-        <translation type="unfinished"></translation>
+        <translation>Aggiornamento non riuscito: %1</translation>
     </message>
     <message>
         <source>Cancel</source>
-        <translation type="unfinished"></translation>
+        <translation>Annulla</translation>
     </message>
     <message>
         <source>Not now</source>
-        <translation type="unfinished"></translation>
+        <translation>Non ora</translation>
     </message>
     <message>
         <source>Skip this version</source>
-        <translation type="unfinished"></translation>
+        <translation>Salta questa versione</translation>
     </message>
     <message>
         <source>Try again</source>
-        <translation type="unfinished"></translation>
+        <translation>Riprova</translation>
     </message>
     <message>
         <source>Update</source>
-        <translation type="unfinished"></translation>
+        <translation>Aggiorna</translation>
     </message>
     <message>
         <source>Open release page</source>
-        <translation type="unfinished"></translation>
+        <translation>Apri la pagina delle release</translation>
     </message>
 </context>
 </TS>

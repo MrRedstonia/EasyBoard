@@ -16,4 +16,22 @@
   <font titleFamily="Nunito" titleWeight="700"/>
   <controls hiddenColors="border"/>
   <tilecolor name="default" primary="#0d0d0d" secondary="#000000" text="#f2f2f2"/>
+  <!-- translations -->
+  <translation lang="bg" description="Чисто черно за OLED екрани, с акцентния цвят на системата ти."/>
+  <translation lang="da" description="Helt sort til OLED-skærme, med dit systems accentfarve."/>
+  <translation lang="de" description="Reines Schwarz für OLED-Displays, mit der Akzentfarbe deines Systems."/>
+  <translation lang="es" description="Negro puro para pantallas OLED, con el color de acento de tu sistema."/>
+  <translation lang="fr" description="Noir pur pour les écrans OLED, avec la couleur d’accentuation de votre système."/>
+  <translation lang="it" description="Nero puro per gli schermi OLED, con il colore d’accento del tuo sistema."/>
+  <translation lang="ja" description="OLED 画面向けの真っ黒。アクセントカラーはシステムに合わせます。"/>
+  <translation lang="ko" description="OLED 화면을 위한 완전한 검정에 시스템 강조 색상을 사용합니다."/>
+  <translation lang="nl" description="Zuiver zwart voor OLED-schermen, met de accentkleur van je systeem."/>
+  <translation lang="pl" description="Czysta czerń dla ekranów OLED, z kolorem akcentu Twojego systemu."/>
+  <translation lang="pt_BR" description="Preto puro para telas OLED, com a cor de destaque do seu sistema."/>
+  <translation lang="ru" description="Чистый чёрный для OLED-экранов с акцентным цветом вашей системы."/>
+  <translation lang="sv" description="Helt svart för OLED-skärmar, med ditt systems accentfärg."/>
+  <translation lang="tr" description="OLED ekranlar için saf siyah, sistemin vurgu rengiyle."/>
+  <translation lang="uk" description="Чисто чорний для OLED-екранів з акцентним кольором вашої системи."/>
+  <translation lang="zh_CN" description="为 OLED 屏幕准备的纯黑，使用系统的强调色。"/>
+  <!-- /translations -->
 </theme>

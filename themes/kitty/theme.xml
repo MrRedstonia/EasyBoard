@@ -35,4 +35,22 @@
   <icon name="settings" file="bow.svg"/>
   <element slot="background" file="Background.qml"/>
   <element slot="boardBackground" file="BoardPattern.qml"/>
+  <!-- translations -->
+  <translation lang="bg" description="Нежни розови тонове с малки котенца, панделки, сърчица и лапички, които плуват наоколо."/>
+  <translation lang="da" description="Bløde lyserøde toner med små katte, sløjfer, hjerter og poteaftryk, der svæver forbi."/>
+  <translation lang="de" description="Zarte Rosatöne mit kleinen Katzen, Schleifen, Herzen und Pfotenabdrücken, die vorbeischweben."/>
+  <translation lang="es" description="Rosas suaves con gatitos, lazos, corazones y huellas de patitas que pasan flotando."/>
+  <translation lang="fr" description="Des roses tendres avec des petits chats, des nœuds, des cœurs et des empreintes de pattes qui flottent."/>
+  <translation lang="it" description="Rosa tenui con gattini, fiocchi, cuori e impronte di zampe che passano fluttuando."/>
+  <translation lang="ja" description="小さな猫、リボン、ハート、肉球がふわふわ漂う、やさしいピンクのテーマ。"/>
+  <translation lang="ko" description="작은 고양이, 리본, 하트, 발자국이 떠다니는 부드러운 분홍빛 테마."/>
+  <translation lang="nl" description="Zachte roze tinten met kleine katjes, strikjes, hartjes en pootafdrukken die voorbijzweven."/>
+  <translation lang="pl" description="Delikatne róże z małymi kotkami, kokardkami, serduszkami i śladami łapek, które przepływają obok."/>
+  <translation lang="pt_BR" description="Tons suaves de rosa com gatinhos, laços, corações e patinhas flutuando."/>
+  <translation lang="ru" description="Нежно-розовые оттенки с котятами, бантиками, сердечками и отпечатками лапок, плывущими мимо."/>
+  <translation lang="sv" description="Mjuka rosa toner med små katter, rosetter, hjärtan och tassavtryck som svävar förbi."/>
+  <translation lang="tr" description="Etrafta süzülen küçük kediler, fiyonklar, kalpler ve pati izleriyle yumuşak pembe tonlar."/>
+  <translation lang="uk" description="Ніжні рожеві відтінки з котиками, бантиками, сердечками та відбитками лапок, що пропливають повз."/>
+  <translation lang="zh_CN" description="柔和的粉色，小猫、蝴蝶结、爱心和爪印在其中飘过。"/>
+  <!-- /translations -->
 </theme>

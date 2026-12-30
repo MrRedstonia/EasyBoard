@@ -70,3 +70,10 @@ Open Font License 1.1; the license text is in `assets/fonts/Assistant-LICENSE.tx
 ## Nunito (font, SIL Open Font License 1.1)
 EasyBoard includes the Bold weight of the Nunito font (for the page titles) from https://github.com/googlefonts/nunito,
 licensed under the SIL Open Font License 1.1; the license text is in `assets/fonts/Nunito-LICENSE.txt`.
+
+## Noto Sans and Noto Sans CJK (fonts, SIL Open Font License 1.1)
+EasyBoard includes parts of the Noto Sans font (Light, Regular, SemiBold and Bold: the Cyrillic letters and punctuation) and of
+Noto Sans CJK (Regular and Bold for Japanese, Korean and Simplified Chinese: the characters of the translations and the common
+character sets, scaled down a little to match the other text and renamed "EasyBoard Noto Sans …") from https://github.com/notofonts and https://github.com/notofonts/noto-cjk. Copyright 2015-2022 Google LLC and
+2014-2021 Adobe. They are licensed under the SIL Open Font License 1.1; the license texts are in `assets/fonts/NotoSans-LICENSE.txt`
+and `assets/fonts/NotoSansCJK-LICENSE.txt`.

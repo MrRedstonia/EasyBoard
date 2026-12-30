@@ -273,10 +273,10 @@ pub fn render(d: &Decoded, g: &Params, sel: Option<SelFx>, only_selection: bool)
     };
     let (ra, rb) = (a.max(g.start), b.min(g.end));
     if rb <= ra {
-        return Err("The selection is outside the crop.".into());
+        return Err(tr!("The selection is outside the crop."));
     }
     let n = d.frames() as f64;
-    let (d1, delta) = bake_region(d, &sp, ra, rb).ok_or("Nothing to play.")?;
+    let (d1, delta) = bake_region(d, &sp, ra, rb).ok_or_else(|| tr!("Nothing to play."))?;
     let n1 = (d1.frames() as f64).max(1.0);
     let map_a = |f: f64| f * n / n1;
     let map_b = |f: f64| (f * n + delta as f64) / n1;
@@ -353,8 +353,8 @@ pub fn write_wav(path: &Path, d: &Decoded) -> Result<(), String> {
     let tmp = path.with_extension("wav.tmp");
     File::create(&tmp)
         .and_then(|mut f| f.write_all(&buf))
-        .map_err(|e| format!("cannot write {}: {e}", tmp.display()))?;
-    std::fs::rename(&tmp, path).map_err(|e| format!("cannot write {}: {e}", path.display()))
+        .map_err(|e| tr!("cannot write %1: %2", tmp.display(), e))?;
+    std::fs::rename(&tmp, path).map_err(|e| tr!("cannot write %1: %2", path.display(), e))
 }
 
 /// Output formats the editor can write. WAV is built in; the rest use `ffmpeg`.
@@ -449,7 +449,7 @@ pub fn is_video(path: &Path) -> bool {
 /// of the file it came from (so opening the same video twice reuses the first copy).
 fn extracted_path(video: &Path) -> Result<std::path::PathBuf, String> {
     use std::hash::{Hash, Hasher};
-    let meta = std::fs::metadata(video).map_err(|e| format!("cannot read {}: {e}", video.display()))?;
+    let meta = std::fs::metadata(video).map_err(|e| tr!("cannot read %1: %2", video.display(), e))?;
     let mut h = std::collections::hash_map::DefaultHasher::new();
     video.hash(&mut h);
     meta.len().hash(&mut h);
@@ -478,11 +478,11 @@ fn extract_to(video: &Path, dest: &Path) -> Result<(), String> {
         return Ok(());
     }
     if let Err(why) = ffmpeg_probe() {
-        return Err(format!("Taking the sound from a video needs ffmpeg: {why}"));
+        return Err(tr!("Taking the sound from a video needs ffmpeg: %1", why));
     }
     std::fs::create_dir_all(dest.parent().unwrap_or(Path::new("."))).map_err(|e| e.to_string())?;
     let tmp = dest.with_extension("part.flac");
-    let mut cmd = ffmpeg_command().ok_or("ffmpeg was not found")?;
+    let mut cmd = ffmpeg_command().ok_or_else(|| tr!("ffmpeg was not found"))?;
     let out = cmd
         .args(["-nostdin", "-y", "-v", "error", "-i"])
         .arg(video)
@@ -491,17 +491,17 @@ fn extract_to(video: &Path, dest: &Path) -> Result<(), String> {
         .stdout(std::process::Stdio::null())
         .stderr(std::process::Stdio::piped())
         .output()
-        .map_err(|e| format!("could not run ffmpeg: {e}"))?;
+        .map_err(|e| tr!("could not run ffmpeg: %1", e))?;
     if !out.status.success() {
         let _ = std::fs::remove_file(&tmp);
         let err = String::from_utf8_lossy(&out.stderr);
         if err.contains("matches no streams") || err.contains("does not contain any stream") {
-            return Err("This video has no sound.".into());
+            return Err(tr!("This video has no sound."));
         }
         let last = err.lines().last().unwrap_or("ffmpeg failed").trim();
-        return Err(format!("Could not take the sound from this video: {last}"));
+        return Err(tr!("Could not take the sound from this video: %1", last));
     }
-    std::fs::rename(&tmp, dest).map_err(|e| format!("cannot write {}: {e}", dest.display()))
+    std::fs::rename(&tmp, dest).map_err(|e| tr!("cannot write %1: %2", dest.display(), e))
 }
 
 /// Empties the folder of extracted video sound (what a crash left behind). Called once at startup.
@@ -523,7 +523,7 @@ pub fn audio_source(path: &str) -> Result<(String, Option<std::path::PathBuf>), 
 /// Runs `ffmpeg -version`; the error says what was tried.
 pub fn ffmpeg_probe() -> Result<(), String> {
     let found = ffmpeg_path();
-    let mut c = ffmpeg_command().ok_or("ffmpeg was not found")?;
+    let mut c = ffmpeg_command().ok_or_else(|| tr!("ffmpeg was not found"))?;
     match c
         .arg("-version")
         .stdout(std::process::Stdio::null())
@@ -558,7 +558,7 @@ pub fn write_audio(path: &Path, d: &Decoded) -> Result<(), String> {
         other => return Err(format!("cannot write .{other} files")),
     };
     if let Err(why) = ffmpeg_probe() {
-        return Err(format!("saving as .{ext} needs ffmpeg: {why} (WAV works without it)"));
+        return Err(tr!("saving as .%1 needs ffmpeg: %2 (WAV works without it)", ext, why));
     }
     let tmp_wav = std::env::temp_dir().join(format!("easyboard-edit-{}.wav", std::process::id()));
     write_wav(&tmp_wav, d)?;
@@ -568,7 +568,7 @@ pub fn write_audio(path: &Path, d: &Decoded) -> Result<(), String> {
     ));
     let Some(mut cmd) = ffmpeg_command() else {
         let _ = std::fs::remove_file(&tmp_wav);
-        return Err("ffmpeg was not found".into());
+        return Err(tr!("ffmpeg was not found"));
     };
     let out = cmd
         .args(["-y", "-loglevel", "error", "-i"])
@@ -577,12 +577,12 @@ pub fn write_audio(path: &Path, d: &Decoded) -> Result<(), String> {
         .arg(&tmp_out)
         .output();
     let _ = std::fs::remove_file(&tmp_wav);
-    let out = out.map_err(|e| format!("could not run ffmpeg: {e}"))?;
+    let out = out.map_err(|e| tr!("could not run ffmpeg: %1", e))?;
     if !out.status.success() {
         let _ = std::fs::remove_file(&tmp_out);
         return Err(format!("ffmpeg failed: {}", String::from_utf8_lossy(&out.stderr).trim()));
     }
-    std::fs::rename(&tmp_out, path).map_err(|e| format!("cannot write {}: {e}", path.display()))
+    std::fs::rename(&tmp_out, path).map_err(|e| tr!("cannot write %1: %2", path.display(), e))
 }
 
 #[cfg(test)]

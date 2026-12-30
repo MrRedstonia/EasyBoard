@@ -102,9 +102,9 @@ impl Hotkeys {
                         self.by_id.insert(hk.id(), vec![action]);
                         self.registered.push(hk);
                     }
-                    Err(e) => core.report(format!("Hotkey '{text}' could not be registered: {e}")),
+                    Err(e) => core.report(tr!("Hotkey '%1' could not be registered: %2", text, e)),
                 },
-                Err(e) => core.report(format!("Invalid hotkey '{text}': {e}")),
+                Err(e) => core.report(tr!("Invalid hotkey '%1': %2", text, e)),
             }
         }
     }

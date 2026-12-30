@@ -202,7 +202,7 @@ impl Recorder {
         let e = self.err.lock().clone();
         let samples = std::mem::take(&mut *self.buf.lock());
         if samples.is_empty() {
-            return Err(if e.is_empty() { "Nothing was recorded.".into() } else { e });
+            return Err(if e.is_empty() { tr!("Nothing was recorded.") } else { e });
         }
         Ok(crate::decode::Decoded { samples, rate: self.rate.load(Ordering::SeqCst) })
     }

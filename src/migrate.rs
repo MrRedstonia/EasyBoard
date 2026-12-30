@@ -209,7 +209,7 @@ fn migrate(old: &Path, new: &Path, config_file: &Path) -> Result<(), String> {
     let mut items = scan(old);
     let bytes: u64 = items.iter().map(|i| i.size).sum();
     let count = items.len();
-    fs::create_dir_all(new).map_err(|e| format!("could not create {}: {e}", new.display()))?;
+    fs::create_dir_all(new).map_err(|e| tr!("could not create %1: %2", new.display(), e))?;
 
     // 1. copy
     set(|s| *s = State { phase: Phase::Copying, done: 0, total: bytes, files_done: 0, files_total: count, error: String::new() });
@@ -229,7 +229,7 @@ fn migrate(old: &Path, new: &Path, config_file: &Path) -> Result<(), String> {
             });
             continue;
         }
-        copy_file(&from, &to, |n| set(|s| s.done += n)).map_err(|e| format!("could not copy {}: {e}", it.rel.display()))?;
+        copy_file(&from, &to, |n| set(|s| s.done += n)).map_err(|e| tr!("could not copy %1: %2", it.rel.display(), e))?;
         set(|s| s.files_done += 1);
     }
 
@@ -245,9 +245,9 @@ fn migrate(old: &Path, new: &Path, config_file: &Path) -> Result<(), String> {
             Ok(true) => {}
             Ok(false) => {
                 let _ = fs::remove_file(&to);
-                return Err(format!("the copy of {} does not match the original", it.rel.display()));
+                return Err(tr!("the copy of %1 does not match the original", it.rel.display()));
             }
-            Err(e) => return Err(format!("could not check {}: {e}", it.rel.display())),
+            Err(e) => return Err(tr!("could not check %1: %2", it.rel.display(), e)),
         }
         set(|s| {
             s.done += it.size;
@@ -257,7 +257,7 @@ fn migrate(old: &Path, new: &Path, config_file: &Path) -> Result<(), String> {
 
     // 3. the settings point at the new place
     set(|s| s.phase = Phase::Updating);
-    update_config(config_file, old, new).map_err(|e| format!("could not update the settings: {e}"))?;
+    update_config(config_file, old, new).map_err(|e| tr!("could not update the settings: %1", e))?;
 
     // 4. only now the old files go
     set(|s| {

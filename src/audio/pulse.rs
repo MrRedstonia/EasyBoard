@@ -63,7 +63,7 @@ fn pactl(args: &[&str]) -> Result<String, String> {
     let out = Command::new("pactl")
         .args(args)
         .output()
-        .map_err(|e| format!("could not run pactl ({e}). Install pulseaudio-utils / pipewire-pulse."))?;
+        .map_err(|e| tr!("could not run pactl (%1). Install pulseaudio-utils / pipewire-pulse.", e))?;
     if out.status.success() {
         Ok(String::from_utf8_lossy(&out.stdout).trim().to_string())
     } else {
@@ -81,7 +81,7 @@ pub fn list_inputs() -> Vec<InputDevice> {
     v.as_array()
         .into_iter()
         .flatten()
-        .filter(|s| s["monitor_of_sink"].is_null())
+        .filter(|s| s["properties"]["device.class"] != "monitor")
         .filter_map(|s| {
             let name = s["name"].as_str()?.to_string();
             if name.starts_with("EasyBoard") {
@@ -114,18 +114,41 @@ pub fn list_outputs() -> Vec<InputDevice> {
         .collect()
 }
 
-/// The description of the server's default source / sink ("" when there is none).
-fn default_name(get: &str, list: fn() -> Vec<InputDevice>) -> String {
-    let Ok(name) = pactl(&[get]) else { return String::new() };
-    list().into_iter().find(|d| d.id == name).map(|d| d.label).unwrap_or_default()
+/// The description of the server's default sink ("" when there is none).
+fn default_sink_name() -> String {
+    let Ok(name) = pactl(&["get-default-sink"]) else { return String::new() };
+    list_outputs().into_iter().find(|d| d.id == name).map(|d| d.label).unwrap_or_default()
+}
+
+/// The input "System Default" stands for. When the server's default is one of EasyBoard's own devices (EasyBoard Mic
+/// chosen as the system input), using it would feed the mix back into itself: the real input the server ranks
+/// highest (its `priority.session`, what it falls back to when the default goes away) stands in.
+fn default_source() -> Option<InputDevice> {
+    let inputs = list_inputs();
+    let name = pactl(&["get-default-source"]).unwrap_or_default();
+    if let Some(i) = inputs.iter().position(|d| d.id == name) {
+        return inputs.into_iter().nth(i);
+    }
+    let json = pactl(&["--format=json", "list", "sources"]).ok()?;
+    let v: serde_json::Value = serde_json::from_str(&json).ok()?;
+    let priority = |id: &str| {
+        let p = v.as_array()?.iter().find(|s| s["name"] == id)?["properties"]["priority.session"].clone();
+        p.as_u64().or_else(|| p.as_str()?.parse().ok())
+    };
+    inputs.into_iter().rev().max_by_key(|d| priority(&d.id).unwrap_or(0))
+}
+
+/// The input to open for the setting `dev` ("" = the system default).
+fn source_for(dev: &str) -> Option<String> {
+    if dev.is_empty() { default_source().map(|d| d.id) } else { Some(dev.to_string()) }
 }
 
 pub fn default_input_name() -> String {
-    default_name("get-default-source", list_inputs)
+    default_source().map(|d| d.label).unwrap_or_default()
 }
 
 pub fn default_output_name() -> String {
-    default_name("get-default-sink", list_outputs)
+    default_sink_name()
 }
 
 pub fn list_virtual_candidates() -> Vec<String> {
@@ -523,7 +546,7 @@ fn spawn_virtual_feed(mixer: Arc<Mixer>, mic: Option<String>, mic_feed: bool, st
             while !stop.load(Ordering::SeqCst) {
                 // the microphone, when one is mixed in (opened again when it goes away)
                 let rec = mic.as_deref().map(|d| {
-                    Simple::new(None, "EasyBoard", Direction::Record, (!d.is_empty()).then_some(d), "EasyBoard microphone", &spec(), None, Some(&attr))
+                    Simple::new(None, "EasyBoard", Direction::Record, source_for(d).as_deref(), "EasyBoard microphone", &spec(), None, Some(&attr))
                 });
                 let rec = match rec.transpose() {
                     Ok(r) => r,
@@ -645,11 +668,11 @@ pub fn record_loop(
 ) {
     let bytes = (CHUNK_FRAMES * 2 * 4) as u32;
     let attr = BufferAttr { maxlength: u32::MAX, tlength: u32::MAX, prebuf: u32::MAX, minreq: u32::MAX, fragsize: bytes };
-    let device = if dev.is_empty() { None } else { Some(dev.as_str()) };
-    let simple = match Simple::new(None, "EasyBoard", Direction::Record, device, "EasyBoard recording", &spec(), None, Some(&attr)) {
+    let device = source_for(&dev);
+    let simple = match Simple::new(None, "EasyBoard", Direction::Record, device.as_deref(), "EasyBoard recording", &spec(), None, Some(&attr)) {
         Ok(s) => s,
         Err(e) => {
-            *err.lock() = format!("Could not open the microphone: {e}");
+            *err.lock() = tr!("Could not open the microphone: %1", e);
             return;
         }
     };
@@ -657,7 +680,7 @@ pub fn record_loop(
     let mut raw = vec![0u8; bytes as usize];
     while !stop.load(Ordering::SeqCst) {
         if simple.read(&mut raw).is_err() {
-            *err.lock() = "The microphone stopped.".into();
+            *err.lock() = tr!("The microphone stopped.");
             break;
         }
         let mut b = buf.lock();

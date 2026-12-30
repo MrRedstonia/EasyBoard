@@ -143,10 +143,10 @@ impl Core {
         let p = std::path::Path::new(path);
         let ok = p.extension().and_then(|e| e.to_str()).is_some_and(|e| e.eq_ignore_ascii_case("ebtheme") || e.eq_ignore_ascii_case("zip"));
         if !ok {
-            return Err(format!("'{path}' is not a theme file (.ebtheme or .zip)"));
+            return Err(tr!("'%1' is not a theme file (.ebtheme or .zip)", path));
         }
         if !p.is_file() {
-            return Err(format!("cannot find '{path}'"));
+            return Err(tr!("cannot find '%1'", path));
         }
         self.pending_themes.lock().push(path.to_string());
         self.show_counter.fetch_add(1, Ordering::SeqCst);
@@ -195,7 +195,7 @@ impl Core {
             old.stop();
         }
         if let Err(e) = audio::prepare_virtual(&cfg) {
-            self.report(format!("Virtual input: {e}"));
+            self.report(tr!("Virtual input: %1", e));
         }
         audio::set_mic_volume(cfg.volume_mic);
         *outputs = Some(Outputs::start(self.mixer.clone(), &cfg));
@@ -404,10 +404,10 @@ impl Core {
         color: Option<String>,
     ) -> Result<String, String> {
         if !Path::new(path).is_file() {
-            return Err(format!("audio file not found: {path}"));
+            return Err(tr!("audio file not found: %1", path));
         }
         if crate::fx::is_video(Path::new(path)) {
-            return Err("Videos are opened in the Sound editor: take the sound out there, then add it to the board.".into());
+            return Err(tr!("Videos are opened in the Sound editor: take the sound out there, then add it to the board."));
         }
         let image = match new_image {
             Some(p) => Some(config::import_image(Path::new(p)).map_err(|e| e.to_string())?),
@@ -446,10 +446,10 @@ impl Core {
         color: Option<String>,
     ) -> Result<(), String> {
         if !Path::new(path).is_file() {
-            return Err(format!("audio file not found: {path}"));
+            return Err(tr!("audio file not found: %1", path));
         }
         if crate::fx::is_video(Path::new(path)) {
-            return Err("Videos are opened in the Sound editor: take the sound out there, then add it to the board.".into());
+            return Err(tr!("Videos are opened in the Sound editor: take the sound out there, then add it to the board."));
         }
         let imported = match new_image {
             Some(p) => Some(config::import_image(Path::new(p)).map_err(|e| e.to_string())?),
@@ -525,7 +525,7 @@ impl Core {
 
     /// Makes `path` the background picture (copied into the images folder as "wallpaper.<ext>").
     pub fn set_wallpaper_file(&self, path: &str) -> Result<(), String> {
-        let name = config::import_wallpaper(Path::new(path)).map_err(|e| format!("Could not use that picture: {e}"))?;
+        let name = config::import_wallpaper(Path::new(path)).map_err(|e| tr!("Could not use that picture: %1", e))?;
         {
             let mut cfg = self.cfg.lock();
             cfg.wallpaper = Some(name);
@@ -696,7 +696,7 @@ impl Core {
             // in the background: the system can take a moment, and the toggle must not wait for it
             std::thread::spawn(move || {
                 if let Err(e) = crate::autostart::set(launch, minimized) {
-                    core().report(format!("Launch on startup: {e}"));
+                    core().report(tr!("Launch on startup: %1", e));
                 }
             });
         }

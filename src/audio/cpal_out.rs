@@ -81,7 +81,7 @@ pub fn list_virtual_candidates() -> Vec<String> {
 
 pub fn prepare_virtual(cfg: &Config) -> Result<(), String> {
     if cfg.virtual_device.is_empty() {
-        return Err("No virtual cable selected. Install VB-Cable and choose it in Settings.".into());
+        return Err(tr!("No virtual cable selected. Install VB-Cable and choose it in Settings."));
     }
     Ok(())
 }
@@ -512,11 +512,11 @@ pub fn record_loop(
     let host = cpal::default_host();
     let device = if dev.is_empty() { host.default_input_device() } else { find_input(&dev).or_else(|| host.default_input_device()) };
     let Some(device) = device else {
-        *err.lock() = "No microphone found.".into();
+        *err.lock() = tr!("No microphone found.");
         return;
     };
     let Ok(supported) = device.default_input_config() else {
-        *err.lock() = "Could not open the microphone.".into();
+        *err.lock() = tr!("Could not open the microphone.");
         return;
     };
     let format = supported.sample_format();
@@ -529,11 +529,11 @@ pub fn record_loop(
         _ => None,
     };
     let Some(stream) = stream else {
-        *err.lock() = "Could not open the microphone.".into();
+        *err.lock() = tr!("Could not open the microphone.");
         return;
     };
     if stream.play().is_err() {
-        *err.lock() = "Could not start the microphone.".into();
+        *err.lock() = tr!("Could not start the microphone.");
         return;
     }
     while !stop.load(Ordering::SeqCst) {

@@ -195,6 +195,16 @@ extern "C" void easyboard_add_font(const unsigned char *data, unsigned long len)
 
 // Installs the translation in `qm` (the bytes of a compiled .qm file, which must stay valid; none = English) and has
 // the QML engine re-read all its texts.
+// Translates a text of the Rust side (context "Rust") into `buf` (UTF-8, as long as it fits); the source text itself
+// when there is no translation. Returns the length.
+extern "C" int easyboard_translate(const char *source, char *buf, int cap) {
+    const QByteArray b = QCoreApplication::translate("Rust", source).toUtf8();
+    const int n = qMin(int(b.size()), cap - 1);
+    memcpy(buf, b.constData(), size_t(n));
+    buf[n] = 0;
+    return n;
+}
+
 extern "C" void easyboard_set_translation(const unsigned char *qm, size_t len) {
     static QTranslator *current = nullptr;
     if (current) {
@@ -246,6 +256,19 @@ extern "C" int easyboard_system_font(char *buf, int cap) {
     memcpy(buf, b.constData(), size_t(n));
     buf[n] = 0;
     return n;
+}
+
+// The fonts to try, in order, for the characters of a script (an empty list: only the system's): "cyrillic", "han",
+// "hiragana", "katakana" or "hangul"; `families` are separated by '|'.
+extern "C" void easyboard_set_script_fallback(const char *script, const char *families) {
+    static const QHash<QString, QChar::Script> scripts = {
+        {"cyrillic", QChar::Script_Cyrillic}, {"han", QChar::Script_Han}, {"hiragana", QChar::Script_Hiragana},
+        {"katakana", QChar::Script_Katakana}, {"hangul", QChar::Script_Hangul}};
+    const auto it = scripts.constFind(QString::fromUtf8(script));
+    if (it == scripts.constEnd())
+        return;
+    QStringList list = QString::fromUtf8(families).split('|', Qt::SkipEmptyParts);
+    QFontDatabase::setApplicationFallbackFontFamilies(it.value(), list);
 }
 
 // Sets the font of all text: the system size plus 1 px, since the bundled font runs small.

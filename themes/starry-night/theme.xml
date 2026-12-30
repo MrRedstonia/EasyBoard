@@ -27,4 +27,22 @@
   <tilecolor name="lightblue"  primary="#3f6fc4" secondary="#1f3b78" text="#eef4ff" progress="#c2dbff"/>
   <icon name="settings" file="moon.svg"/>
   <element slot="background" file="Sky.qml"/>
+  <!-- translations -->
+  <translation lang="bg" name="Звездна нощ" description="Звездно нощно небе с падащи звезди и златни акценти."/>
+  <translation lang="da" name="Stjerneklar nat" description="En stjerneklar nattehimmel med stjerneskud og gyldne accenter."/>
+  <translation lang="de" name="Sternennacht" description="Ein Sternenhimmel mit Sternschnuppen und goldenen Akzenten."/>
+  <translation lang="es" name="Noche estrellada" description="Un cielo nocturno estrellado con estrellas fugaces y acentos dorados."/>
+  <translation lang="fr" name="Nuit étoilée" description="Un ciel nocturne étoilé avec des étoiles filantes et des accents dorés."/>
+  <translation lang="it" name="Notte stellata" description="Un cielo notturno stellato con stelle cadenti e accenti dorati."/>
+  <translation lang="ja" name="星月夜" description="流れ星と金色のアクセントが輝く星空。"/>
+  <translation lang="ko" name="별이 빛나는 밤" description="별똥별과 황금빛 포인트가 있는 별이 빛나는 밤하늘."/>
+  <translation lang="nl" name="Sterrennacht" description="Een sterrenhemel met vallende sterren en gouden accenten."/>
+  <translation lang="pl" name="Gwiaździsta noc" description="Rozgwieżdżone nocne niebo ze spadającymi gwiazdami i złotymi akcentami."/>
+  <translation lang="pt_BR" name="Noite estrelada" description="Um céu noturno estrelado com estrelas cadentes e detalhes dourados."/>
+  <translation lang="ru" name="Звёздная ночь" description="Звёздное ночное небо с падающими звёздами и золотыми акцентами."/>
+  <translation lang="sv" name="Stjärnklar natt" description="En stjärnklar natthimmel med stjärnfall och gyllene accenter."/>
+  <translation lang="tr" name="Yıldızlı Gece" description="Kayan yıldızlar ve altın vurgularla yıldızlı bir gece gökyüzü."/>
+  <translation lang="uk" name="Зоряна ніч" description="Зоряне нічне небо з падаючими зірками та золотими акцентами."/>
+  <translation lang="zh_CN" name="星夜" description="繁星点点的夜空，有流星和金色点缀。"/>
+  <!-- /translations -->
 </theme>

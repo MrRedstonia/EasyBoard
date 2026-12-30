@@ -776,7 +776,490 @@
     </message>
 </context>
 <context>
+    <name>Rust</name>
+    <message>
+        <source>%1 already exists; use &quot;Save as Copy&quot; instead</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>&apos;%1&apos; is not a theme file (.ebtheme or .zip)</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Already recording.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>A sound with that name already exists.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>audio file not found: %1</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>A video can&apos;t be replaced. Use &quot;Save as Copy&quot;.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Built-in themes can&apos;t be removed.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>cannot find &apos;%1&apos;</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>cannot open %1: %2</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>cannot read %1: %2</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>cannot write %1: %2</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>could not check %1: %2</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Could not convert the picture: %1</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>could not copy %1: %2</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>could not create %1: %2</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Could not create the folder: %1</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Could not delete: %1</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>could not download %1: %2</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>could not download the update: %1</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Could not install the theme: %1</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>could not make a folder for the update: %1</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Could not open the microphone.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Could not open the microphone: %1</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Could not open the theme file: %1</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>could not put the update in place: %1</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Could not reach GitHub: %1</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Could not reach the sound service: %1</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Could not read the sound service&apos;s answer: %1</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Could not rename: %1</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>could not replace %1: %2</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>could not replace the AppImage: %1</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>could not run %1: %2</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>could not run ffmpeg: %1</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>could not run pactl (%1). Install pulseaudio-utils / pipewire-pulse.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>could not run parec (%1). Install pulseaudio-utils / libpulse.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>could not run tar: %1</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Could not save: %1</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Could not save the file: %1</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Could not save the picture: %1</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>could not start the installer: %1</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Could not start the microphone.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>could not start the update helper: %1</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>could not start the update script: %1</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Could not take the sound from this video: %1</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>could not unpack the update: %1</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>could not update the settings: %1</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Could not use that picture: %1</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>could not write %1: %2</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>could not write the update: %1</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>could not write the update script: %1</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>could not write to the registry</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Download failed: %1</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>EasyBoard can&apos;t open this kind of picture.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>EasyBoard could not find itself.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Enter a pause length in milliseconds.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>ffmpeg was not found</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>file contains no audio</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>GitHub answered with status %1.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>GitHub is limiting requests from your network right now. Try again later.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Hotkey &apos;%1&apos; could not be registered: %2</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Invalid hotkey &apos;%1&apos;: %2</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Launch on startup: %1</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>no audio track found</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>no config directory</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>no folder to install into</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>no home directory</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>No microphone found.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>No releases have been published yet.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Nothing to apply the effect to.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Nothing to play.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Nothing to redo.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Nothing to undo.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Nothing was recorded.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Not recording.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>No virtual cable selected. Install VB-Cable and choose it in Settings.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>saving as .%1 needs ffmpeg: %2 (WAV works without it)</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Saving as .%1 needs ffmpeg, which was not found.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Select a part of the audio first.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Taking the sound from a video needs ffmpeg: %1</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>That file is not in the sounds folder.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>That id belongs to one of EasyBoard&apos;s built-in themes, which can&apos;t be replaced. The theme&apos;s maker needs to choose its own id.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>That is not a theme file (.ebtheme or .zip).</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>That is not a web link.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>That link is not a picture.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>That picture could not be found.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>The clipboard is empty. Copy a part of the audio first.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>the copy of %1 does not match the original</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>the download doesn&apos;t match its checksum, so nothing was installed</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>The downloaded file was empty.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>the download is incomplete</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>the download stopped: %1</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>The latest release has no version tag.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>The microphone stopped.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>The name can&apos;t be empty.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>There is nothing to edit.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>There is nothing to install.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>There is nothing to play.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>There is nothing to save.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>the release has no checksum for this file, so it isn&apos;t installed</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>The selection is outside the crop.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>The sound service answered with status %1.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>The sound service is busy right now (it only allows so many searches an hour). Try again in about %1 minutes.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>The sound service is busy right now. Try again in a little while.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>The sound service sent an answer EasyBoard could not read.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>The theme file has no theme.xml.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>the update has an unexpected layout</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>the update isn&apos;t on EasyBoard&apos;s release page</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>This audio has no file yet. Use &quot;Save as Copy&quot;.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>this kind of install can&apos;t update itself</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>this kind of update only exists on Windows</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>This video has no sound.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Unexpected answer from GitHub: %1</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Unknown app</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Unknown theme.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>unsupported codec: %1</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>unsupported or corrupt audio file: %1</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Videos are opened in the Sound editor: take the sound out there, then add it to the board.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Virtual input: %1</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>You are searching too fast. Wait a minute and try again.</source>
+        <translation type="unfinished"></translation>
+    </message>
+</context>
+<context>
     <name>SettingsPage</name>
+    <message>
+        <source>System</source>
+        <translation type="unfinished"></translation>
+    </message>
     <message>
         <source>System Default (%1)</source>
         <translation type="unfinished"></translation>
@@ -1019,6 +1502,10 @@
     </message>
     <message>
         <source>Check for updates</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Language</source>
         <translation type="unfinished"></translation>
     </message>
     <message>

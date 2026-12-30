@@ -17,4 +17,70 @@
   <font family="system"/>
   <sidebar fontSize="14"/>
   <controls hiddenColors="dots"/>
+  <!-- translations -->
+  <translation lang="bg" name="Класически" description="Външният вид на EasyBoard 0.3.">
+    <style id="dark" name="Тъмна"/>
+    <style id="light" name="Светла"/>
+  </translation>
+  <translation lang="da" name="Klassisk" description="Udseendet fra EasyBoard 0.3.">
+    <style id="dark" name="Mørk"/>
+    <style id="light" name="Lys"/>
+  </translation>
+  <translation lang="de" name="Klassisch" description="Das Aussehen von EasyBoard 0.3.">
+    <style id="dark" name="Dunkel"/>
+    <style id="light" name="Hell"/>
+  </translation>
+  <translation lang="es" name="Clásico" description="El aspecto de EasyBoard 0.3.">
+    <style id="dark" name="Oscuro"/>
+    <style id="light" name="Claro"/>
+  </translation>
+  <translation lang="fr" name="Classique" description="L’apparence d’EasyBoard 0.3.">
+    <style id="dark" name="Sombre"/>
+    <style id="light" name="Clair"/>
+  </translation>
+  <translation lang="it" name="Classico" description="L’aspetto di EasyBoard 0.3.">
+    <style id="dark" name="Scuro"/>
+    <style id="light" name="Chiaro"/>
+  </translation>
+  <translation lang="ja" name="レガシー" description="EasyBoard 0.3 の外観です。">
+    <style id="dark" name="ダーク"/>
+    <style id="light" name="ライト"/>
+  </translation>
+  <translation lang="ko" name="레거시" description="EasyBoard 0.3의 모양입니다.">
+    <style id="dark" name="어두운 테마"/>
+    <style id="light" name="밝은 테마"/>
+  </translation>
+  <translation lang="nl" name="Klassiek" description="Het uiterlijk van EasyBoard 0.3.">
+    <style id="dark" name="Donker"/>
+    <style id="light" name="Licht"/>
+  </translation>
+  <translation lang="pl" name="Klasyczny" description="Wygląd EasyBoard 0.3.">
+    <style id="dark" name="Ciemny"/>
+    <style id="light" name="Jasny"/>
+  </translation>
+  <translation lang="pt_BR" name="Clássico" description="O visual do EasyBoard 0.3.">
+    <style id="dark" name="Escuro"/>
+    <style id="light" name="Claro"/>
+  </translation>
+  <translation lang="ru" name="Классическая" description="Внешний вид EasyBoard 0.3.">
+    <style id="dark" name="Тёмная"/>
+    <style id="light" name="Светлая"/>
+  </translation>
+  <translation lang="sv" name="Klassisk" description="Utseendet från EasyBoard 0.3.">
+    <style id="dark" name="Mörkt"/>
+    <style id="light" name="Ljust"/>
+  </translation>
+  <translation lang="tr" name="Klasik" description="EasyBoard 0.3’ün görünümü.">
+    <style id="dark" name="Koyu"/>
+    <style id="light" name="Açık"/>
+  </translation>
+  <translation lang="uk" name="Класична" description="Вигляд EasyBoard 0.3.">
+    <style id="dark" name="Темна"/>
+    <style id="light" name="Світла"/>
+  </translation>
+  <translation lang="zh_CN" name="旧版" description="EasyBoard 0.3 的外观。">
+    <style id="dark" name="深色"/>
+    <style id="light" name="浅色"/>
+  </translation>
+  <!-- /translations -->
 </theme>

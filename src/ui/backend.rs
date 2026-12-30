@@ -125,6 +125,28 @@ fn refresh_devices_later() {
     });
 }
 
+/// The flag pictures of the language menu, by language code ("auto" is the picture of the system's setting).
+static FLAGS: &[(&str, &str)] = &[
+    ("auto", include_str!("../../assets/flags/auto.svg")),
+    ("en", include_str!("../../assets/flags/en.svg")),
+    ("bg", include_str!("../../assets/flags/bg.svg")),
+    ("da", include_str!("../../assets/flags/da.svg")),
+    ("de", include_str!("../../assets/flags/de.svg")),
+    ("es", include_str!("../../assets/flags/es.svg")),
+    ("fr", include_str!("../../assets/flags/fr.svg")),
+    ("it", include_str!("../../assets/flags/it.svg")),
+    ("ja", include_str!("../../assets/flags/ja.svg")),
+    ("ko", include_str!("../../assets/flags/ko.svg")),
+    ("nl", include_str!("../../assets/flags/nl.svg")),
+    ("pl", include_str!("../../assets/flags/pl.svg")),
+    ("pt_BR", include_str!("../../assets/flags/pt_BR.svg")),
+    ("ru", include_str!("../../assets/flags/ru.svg")),
+    ("sv", include_str!("../../assets/flags/sv.svg")),
+    ("tr", include_str!("../../assets/flags/tr.svg")),
+    ("uk", include_str!("../../assets/flags/uk.svg")),
+    ("zh_CN", include_str!("../../assets/flags/zh_CN.svg")),
+];
+
 static SPEAKER_SVG: &str = include_str!("../../assets/icons/speaker.svg");
 static MUTED_SVG: &str = include_str!("../../assets/icons/muted.svg");
 static LIBRARY_SVG: &str = include_str!("../../assets/icons/library.svg");
@@ -447,7 +469,6 @@ pub mod qobject {
         #[qinvokable]
         #[cxx_name = "notesShown"]
         fn notes_shown(self: &Backend);
-        /// The chosen language ("" = the system's) and, as JSON, the languages to choose from: [{code, name}].
         /// The migration window (see migrate.rs): its progress as JSON, a new try after an error, and quitting.
         #[qinvokable]
         #[cxx_name = "migrationState"]
@@ -458,12 +479,20 @@ pub mod qobject {
         #[qinvokable]
         #[cxx_name = "migrationQuit"]
         fn migration_quit(self: &Backend);
+        /// The chosen language ("" = the system's) and, as JSON, the languages to choose from: [{code, name}].
         #[qinvokable]
         #[cxx_name = "languageSetting"]
         fn language_setting(self: &Backend) -> QString;
+        /// The code of the language in use ("en", "pt_BR", ...).
+        #[qinvokable]
+        #[cxx_name = "language"]
+        fn language(self: &Backend) -> QString;
         #[qinvokable]
         #[cxx_name = "languages"]
         fn languages(self: &Backend) -> QString;
+        #[qinvokable]
+        #[cxx_name = "flagUrl"]
+        fn flag_url(self: &Backend, code: &QString) -> QString;
         #[qinvokable]
         #[cxx_name = "setLanguage"]
         fn set_language(self: &Backend, code: &QString);
@@ -1137,7 +1166,7 @@ impl qobject::Backend {
     fn install_command(&self) -> QString {
         #[cfg(target_os = "macos")]
         {
-            let Some(exe) = mac_exe() else { return QString::from("EasyBoard could not find itself.") };
+            let Some(exe) = mac_exe() else { return QString::from(&tr!("EasyBoard could not find itself.")) };
             // A small script, as VS Code does for its "code" command (a symlink into the app can keep
             // Qt from finding the app it belongs to). Written here first; only copying it into
             // /usr/local/bin, which is in every Terminal's PATH but belongs to the system, needs the
@@ -1638,13 +1667,26 @@ impl qobject::Backend {
         core().notes_shown()
     }
 
+    fn language(&self) -> QString {
+        QString::from(crate::i18n::current())
+    }
+
     fn language_setting(&self) -> QString {
         QString::from(&core().cfg.lock().language)
     }
 
+    /// Every language of the menu: its code and its own name.
     fn languages(&self) -> QString {
-        let list: Vec<_> = crate::i18n::available().into_iter().map(|(code, name)| serde_json::json!({ "code": code, "name": name })).collect();
+        let list: Vec<_> = crate::i18n::LANGUAGES.iter().map(|(code, name)| serde_json::json!({ "code": code, "name": name })).collect();
         QString::from(&serde_json::Value::Array(list).to_string())
+    }
+
+    fn flag_url(&self, code: &QString) -> QString {
+        let code = s(code);
+        match FLAGS.iter().find(|(c, _)| *c == code) {
+            Some((c, svg)) => QString::from(&cache_icon(&format!("flag_{c}.svg"), svg.as_bytes())),
+            None => QString::from(""),
+        }
     }
 
     fn set_language(&self, code: &QString) {

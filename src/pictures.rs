@@ -24,7 +24,7 @@ pub fn readable(path: &Path) -> bool {
 /// temporary folder; it is copied into the images folder like any chosen picture).
 pub fn displayable(src: &Path) -> Result<PathBuf, String> {
     if !src.is_file() {
-        return Err("That picture could not be found.".into());
+        return Err(tr!("That picture could not be found."));
     }
     if readable(src) {
         return Ok(src.to_path_buf());
@@ -36,7 +36,7 @@ pub fn displayable(src: &Path) -> Result<PathBuf, String> {
     meta.as_ref().map(|m| m.len()).hash(&mut h);
     meta.and_then(|m| m.modified().ok()).hash(&mut h);
     let dir = std::env::temp_dir().join("easyboard-pictures");
-    std::fs::create_dir_all(&dir).map_err(|e| format!("Could not convert the picture: {e}"))?;
+    std::fs::create_dir_all(&dir).map_err(|e| tr!("Could not convert the picture: %1", e))?;
     let dst = dir.join(format!("{:016x}.png", h.finish()));
     if dst.is_file() && readable(&dst) {
         return Ok(dst);
@@ -49,5 +49,5 @@ pub fn displayable(src: &Path) -> Result<PathBuf, String> {
         }
     }
     let _ = std::fs::remove_file(&dst);
-    Err("EasyBoard can't open this kind of picture.".into())
+    Err(tr!("EasyBoard can't open this kind of picture."))
 }

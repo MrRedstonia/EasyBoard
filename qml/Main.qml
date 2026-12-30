@@ -209,6 +209,8 @@ ApplicationWindow {
     readonly property real animSpeed: themed ? theme.animSpeed : 1
     function dur(ms) { return animSpeed <= 0 ? 0 : ms / animSpeed }
     // theme elements only run while the window can be seen (not in the tray or minimized)
+    // the language in use ("en", "pt_BR", ...): themes can read it to show their own texts in it
+    property string language: backend ? backend.language() : "en"
     readonly property bool animate: visible && visibility !== Window.Minimized
     // a theme from outside runs its code in the sandbox (see ThemeSlot.qml and SandboxPart)
     readonly property bool sandboxedParts: themed && theme.sandboxed === true
@@ -217,7 +219,7 @@ ApplicationWindow {
         themeDir: win.themed ? win.theme.dir : ""
         host: ({
             animSpeed: win.animSpeed, isDark: win.isDark, systemAccent: win.systemAccent, page: win.page,
-            soundPlaying: win.soundPlaying, soundLevel: win.soundLevel, playing: win.playing
+            soundPlaying: win.soundPlaying, soundLevel: win.soundLevel, playing: win.playing, language: win.language
         })
     }
     // QML files a theme adds to one of the slots (background, overlay, sidebarTop, sidebarBottom, boardBackground)

@@ -28,6 +28,7 @@ class SandboxWindow : public QQuickWindow {
     Q_PROPERTY(bool soundPlaying MEMBER soundPlaying NOTIFY changed)
     Q_PROPERTY(qreal soundLevel MEMBER soundLevel NOTIFY changed)
     Q_PROPERTY(QVariantList playing MEMBER playing NOTIFY changed)
+    Q_PROPERTY(QString language MEMBER language NOTIFY changed)
 public:
     using QQuickWindow::QQuickWindow;
     qreal animSpeed = 1;
@@ -37,6 +38,7 @@ public:
     bool soundPlaying = false;
     qreal soundLevel = 0;
     QVariantList playing;
+    QString language = QStringLiteral("en");
 signals:
     void changed();
 };
@@ -54,7 +56,7 @@ class SandboxSurface : public QQuickItem {
     Q_PROPERTY(QString themeDir READ themeDir WRITE setThemeDir)
     // false: nothing is kept (no engine objects, no texture), like a Loader that is not active
     Q_PROPERTY(bool active READ active WRITE setActive NOTIFY activeChanged)
-    // animSpeed, isDark, systemAccent, page, soundPlaying, soundLevel, playing
+    // animSpeed, isDark, systemAccent, page, soundPlaying, soundLevel, playing, language
     Q_PROPERTY(QVariantMap host READ host WRITE setHost)
     // empty, or why the theme's code could not be run
     Q_PROPERTY(QString error READ error NOTIFY errorChanged)
@@ -112,7 +114,7 @@ private:
 };
 
 // What the sandboxed code may know about the app, set once (from Main.qml) and shared by all parts:
-// animSpeed, isDark, systemAccent, page, soundPlaying, soundLevel, playing; and the theme's folder.
+// animSpeed, isDark, systemAccent, page, soundPlaying, soundLevel, playing, language; and the theme's folder.
 class SandboxHost : public QObject {
     Q_OBJECT
     Q_PROPERTY(QVariantMap host READ host WRITE setHost)

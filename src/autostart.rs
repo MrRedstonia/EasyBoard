@@ -14,7 +14,7 @@ fn exe() -> Result<PathBuf, String> {
 pub fn set(enabled: bool, minimized: bool) -> Result<(), String> {
     let dir = directories::BaseDirs::new()
         .map(|d| d.config_dir().join("autostart"))
-        .ok_or("no config directory")?;
+        .ok_or_else(|| tr!("no config directory"))?;
     let file = dir.join("easyboard.desktop");
     if !enabled {
         let _ = fs::remove_file(file);
@@ -39,7 +39,7 @@ pub fn set(enabled: bool, minimized: bool) -> Result<(), String> {
     if unsafe { easyboard_run_at_login(enabled, exe.as_ptr(), minimized) } {
         Ok(())
     } else {
-        Err("could not write to the registry".into())
+        Err(tr!("could not write to the registry"))
     }
 }
 
@@ -47,7 +47,7 @@ pub fn set(enabled: bool, minimized: bool) -> Result<(), String> {
 pub fn set(enabled: bool, minimized: bool) -> Result<(), String> {
     let dir = directories::BaseDirs::new()
         .map(|d| d.home_dir().join("Library/LaunchAgents"))
-        .ok_or("no home directory")?;
+        .ok_or_else(|| tr!("no home directory"))?;
     let file = dir.join("com.mrredstonia.easyboard.plist");
     // "launchctl enable/disable" updates the system's own list of login items too (just deleting the
     // file can leave the entry showing up in System Settings). They never start or stop the app.

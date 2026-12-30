@@ -132,7 +132,7 @@ fn plan_install(base: &Path, id: Option<&str>, fallback: &str) -> Result<(PathBu
         Some(id) => {
             if let Some(dir) = installed_with_id(base, id) {
                 if is_builtin(&dir) {
-                    return Err("That id belongs to one of EasyBoard's built-in themes, which can't be replaced. The theme's maker needs to choose its own id.".into());
+                    return Err(tr!("That id belongs to one of EasyBoard's built-in themes, which can't be replaced. The theme's maker needs to choose its own id."));
                 }
                 return Ok((dir, true));
             }
@@ -218,6 +218,7 @@ impl Node {
         for oc in over.children.iter().filter(|c| c.tag != "styles") {
             let key = match oc.tag.as_str() {
                 "tilecolor" | "icon" => Some("name"),
+                "translation" => Some("lang"),
                 "order" => Some("area"),
                 "replace" => Some("part"),
                 "hide" => Some("element"),
@@ -257,6 +258,21 @@ impl Node {
     }
 }
 
+/// The `<translation lang="...">` block of a theme for a language (`code` like "pt_BR"): the exact code first, then the
+/// language alone ("pt"). Matching ignores case and treats "-" as "_".
+fn translation<'a>(root: roxmltree::Node<'a, 'a>, code: &str) -> Option<roxmltree::Node<'a, 'a>> {
+    let norm = |s: &str| s.trim().to_lowercase().replace('-', "_");
+    let code = norm(code);
+    let blocks: Vec<_> = root.children().filter(|n| n.has_tag_name("translation")).collect();
+    let find = |want: &str| blocks.iter().copied().find(|n| n.attribute("lang").is_some_and(|l| norm(l) == want));
+    find(&code).or_else(|| find(code.split('_').next().unwrap_or("")))
+}
+
+/// An attribute of `<theme>` ("name", "description") in the language in use: the theme's translation of it when it has one.
+fn local<'a>(root: roxmltree::Node<'a, 'a>, attr: &str) -> Option<&'a str> {
+    translation(root, crate::i18n::current()).and_then(|t| t.attribute(attr)).or_else(|| root.attribute(attr))
+}
+
 /// The styles a theme offers: (id, name, file). The first one is the default; one without a `file` is
 /// theme.xml itself. See THEMES.md ("Styles").
 fn styles_in(root: roxmltree::Node) -> Vec<(String, String, Option<String>)> {
@@ -265,7 +281,10 @@ fn styles_in(root: roxmltree::Node) -> Vec<(String, String, Option<String>)> {
         .flat_map(|v| v.children().filter(|n| n.has_tag_name("style")).collect::<Vec<_>>())
         .filter_map(|n| {
             let id = n.attribute("id")?.trim().to_string();
-            let name = n.attribute("name").unwrap_or(&id).to_string();
+            let local_name = translation(root, crate::i18n::current())
+                .and_then(|t| t.children().filter(|s| s.has_tag_name("style")).find(|s| s.attribute("id").map(str::trim) == Some(id.as_str())))
+                .and_then(|s| s.attribute("name"));
+            let name = local_name.or(n.attribute("name")).unwrap_or(&id).to_string();
             (!id.is_empty()).then(|| (id, name, n.attribute("file").map(|f| f.to_string())))
         })
         .collect()
@@ -485,9 +504,9 @@ pub fn list() -> Vec<Value> {
             .unwrap_or_default();
         out.push(json!({
             "id": id,
-            "name": root.attribute("name").unwrap_or(&id),
+            "name": local(root, "name").unwrap_or(&id),
             "author": root.attribute("author").unwrap_or(""),
-            "description": root.attribute("description").unwrap_or(""),
+            "description": local(root, "description").unwrap_or(""),
             "version": root.attribute("version").unwrap_or(""),
             "builtin": is_builtin(&dir),
             // code that runs outside the sandbox (a theme you added that turned it off)
@@ -636,7 +655,7 @@ pub fn load(id: &str) -> Result<Value, String> {
     let side_s = |k: &str, d: &str| side.get(k).and_then(|v| v.as_str()).unwrap_or(d).to_string();
     Ok(json!({
         "id": id,
-        "name": root.attribute("name").unwrap_or(id),
+        "name": local(root, "name").unwrap_or(id),
         "dir": file_url(&dir),
         "dark": dark,
         "colors": colors,
@@ -797,8 +816,8 @@ pub fn load(id: &str) -> Result<Value, String> {
 /// Installs a theme from a zip file (theme.xml at the top, or inside one folder). A theme with the
 /// same folder name is replaced. Returns the theme's id.
 fn open_zip(path: &Path) -> Result<zip::ZipArchive<fs::File>, String> {
-    let file = fs::File::open(path).map_err(|e| format!("Could not open the theme file: {e}"))?;
-    zip::ZipArchive::new(file).map_err(|_| "That is not a theme file (.ebtheme or .zip).".to_string())
+    let file = fs::File::open(path).map_err(|e| tr!("Could not open the theme file: %1", e))?;
+    zip::ZipArchive::new(file).map_err(|_| tr!("That is not a theme file (.ebtheme or .zip)."))
 }
 
 /// Where theme.xml is in a theme zip: "" (top level) or "folder/".
@@ -814,7 +833,7 @@ fn zip_prefix(zip: &mut zip::ZipArchive<fs::File>) -> Result<PathBuf, String> {
             }
         }
     }
-    prefix.ok_or_else(|| "The theme file has no theme.xml.".to_string())
+    prefix.ok_or_else(|| tr!("The theme file has no theme.xml."))
 }
 
 /// What a theme zip is, read without installing it: {name, author, js, jsReason}. `js`: it has QML or
@@ -834,7 +853,7 @@ pub fn inspect_zip(path: &Path) -> Result<Value, String> {
     }
     let mut text = String::new();
     zip.by_name(&prefix.join("theme.xml").to_string_lossy().replace('\\', "/"))
-        .map_err(|_| "The theme file has no theme.xml.".to_string())?
+        .map_err(|_| tr!("The theme file has no theme.xml."))?
         .read_to_string(&mut text)
         .map_err(|e| format!("theme.xml: {e}"))?;
     let doc = roxmltree::Document::parse(text.trim_start_matches('\u{feff}')).map_err(|e| format!("theme.xml: {e}"))?;
@@ -846,7 +865,7 @@ pub fn inspect_zip(path: &Path) -> Result<Value, String> {
     Ok(json!({
         "id": id.unwrap_or_default(),
         "replaces": replaces,
-        "name": root.attribute("name").map(str::to_string).unwrap_or(fallback),
+        "name": local(root, "name").map(str::to_string).unwrap_or(fallback),
         "author": root.attribute("author").unwrap_or(""),
         // code that would run outside the sandbox, so EasyBoard asks before installing it
         "unsandboxed": js && sandbox_opt_out(root).0,
@@ -922,6 +941,15 @@ pub fn check(path: &Path) -> (String, bool) {
         ok = false;
     }
     say("•", format!("{} by {}", root.attribute("name").unwrap_or("(no name)"), root.attribute("author").filter(|a| !a.is_empty()).unwrap_or("(no author)")));
+    let langs: Vec<_> = root.children().filter(|n| n.has_tag_name("translation")).filter_map(|n| n.attribute("lang")).collect();
+    if langs.is_empty() {
+        say("•", "no translations (optional: <translation lang=\"de\" name=\"...\" description=\"...\"/>, see THEMES.md)".into());
+    } else {
+        say("✓", format!("translated into: {}", langs.join(", ")));
+        for l in langs.iter().filter(|l| !crate::i18n::LANGUAGES.iter().any(|(c, _)| c.eq_ignore_ascii_case(&l.replace('-', "_")) || c.split('_').next().is_some_and(|b| b.eq_ignore_ascii_case(l)))) {
+            say("!", format!("\"{l}\" is not a language EasyBoard has (it has {}): that translation is never shown", crate::i18n::LANGUAGES.iter().map(|(c, _)| *c).collect::<Vec<_>>().join(", ")));
+        }
+    }
     match id_of(root) {
         Ok(Some(id)) => say("✓", format!("id: {id}")),
         Ok(None) => say("!", "no id (id=\"yourname.themename\" on <theme>): recommended".into()),
@@ -997,7 +1025,7 @@ pub fn install_zip(path: &Path) -> Result<(String, bool), String> {
         }
     };
     let _ = fs::remove_dir_all(&dest);
-    fs::rename(&tmp, &dest).map_err(|e| format!("Could not install the theme: {e}"))?;
+    fs::rename(&tmp, &dest).map_err(|e| tr!("Could not install the theme: %1", e))?;
     let folder = dest.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
     Ok((folder, replaced))
 }
@@ -1005,11 +1033,11 @@ pub fn install_zip(path: &Path) -> Result<(String, bool), String> {
 /// Deletes an installed theme folder.
 pub fn remove(id: &str) -> Result<(), String> {
     if id.is_empty() || id.contains(['/', '\\']) || id.starts_with('.') {
-        return Err("Unknown theme.".into());
+        return Err(tr!("Unknown theme."));
     }
     let dir = themes_dir().join(id);
     if is_builtin(&dir) {
-        return Err("Built-in themes can't be removed.".into());
+        return Err(tr!("Built-in themes can't be removed."));
     }
     fs::remove_dir_all(dir).map_err(|e| e.to_string())
 }
@@ -1018,6 +1046,31 @@ pub fn remove(id: &str) -> Result<(), String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_built_in_themes_are_translated_into_every_language() {
+        for (folder, files) in BUILTIN {
+            let xml = std::str::from_utf8(files.iter().find(|(n, _)| *n == "theme.xml").unwrap().1).unwrap();
+            let doc = roxmltree::Document::parse(xml).unwrap();
+            for (code, _) in crate::i18n::LANGUAGES.iter().filter(|(c, _)| *c != "en") {
+                let t = translation(doc.root_element(), code).unwrap_or_else(|| panic!("{folder} has no translation for {code}"));
+                assert!(t.attribute("description").is_some_and(|d| !d.is_empty()), "{folder} {code}");
+                for s in styles_in(doc.root_element()).iter().map(|s| &s.0) {
+                    assert!(t.children().any(|c| c.has_tag_name("style") && c.attribute("id") == Some(s.as_str())), "{folder} {code} style {s}");
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn a_translation_is_found_by_the_exact_code_then_the_language() {
+        let doc = roxmltree::Document::parse(r#"<theme name="A"><translation lang="pt" name="P"/><translation lang="pt-BR" name="B"/><translation lang="de" name="D"/></theme>"#).unwrap();
+        let r = doc.root_element();
+        assert_eq!(translation(r, "pt_BR").unwrap().attribute("name"), Some("B"));
+        assert_eq!(translation(r, "pt_PT").unwrap().attribute("name"), Some("P"));
+        assert_eq!(translation(r, "de").unwrap().attribute("name"), Some("D"));
+        assert!(translation(r, "fr").is_none());
+    }
 
     #[test]
     fn a_theme_goes_by_its_id() {

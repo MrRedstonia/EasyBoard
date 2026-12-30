@@ -85,6 +85,13 @@ Item {
     readonly property int tileH: tilePictures ? (coverTiles ? (plainLook ? Math.round(tileW * 1.3) : Math.round(tileW * 1.2)) : tileW + 68) : 92
     readonly property var sortKeys: ["manual", "az", "id", "len", "color", "added"]
     readonly property var sortLabels: [qsTr("Manual"), qsTr("A-Z"), qsTr("ID"), qsTr("Length"), qsTr("Color"), qsTr("Added")]
+    FontMetrics { id: sortFm; font.pixelSize: 15 }
+    readonly property int sortWidth: {
+        var w = 0
+        for (var i = 0; i < sortLabels.length; i++)
+            w = Math.max(w, sortFm.advanceWidth(qsTr("Sort: %1").arg(sortLabels[i]) + " ↓"))
+        return Math.max(150, Math.ceil(w) + 52)
+    }
     readonly property bool canReorder: sortMode === "manual" && searchField.text.trim() === ""
 
     // ---- multi-select -------------------------------------------------
@@ -405,9 +412,44 @@ Item {
                         var shown = Window.window && Window.window.tileSwatch ? Window.window.tileSwatch(c) : c
                         out.push(shown === "" ? String(root.ink(0.5)) : String(shown))
                     }
-                    return out
+                    return spread(out)
                 }
                 onHuesChanged: requestPaint()
+                // Puts the colors in an order that keeps similar ones apart (also from the last to the first),
+                // since neighbors that look alike read as one stretch of the outline.
+                function spread(list) {
+                    var n = list.length
+                    if (n < 3) return list
+                    var rgb = list.map(function (c) { return Qt.color(c) })
+                    function dist(a, b) {
+                        var rm = (a.r + b.r) / 2 * 255, dr = (a.r - b.r) * 255, dg = (a.g - b.g) * 255, db = (a.b - b.b) * 255
+                        return Math.sqrt((2 + rm / 256) * dr * dr + 4 * dg * dg + (2 + (255 - rm) / 256) * db * db)
+                    }
+                    function cost(o) {
+                        var c = 0
+                        for (var i = 0; i < n; i++) c += Math.exp(-dist(rgb[o[i]], rgb[o[(i + 1) % n]]) / 60)
+                        return c
+                    }
+                    var seed = 7
+                    function rnd(m) { seed = (seed * 1103515245 + 12345) % 2147483648; return seed % m }
+                    var best = null, bestCost = 1e9
+                    for (var t = 0; t < 24; t++) {
+                        var o = []
+                        for (var i = 0; i < n; i++) o.push(i)
+                        if (t > 0) for (var k = n - 1; k > 0; k--) { var j = rnd(k + 1), x = o[k]; o[k] = o[j]; o[j] = x }
+                        var cur = cost(o), improved = true
+                        while (improved) {
+                            improved = false
+                            for (var a = 0; a < n; a++) for (var b = a + 1; b < n; b++) {
+                                var y = o[a]; o[a] = o[b]; o[b] = y
+                                var cc = cost(o)
+                                if (cc < cur - 1e-9) { cur = cc; improved = true } else { y = o[a]; o[a] = o[b]; o[b] = y }
+                            }
+                        }
+                        if (cur < bestCost - 1e-9) { bestCost = cur; best = o.slice() }
+                    }
+                    return best.map(function (i) { return list[i] })
+                }
                 onWidthChanged: requestPaint()
                 onHeightChanged: requestPaint()
                 onPaint: {
@@ -415,9 +457,10 @@ Item {
                     ctx.reset()
                     var n = hues.length
                     if (n === 0) return
-                    var lw = 3
+                    var lw = 2
                     var w = width - lw, h = height - lw
-                    var r = Math.min(colorBtn.radius, Math.min(w, h) / 2)
+                    // the line's middle runs half its width inside the button's edge, so its outer side follows the button's corners
+                    var r = Math.max(0, Math.min(colorBtn.radius - lw / 2, Math.min(w, h) / 2))
                     var straightX = w - 2 * r, straightY = h - 2 * r, arc = Math.PI * r / 2
                     var total = 2 * straightX + 2 * straightY + 4 * arc
                     // the point `d` along the outline, starting at the middle of the top edge, clockwise
@@ -488,7 +531,7 @@ Item {
                 y: colorBtn.height + 6
                 x: 0
                 width: 160
-                padding: 6
+                padding: 4
                 // pressing the button itself must not count as "outside", so its click can close the menu
                 focus: true
                 closePolicy: Popup.CloseOnEscape | Popup.CloseOnReleaseOutsideParent
@@ -500,6 +543,7 @@ Item {
                     spacing: 6
                     Item {
                         Layout.fillWidth: true
+                        Layout.rightMargin: -colorPopup.padding      // the scroll bar sits against the menu's edge
                         Layout.preferredHeight: 4.5 * 28
                         ListView {
                             id: colorList
@@ -508,13 +552,13 @@ Item {
                             interactive: false
                             boundsBehavior: Flickable.StopAtBounds
                             model: root.tileColors
-                            ScrollBar.vertical: EbScrollBar {}
+                            ScrollBar.vertical: EbScrollBar { expandOnScroll: false; rightPadding: 1; topPadding: 6; bottomPadding: 6 }
                             delegate: Rectangle {
                                 id: row
                                 required property int index
                                 required property string modelData
                                 readonly property bool shown: !root.hiddenColors[modelData.toLowerCase()]
-                                width: colorList.width - 10
+                                width: colorList.width - 8
                                 height: 28
                                 radius: 7
                                 color: rowMouse.containsMouse ? root.ink(0.10) : "transparent"
@@ -578,7 +622,7 @@ Item {
             visible: !Window.window || Window.window.shown("board.sort")
             Layout.column: Window.window && Window.window.orderIndex ? Window.window.orderIndex("boardHeader", "sort", root.headerOrder) : root.headerOrder.indexOf("sort")
             Layout.preferredHeight: 42
-            Layout.preferredWidth: 150
+            Layout.preferredWidth: root.sortWidth
             radius: Window.window && Window.window.controlRadius ? Window.window.controlRadius(height, 10) : 10
             Shadow { z: -2; lift: 3; opacity: strength * 0.6 }
             Sheen { anchors.fill: parent; radius: parent.radius }

@@ -106,14 +106,14 @@ fn fetch(path_and_query: &str) -> Result<(Vec<Item>, bool), String> {
         .call();
     match r {
         Ok(resp) => {
-            let text = resp.into_string().map_err(|e| format!("Could not read the sound service's answer: {e}"))?;
-            let v: Value = serde_json::from_str(&text).map_err(|_| "The sound service sent an answer EasyBoard could not read.".to_string())?;
+            let text = resp.into_string().map_err(|e| tr!("Could not read the sound service's answer: %1", e))?;
+            let v: Value = serde_json::from_str(&text).map_err(|_| tr!("The sound service sent an answer EasyBoard could not read."))?;
             let has_next = v["has_next"].as_bool().unwrap_or_else(|| v["next"].as_str().map(|n| !n.is_empty()).unwrap_or(false));
             Ok((parse_items(&v), has_next))
         }
         // the proxy says what is wrong in its own words ({"error": ..., "message": ...})
         Err(ureq::Error::Status(code, resp)) => Err(status_message(code, &resp.into_string().unwrap_or_default())),
-        Err(e) => Err(format!("Could not reach the sound service: {e}")),
+        Err(e) => Err(tr!("Could not reach the sound service: %1", e)),
     }
 }
 
@@ -122,17 +122,17 @@ fn status_message(code: u16, body: &str) -> String {
     let v: Value = serde_json::from_str(body).unwrap_or(Value::Null);
     let said = v["message"].as_str().unwrap_or("");
     match code {
-        429 => "You are searching too fast. Wait a minute and try again.".into(),
+        429 => tr!("You are searching too fast. Wait a minute and try again."),
         503 => {
             let wait = v["retry_after"].as_u64().unwrap_or(0);
             if wait >= 120 {
-                format!("The sound service is busy right now (it only allows so many searches an hour). Try again in about {} minutes.", wait.div_ceil(60))
+                tr!("The sound service is busy right now (it only allows so many searches an hour). Try again in about %1 minutes.", wait.div_ceil(60))
             } else {
-                "The sound service is busy right now. Try again in a little while.".into()
+                tr!("The sound service is busy right now. Try again in a little while.")
             }
         }
         _ if !said.is_empty() => said.to_string(),
-        _ => format!("The sound service answered with status {code}."),
+        _ => tr!("The sound service answered with status %1.", code),
     }
 }
 
@@ -413,19 +413,19 @@ fn ext_of(url: &str) -> String {
 /// `progress` is the id to report byte counts under.
 pub(crate) fn fetch_to(url: &str, dest: &std::path::Path, progress: Option<&str>) -> Result<(), String> {
     if let Some(dir) = dest.parent() {
-        std::fs::create_dir_all(dir).map_err(|e| format!("Could not create the folder: {e}"))?;
+        std::fs::create_dir_all(dir).map_err(|e| tr!("Could not create the folder: %1", e))?;
     }
     let resp = ureq::get(url)
         .set("User-Agent", &user_agent())
         .timeout(Duration::from_secs(60))
         .call()
-        .map_err(|e| format!("Download failed: {e}"))?;
+        .map_err(|e| tr!("Download failed: %1", e))?;
     let total = resp.header("Content-Length").and_then(|v| v.parse::<u64>().ok()).unwrap_or(0);
     let mut reader = resp.into_reader().take(MAX_BYTES);
     let mut buf = Vec::new();
     let mut chunk = [0u8; 32 * 1024];
     loop {
-        let n = reader.read(&mut chunk).map_err(|e| format!("Download failed: {e}"))?;
+        let n = reader.read(&mut chunk).map_err(|e| tr!("Download failed: %1", e))?;
         if n == 0 {
             break;
         }
@@ -435,11 +435,11 @@ pub(crate) fn fetch_to(url: &str, dest: &std::path::Path, progress: Option<&str>
         }
     }
     if buf.len() < 64 {
-        return Err("The downloaded file was empty.".into());
+        return Err(tr!("The downloaded file was empty."));
     }
     let tmp = dest.with_extension("part");
-    std::fs::write(&tmp, &buf).map_err(|e| format!("Could not save the file: {e}"))?;
-    std::fs::rename(&tmp, dest).map_err(|e| format!("Could not save the file: {e}"))?;
+    std::fs::write(&tmp, &buf).map_err(|e| tr!("Could not save the file: %1", e))?;
+    std::fs::rename(&tmp, dest).map_err(|e| tr!("Could not save the file: %1", e))?;
     Ok(())
 }
 
@@ -714,11 +714,11 @@ pub fn revert(path: &str) {
 pub fn rename(path: &str, new_name: &str) -> String {
     let old = std::path::PathBuf::from(path);
     if !inside_library(&old) {
-        return "That file is not in the sounds folder.".into();
+        return tr!("That file is not in the sounds folder.");
     }
     let name = new_name.trim();
     if name.is_empty() {
-        return "The name can't be empty.".into();
+        return tr!("The name can't be empty.");
     }
     let stem = old.file_stem().and_then(|s| s.to_str()).unwrap_or("");
     let ext = old.extension().and_then(|e| e.to_str()).unwrap_or("mp3");
@@ -730,10 +730,10 @@ pub fn rename(path: &str, new_name: &str) -> String {
     let new = old.with_file_name(format!("{base}.{ext}"));
     if new != old {
         if new.exists() && !new.to_string_lossy().eq_ignore_ascii_case(&old.to_string_lossy()) {
-            return "A sound with that name already exists.".into();
+            return tr!("A sound with that name already exists.");
         }
         if let Err(e) = std::fs::rename(&old, &new) {
-            return format!("Could not rename: {e}");
+            return tr!("Could not rename: %1", e);
         }
         crate::core::core().repoint_audio(path, &new.to_string_lossy());
     }
@@ -752,7 +752,7 @@ pub fn rename(path: &str, new_name: &str) -> String {
 pub fn delete(path: &str) -> String {
     let p = std::path::PathBuf::from(path);
     if !inside_library(&p) {
-        return "That file is not in the sounds folder.".into();
+        return tr!("That file is not in the sounds folder.");
     }
     crate::core::core().stop_library_preview();
     match std::fs::remove_file(&p) {
@@ -761,7 +761,7 @@ pub fn delete(path: &str) -> String {
             meta_update(|v| v.retain(|m| m.filename != file));
             String::new()
         }
-        Err(e) => format!("Could not delete: {e}"),
+        Err(e) => tr!("Could not delete: %1", e),
     }
 }
 

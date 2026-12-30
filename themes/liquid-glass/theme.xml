@@ -58,4 +58,86 @@
   <replace part="tileLabel" file="TileLabel.qml"/>
   <replace part="tooltip" file="Tooltip.qml"/>
   <replace part="switchKnob" file="SwitchKnob.qml"/>
+  <!-- translations -->
+  <translation lang="bg" description="Матирано стъкло с плаваща лента и меко носещи се форми.">
+    <style id="light" name="Светла"/>
+    <style id="dark" name="Тъмна"/>
+    <style id="translucent" name="Прозрачна (ЕКСПЕРИМЕНТАЛНА)"/>
+  </translation>
+  <translation lang="da" description="Matteret glas med et svævende dock og bløde, drivende former.">
+    <style id="light" name="Lys"/>
+    <style id="dark" name="Mørk"/>
+    <style id="translucent" name="Gennemsigtig (EKSPERIMENTEL)"/>
+  </translation>
+  <translation lang="de" description="Milchglas mit schwebendem Dock und sanft driftenden Formen.">
+    <style id="light" name="Hell"/>
+    <style id="dark" name="Dunkel"/>
+    <style id="translucent" name="Durchscheinend (EXPERIMENTELL)"/>
+  </translation>
+  <translation lang="es" description="Cristal esmerilado con un dock flotante y formas suaves a la deriva.">
+    <style id="light" name="Claro"/>
+    <style id="dark" name="Oscuro"/>
+    <style id="translucent" name="Translúcido (EXPERIMENTAL)"/>
+  </translation>
+  <translation lang="fr" description="Verre dépoli avec un dock flottant et des formes douces à la dérive.">
+    <style id="light" name="Clair"/>
+    <style id="dark" name="Sombre"/>
+    <style id="translucent" name="Translucide (EXPÉRIMENTAL)"/>
+  </translation>
+  <translation lang="it" description="Vetro smerigliato con un dock fluttuante e morbide forme alla deriva.">
+    <style id="light" name="Chiaro"/>
+    <style id="dark" name="Scuro"/>
+    <style id="translucent" name="Traslucido (SPERIMENTALE)"/>
+  </translation>
+  <translation lang="ja" description="すりガラスのような質感に、浮かぶドックとゆるやかに漂う図形。">
+    <style id="light" name="ライト"/>
+    <style id="dark" name="ダーク"/>
+    <style id="translucent" name="半透明（試験的）"/>
+  </translation>
+  <translation lang="ko" description="떠 있는 독과 천천히 흘러가는 도형이 어우러진 간유리 느낌의 테마.">
+    <style id="light" name="밝은 테마"/>
+    <style id="dark" name="어두운 테마"/>
+    <style id="translucent" name="반투명 (실험적)"/>
+  </translation>
+  <translation lang="nl" description="Matglas met een zwevende dock en zacht voortdrijvende vormen.">
+    <style id="light" name="Licht"/>
+    <style id="dark" name="Donker"/>
+    <style id="translucent" name="Doorschijnend (EXPERIMENTEEL)"/>
+  </translation>
+  <translation lang="pl" description="Matowe szkło z pływającym dokiem i łagodnie dryfującymi kształtami.">
+    <style id="light" name="Jasny"/>
+    <style id="dark" name="Ciemny"/>
+    <style id="translucent" name="Półprzezroczysty (EKSPERYMENTALNY)"/>
+  </translation>
+  <translation lang="pt_BR" description="Vidro fosco com um dock flutuante e formas suaves à deriva.">
+    <style id="light" name="Claro"/>
+    <style id="dark" name="Escuro"/>
+    <style id="translucent" name="Translúcido (EXPERIMENTAL)"/>
+  </translation>
+  <translation lang="ru" description="Матовое стекло с плавающей панелью и мягко дрейфующими фигурами.">
+    <style id="light" name="Светлая"/>
+    <style id="dark" name="Тёмная"/>
+    <style id="translucent" name="Полупрозрачная (ЭКСПЕРИМЕНТАЛЬНАЯ)"/>
+  </translation>
+  <translation lang="sv" description="Frostat glas med en svävande dock och mjukt drivande former.">
+    <style id="light" name="Ljust"/>
+    <style id="dark" name="Mörkt"/>
+    <style id="translucent" name="Genomskinligt (EXPERIMENTELLT)"/>
+  </translation>
+  <translation lang="tr" description="Yüzen bir dock ve yumuşakça sürüklenen şekillerle buzlu cam.">
+    <style id="light" name="Açık"/>
+    <style id="dark" name="Koyu"/>
+    <style id="translucent" name="Yarı saydam (DENEYSEL)"/>
+  </translation>
+  <translation lang="uk" description="Матове скло з плаваючою панеллю та м’яко дрейфуючими фігурами.">
+    <style id="light" name="Світла"/>
+    <style id="dark" name="Темна"/>
+    <style id="translucent" name="Напівпрозора (ЕКСПЕРИМЕНТАЛЬНА)"/>
+  </translation>
+  <translation lang="zh_CN" description="磨砂玻璃配悬浮 Dock 和轻轻漂移的形状。">
+    <style id="light" name="浅色"/>
+    <style id="dark" name="深色"/>
+    <style id="translucent" name="半透明（实验性）"/>
+  </translation>
+  <!-- /translations -->
 </theme>

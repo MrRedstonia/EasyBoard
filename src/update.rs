@@ -205,19 +205,19 @@ fn check() -> serde_json::Value {
     let body: serde_json::Value = match resp {
         Ok(r) => match r.into_json() {
             Ok(v) => v,
-            Err(e) => return err(format!("Unexpected answer from GitHub: {e}")),
+            Err(e) => return err(tr!("Unexpected answer from GitHub: %1", e)),
         },
         Err(ureq::Error::Status(404, _)) => {
-            return serde_json::json!({ "state": "uptodate", "current": current, "message": "No releases have been published yet." })
+            return serde_json::json!({ "state": "uptodate", "current": current, "message": tr!("No releases have been published yet.") })
         }
         // 403 / 429: GitHub's API allows 60 requests an hour per address, and a shared address (a school, a
         // VPN, an office) can use them up. The release page itself isn't limited: read the tag from there.
         Err(ureq::Error::Status(403 | 429, _)) => match latest_from_release_page() {
             Some(v) => v,
-            None => return err("GitHub is limiting requests from your network right now. Try again later.".into()),
+            None => return err(tr!("GitHub is limiting requests from your network right now. Try again later.")),
         },
-        Err(ureq::Error::Status(c, _)) => return err(format!("GitHub answered with status {c}.")),
-        Err(e) => return err(format!("Could not reach GitHub: {e}")),
+        Err(ureq::Error::Status(c, _)) => return err(tr!("GitHub answered with status %1.", c)),
+        Err(e) => return err(tr!("Could not reach GitHub: %1", e)),
     };
     let latest = body["tag_name"].as_str().unwrap_or("").trim_start_matches(['v', 'V']).to_string();
     // the link is opened from the window: only a page of this project's
@@ -228,7 +228,7 @@ fn check() -> serde_json::Value {
         .map(str::to_string)
         .unwrap_or(format!("https://github.com/{REPO}/releases"));
     if latest.is_empty() {
-        return err("The latest release has no version tag.".into());
+        return err(tr!("The latest release has no version tag."));
     }
     if !newer(&latest, current) {
         return serde_json::json!({ "state": "uptodate", "current": current, "latest": latest, "url": page });
@@ -275,7 +275,7 @@ pub fn cancel() {
 /// Downloads and installs the release found by the last check, on a worker thread.
 pub fn install() {
     let Some(rel) = RELEASE.lock().clone() else {
-        PROGRESS.lock().error = "There is nothing to install.".into();
+        PROGRESS.lock().error = tr!("There is nothing to install.");
         PROGRESS.lock().phase = "failed";
         return;
     };
@@ -312,7 +312,7 @@ fn http_text(url: &str) -> Result<String, String> {
         .set("User-Agent", concat!("EasyBoard/", env!("CARGO_PKG_VERSION")))
         .timeout(Duration::from_secs(20))
         .call()
-        .map_err(|e| format!("could not download {url}: {e}"))?
+        .map_err(|e| tr!("could not download %1: %2", url, e))?
         .into_string()
         .map_err(|e| e.to_string())
 }
@@ -324,23 +324,23 @@ fn download(url: &str, dest: &Path, want: &str) -> Result<(), String> {
         .get(url)
         .set("User-Agent", concat!("EasyBoard/", env!("CARGO_PKG_VERSION")))
         .call()
-        .map_err(|e| format!("could not download the update: {e}"))?;
+        .map_err(|e| tr!("could not download the update: %1", e))?;
     let total = resp.header("content-length").and_then(|v| v.parse::<u64>().ok()).unwrap_or(0);
     let mut reader = resp.into_reader();
     let part = PathBuf::from(format!("{}.part", dest.display()));
     let result = (|| {
-        let mut out = std::fs::File::create(&part).map_err(|e| format!("could not write {}: {e}", part.display()))?;
+        let mut out = std::fs::File::create(&part).map_err(|e| tr!("could not write %1: %2", part.display(), e))?;
         let (mut hash, mut done) = (Sha256::new(), 0u64);
         let mut buf = vec![0u8; 64 * 1024];
         loop {
             if CANCEL.load(Ordering::SeqCst) {
                 return Err("cancelled".to_string());
             }
-            let n = reader.read(&mut buf).map_err(|e| format!("the download stopped: {e}"))?;
+            let n = reader.read(&mut buf).map_err(|e| tr!("the download stopped: %1", e))?;
             if n == 0 {
                 break;
             }
-            out.write_all(&buf[..n]).map_err(|e| format!("could not write the update: {e}"))?;
+            out.write_all(&buf[..n]).map_err(|e| tr!("could not write the update: %1", e))?;
             hash.update(&buf[..n]);
             done += n as u64;
             set_progress("downloading", done, total);
@@ -348,11 +348,11 @@ fn download(url: &str, dest: &Path, want: &str) -> Result<(), String> {
         out.sync_all().map_err(|e| e.to_string())?;
         set_progress("verifying", done, done);
         if total > 0 && done != total {
-            return Err("the download is incomplete".into());
+            return Err(tr!("the download is incomplete"));
         }
         let got: String = hash.finalize().iter().map(|b| format!("{b:02x}")).collect();
         if got != want.to_ascii_lowercase() {
-            return Err("the download doesn't match its checksum, so nothing was installed".into());
+            return Err(tr!("the download doesn't match its checksum, so nothing was installed"));
         }
         Ok(())
     })();
@@ -367,10 +367,10 @@ fn download(url: &str, dest: &Path, want: &str) -> Result<(), String> {
 
 fn run_install(rel: &Release) -> Result<(), String> {
     if !official(&rel.asset_url) || !official(&rel.sums_url) {
-        return Err("the update isn't on EasyBoard's release page".into());
+        return Err(tr!("the update isn't on EasyBoard's release page"));
     }
     let sums = http_text(&rel.sums_url)?;
-    let want = expected_hash(&sums, &rel.asset_name).ok_or("the release has no checksum for this file, so it isn't installed")?;
+    let want = expected_hash(&sums, &rel.asset_name).ok_or_else(|| tr!("the release has no checksum for this file, so it isn't installed"))?;
     let staging = std::env::temp_dir().join("easyboard-update");
     let _ = std::fs::remove_dir_all(&staging);
     std::fs::create_dir_all(&staging).map_err(|e| e.to_string())?;
@@ -381,7 +381,7 @@ fn run_install(rel: &Release) -> Result<(), String> {
             download(&rel.asset_url, &new, &want)?;
             set_progress("installing", 0, 0);
             make_executable(&new)?;
-            std::fs::rename(&new, &rel.target).map_err(|e| format!("could not replace the AppImage: {e}"))?;
+            std::fs::rename(&new, &rel.target).map_err(|e| tr!("could not replace the AppImage: %1", e))?;
             relaunch(&rel.target, &[]);
             Ok(())
         }
@@ -399,7 +399,7 @@ fn run_install(rel: &Release) -> Result<(), String> {
             std::process::Command::new(&setup)
                 .args(["/VERYSILENT", "/SUPPRESSMSGBOXES", "/NORESTART", "/UPDATE=1"])
                 .spawn()
-                .map_err(|e| format!("could not start the installer: {e}"))?;
+                .map_err(|e| tr!("could not start the installer: %1", e))?;
             Ok(())
         }
         Method::WindowsFiles => {
@@ -414,7 +414,7 @@ fn run_install(rel: &Release) -> Result<(), String> {
             set_progress("installing", 0, 0);
             install_mac(&dmg, &rel.target)
         }
-        Method::Page => Err("this kind of install can't update itself".into()),
+        Method::Page => Err(tr!("this kind of install can't update itself")),
     }
 }
 
@@ -456,7 +456,7 @@ fn relaunch(program: &Path, cleanup: &[&Path]) {
 
 /// Unpacks the tar.gz next to the installed folder and swaps the two.
 fn install_tarball(archive: &Path, root: &Path) -> Result<(), String> {
-    let parent = root.parent().ok_or("no folder to install into")?;
+    let parent = root.parent().ok_or_else(|| tr!("no folder to install into"))?;
     let stage = parent.join(format!(".easyboard-update-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&stage);
     std::fs::create_dir_all(&stage).map_err(|e| e.to_string())?;
@@ -467,24 +467,24 @@ fn install_tarball(archive: &Path, root: &Path) -> Result<(), String> {
     let out = std::process::Command::new("tar").arg("-xzf").arg(archive).arg("-C").arg(&stage).output();
     match out {
         Ok(o) if o.status.success() => {}
-        Ok(o) => return fail(format!("could not unpack the update: {}", String::from_utf8_lossy(&o.stderr).trim())),
-        Err(e) => return fail(format!("could not run tar: {e}")),
+        Ok(o) => return fail(tr!("could not unpack the update: %1", String::from_utf8_lossy(&o.stderr).trim())),
+        Err(e) => return fail(tr!("could not run tar: %1", e)),
     }
     let new = std::fs::read_dir(&stage)
         .map_err(|e| e.to_string())?
         .flatten()
         .map(|e| e.path())
         .find(|p| p.join("bin/easyboard").is_file());
-    let Some(new) = new else { return fail("the update has an unexpected layout".into()) };
+    let Some(new) = new else { return fail(tr!("the update has an unexpected layout")) };
     let old = parent.join(format!(
         "{}.old-{}",
         root.file_name().and_then(|n| n.to_str()).unwrap_or("easyboard"),
         std::process::id()
     ));
-    std::fs::rename(root, &old).map_err(|e| format!("could not replace {}: {e}", root.display()))?;
+    std::fs::rename(root, &old).map_err(|e| tr!("could not replace %1: %2", root.display(), e))?;
     if let Err(e) = std::fs::rename(&new, root) {
         let _ = std::fs::rename(&old, root);
-        return fail(format!("could not put the update in place: {e}"));
+        return fail(tr!("could not put the update in place: %1", e));
     }
     relaunch(&root.join("bin/easyboard"), &[&old, &stage]);
     Ok(())
@@ -555,20 +555,20 @@ fn windows_update_script(pid: u32, new: &Path, app: &Path) -> String {
 fn install_windows_files(zip: &Path, app: &Path) -> Result<(), String> {
     let stage = app.join(format!(".easyboard-update-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&stage);
-    std::fs::create_dir_all(&stage).map_err(|e| format!("could not make a folder for the update: {e}"))?;
+    std::fs::create_dir_all(&stage).map_err(|e| tr!("could not make a folder for the update: %1", e))?;
     let fail = |e: String| {
         let _ = std::fs::remove_dir_all(&stage);
         Err(e)
     };
     if let Err(e) = unzip_to(zip, &stage) {
-        return fail(format!("could not unpack the update: {e}"));
+        return fail(tr!("could not unpack the update: %1", e));
     }
     if !stage.join("easyboard.exe").is_file() {
-        return fail("the update has an unexpected layout".into());
+        return fail(tr!("the update has an unexpected layout"));
     }
     let script = std::env::temp_dir().join("easyboard-update.cmd");
     if let Err(e) = std::fs::write(&script, windows_update_script(std::process::id(), &stage, app)) {
-        return fail(format!("could not write the update script: {e}"));
+        return fail(tr!("could not write the update script: %1", e));
     }
     #[cfg(windows)]
     {
@@ -580,20 +580,20 @@ fn install_windows_files(zip: &Path, app: &Path) -> Result<(), String> {
             .spawn();
         match started {
             Ok(_) => Ok(()),
-            Err(e) => fail(format!("could not start the update script: {e}")),
+            Err(e) => fail(tr!("could not start the update script: %1", e)),
         }
     }
     #[cfg(not(windows))]
     {
         let _ = &script;
-        fail("this kind of update only exists on Windows".into())
+        fail(tr!("this kind of update only exists on Windows"))
     }
 }
 
 /// Copies the new app out of the .dmg next to the old one; a helper swaps them once this process has quit.
 fn install_mac(dmg: &Path, app: &Path) -> Result<(), String> {
     let run = |cmd: &str, args: &[&std::ffi::OsStr]| -> Result<(), String> {
-        let o = std::process::Command::new(cmd).args(args).output().map_err(|e| format!("could not run {cmd}: {e}"))?;
+        let o = std::process::Command::new(cmd).args(args).output().map_err(|e| tr!("could not run %1: %2", cmd, e))?;
         if o.status.success() { Ok(()) } else { Err(format!("{cmd}: {}", String::from_utf8_lossy(&o.stderr).trim())) }
     };
     let mount = std::env::temp_dir().join("easyboard-update-mount");
@@ -622,7 +622,7 @@ fn install_mac(dmg: &Path, app: &Path) -> Result<(), String> {
         .stdout(std::process::Stdio::null())
         .stderr(std::process::Stdio::null())
         .spawn()
-        .map_err(|e| format!("could not start the update helper: {e}"))?;
+        .map_err(|e| tr!("could not start the update helper: %1", e))?;
     Ok(())
 }
 

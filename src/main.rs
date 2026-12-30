@@ -3,17 +3,19 @@
 // MSVC ignores cxx-qt's "-l..." link argument and warns about it; harmless.
 #![allow(linker_messages)]
 
+#[macro_use]
+mod i18n;
 mod audio;
 mod autostart;
 mod cli;
 mod config;
 mod core;
+mod fonts;
 mod decode;
 mod editor;
 mod fileassoc;
 mod fx;
 mod hotkeys;
-mod i18n;
 mod migrate;
 mod ipc;
 mod library;

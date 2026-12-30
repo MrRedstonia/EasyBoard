@@ -8,6 +8,31 @@ Item {
     property var backend
     property var inputList: []
     property var outputList: []
+    // the language menu: the system's setting first, then each language by its own name, with its flag
+    property var languageList: []
+    FontMetrics { id: labelFm; font.pixelSize: 15 }
+    readonly property int labelWidth: {
+        var t = [qsTr("Personal volume"), Qt.platform.os === "linux" ? qsTr("EasyBoard Sink volume") : qsTr("Soundboard volume"),
+                 root.needsVirtual ? qsTr("Microphone volume") : qsTr("EasyBoard Mic volume"), qsTr("Stop all sounds"), qsTr("Loop all sounds"),
+                 qsTr("Mute Personal volume"), Qt.platform.os === "linux" ? qsTr("Mute EasyBoard Sink") : qsTr("Mute Soundboard volume"),
+                 root.needsVirtual ? qsTr("Mute Microphone volume") : qsTr("Mute EasyBoard Mic")]
+        var w = 180
+        for (var i = 0; i < t.length; i++) w = Math.max(w, Math.ceil(labelFm.advanceWidth(t[i])) + 16)
+        return Math.min(w, 200)
+    }
+    FontMetrics { id: langFm; font: languageBox.entryFont }
+    readonly property real languageWidth: {
+        var w = 0
+        for (var i = 0; i < languageList.length; i++) w = Math.max(w, langFm.advanceWidth(languageList[i].name))
+        return Math.ceil(w)
+    }
+    function buildLanguages() {
+        var auto = backend.flagUrl("auto")
+        var list = [{ code: "", name: qsTr("System"), flag: auto, buttonFlag: auto }]
+        var all = JSON.parse(backend.languages())
+        for (var i = 0; i < all.length; i++) { var f = backend.flagUrl(all[i].code); list.push({ code: all[i].code, name: all[i].name, flag: f, buttonFlag: f }) }
+        return list
+    }
     // the system's default first ("@default"), then the devices, and "No input" (empty id) last
     function defaultLabel(name) { return name !== "" ? qsTr("System Default (%1)").arg(name) : qsTr("System Default") }
     function withDefaults(raw, def) {
@@ -51,17 +76,20 @@ Item {
     property bool checking: false
     property string updateText: ""
 
-    function showUpdate(raw) {
+    // `automatic`: the result of the check made at startup, where "up to date" is not worth saying
+    function showUpdate(raw, automatic) {
         if (!raw) return
         var r = JSON.parse(raw)
         // (a newer version has no text here: the check opens the update window)
         if (r.state === "available")
             updateText = ""
-        else if (r.state === "uptodate")
-            updateText = r.message ? r.message : qsTr("You're up to date (version %1).").arg(r.current)
-        else
+        else if (r.state === "uptodate") {
+            updateText = automatic ? "" : r.message ? r.message : qsTr("You're up to date (version %1).").arg(r.current)
+            upToDateTimer.restart()
+        } else
             updateText = r.message
     }
+    Timer { id: upToDateTimer; interval: 3000; onTriggered: root.updateText = "" }
     Timer {
         interval: 300; repeat: true; running: root.checking
         onTriggered: {
@@ -147,6 +175,7 @@ Item {
         minimizedBox.checked = s.startMinimized
         trayBox.checked = s.closeToTray
         updBox.checked = s.checkUpdates
+        refreshLanguages()
         followBox.checked = s.themeFollow
         trayFollowBox.checked = s.trayFollow
         trayThemeBox.currentIndex = s.trayDark ? 0 : 1
@@ -160,7 +189,7 @@ Item {
         wpBlur.value = s.wallpaperBlur
         wpOpacity.value = s.wallpaperOpacity
         wpBright.value = s.wallpaperBrightness
-        showUpdate(backend.updateResult())
+        showUpdate(backend.updateResult(), true)
         loading = false
     }
 
@@ -255,6 +284,14 @@ Item {
         backend.setBehavior(launchBox.checked, minimizedBox.checked, trayBox.checked)
     }
 
+    function refreshLanguages() {
+        languageList = buildLanguages()
+        languageBox.currentIndex = -1
+        for (var k = 0; k < languageList.length; k++)
+            if (languageList[k].code === backend.languageSetting()) languageBox.currentIndex = k
+    }
+    // "System" is made again in the new language
+    Connections { target: root.Window.window; function onLanguageChanged() { root.refreshLanguages() } }
     Component.onCompleted: refresh()
 
     EbWheel { anchors.fill: parent; flick: scroll }
@@ -288,7 +325,7 @@ Item {
 
             RowLayout {
                 Layout.fillWidth: true
-                EbLabel { text: qsTr("Personal volume"); Layout.preferredWidth: 180; font.pixelSize: 15 }
+                EbLabel { text: qsTr("Personal volume"); Layout.preferredWidth: root.labelWidth; wrapMode: Text.Wrap; font.pixelSize: 15 }
                 EbSlider { id: localSlider; Layout.fillWidth: true; stepSize: 0.01; snapMode: Slider.SnapAlways; enabled: !root.muted[0]; from: 0; to: 1.5; value: 1; onMoved: root.apply() }
                 MuteButton { which: 0 }
                 EbLabel { text: Math.round(localSlider.value * 100) + "%"; color: Math.round(localSlider.value * 100) > 100 ? "#e5484d" : palette.windowText; opacity: root.muted[0] ? 0.4 : 1; Layout.preferredWidth: 40; horizontalAlignment: Text.AlignRight }
@@ -297,7 +334,7 @@ Item {
                 Layout.fillWidth: true
                 EbLabel { 
                     text: Qt.platform.os === "linux" ? qsTr("EasyBoard Sink volume") : qsTr("Soundboard volume")
-                    Layout.preferredWidth: 180; font.pixelSize: 15
+                    Layout.preferredWidth: root.labelWidth; wrapMode: Text.Wrap; font.pixelSize: 15
                 }
                 EbSlider { id: virtualSlider; Layout.fillWidth: true; stepSize: 0.01; snapMode: Slider.SnapAlways; enabled: !root.muted[1]; from: 0; to: 1.5; value: 1; onMoved: root.apply() }
                 MuteButton { which: 1 }
@@ -306,7 +343,7 @@ Item {
             RowLayout {
                 Layout.fillWidth: true
                 visible: root.hasInput
-                EbLabel { text: root.needsVirtual ? qsTr("Microphone volume") : qsTr("EasyBoard Mic volume"); Layout.preferredWidth: 180; font.pixelSize: 15 }
+                EbLabel { text: root.needsVirtual ? qsTr("Microphone volume") : qsTr("EasyBoard Mic volume"); Layout.preferredWidth: root.labelWidth; wrapMode: Text.Wrap; font.pixelSize: 15 }
                 EbSlider {
                     id: micSlider
                     Layout.fillWidth: true
@@ -399,27 +436,27 @@ Item {
             EbLabel { text: qsTr("Hotkeys"); font.pixelSize: 20; font.weight: Font.DemiBold; Layout.topMargin: 16 }
             RowLayout {
                 Layout.fillWidth: true
-                EbLabel { text: qsTr("Stop all sounds"); Layout.preferredWidth: 180; font.pixelSize: 15 }
+                EbLabel { text: qsTr("Stop all sounds"); Layout.preferredWidth: root.labelWidth; wrapMode: Text.Wrap; font.pixelSize: 15 }
                 EbHotkey { id: stopHk; Layout.fillWidth: true; onEdited: root.applyHotkeys() }
             }
             RowLayout {
                 Layout.fillWidth: true
-                EbLabel { text: qsTr("Loop all sounds"); Layout.preferredWidth: 180; font.pixelSize: 15 }
+                EbLabel { text: qsTr("Loop all sounds"); Layout.preferredWidth: root.labelWidth; wrapMode: Text.Wrap; font.pixelSize: 15 }
                 EbHotkey { id: loopHk; Layout.fillWidth: true; onEdited: root.applyHotkeys() }
             }
             RowLayout {
                 Layout.fillWidth: true
-                EbLabel { text: qsTr("Mute Personal volume"); Layout.preferredWidth: 180; font.pixelSize: 15 }
+                EbLabel { text: qsTr("Mute Personal volume"); Layout.preferredWidth: root.labelWidth; wrapMode: Text.Wrap; font.pixelSize: 15 }
                 EbHotkey { id: mutePersonalHk; Layout.fillWidth: true; onEdited: root.applyHotkeys() }
             }
             RowLayout {
                 Layout.fillWidth: true
-                EbLabel { text: Qt.platform.os === "linux" ? qsTr("Mute EasyBoard Sink") : qsTr("Mute Soundboard volume"); Layout.preferredWidth: 180; font.pixelSize: 15 }
+                EbLabel { text: Qt.platform.os === "linux" ? qsTr("Mute EasyBoard Sink") : qsTr("Mute Soundboard volume"); Layout.preferredWidth: root.labelWidth; wrapMode: Text.Wrap; font.pixelSize: 15 }
                 EbHotkey { id: muteSinkHk; Layout.fillWidth: true; onEdited: root.applyHotkeys() }
             }
             RowLayout {
                 Layout.fillWidth: true
-                EbLabel { text: root.needsVirtual ? qsTr("Mute Microphone volume") : qsTr("Mute EasyBoard Mic"); Layout.preferredWidth: 180; font.pixelSize: 15 }
+                EbLabel { text: root.needsVirtual ? qsTr("Mute Microphone volume") : qsTr("Mute EasyBoard Mic"); Layout.preferredWidth: root.labelWidth; wrapMode: Text.Wrap; font.pixelSize: 15 }
                 EbHotkey { id: muteMicHk; Layout.fillWidth: true; onEdited: root.applyHotkeys() }
             }
 
@@ -627,7 +664,7 @@ Item {
                 EbButton {
                     text: root.checking ? qsTr("Checking…") : qsTr("Check for updates")
                     enabled: !root.checking
-                    onClicked: { root.updateText = ""; root.checking = true; root.backend.startUpdateCheck() }
+                    onClicked: { upToDateTimer.stop(); root.updateText = ""; root.checking = true; root.backend.startUpdateCheck() }
                 }
                 EbLabel { 
                     Layout.fillWidth: true
@@ -636,6 +673,25 @@ Item {
                     linkColor: palette.highlight
                     text: root.updateText
                     onLinkActivated: function (l) { Qt.openUrlExternally(l) }
+                }
+            }
+
+            // -------- language
+            EbLabel { text: qsTr("Language"); font.pixelSize: 20; font.weight: Font.DemiBold; Layout.topMargin: 16 }
+            EbCombo {
+                id: languageBox
+                // as wide as its longest entry: flag, name and the arrow
+                textPadding: 10
+                arrowMargin: 10
+                Layout.preferredWidth: root.languageWidth + 72
+                model: root.languageList
+                textRole: "name"
+                iconRole: "flag"
+                buttonIconRole: "buttonFlag"
+                onActivated: {
+                    if (root.loading || !root.backend) return
+                    root.backend.setLanguage(root.languageList[currentIndex].code)
+                    if (Window.window) Window.window.language = root.backend.language()
                 }
             }
 

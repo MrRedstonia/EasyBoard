@@ -77,7 +77,7 @@ impl Core {
     pub fn editor_apply_fx(&self, p: fx::Params, sel: Option<fx::SelFx>) -> String {
         self.mixer.stop("_preview");
         let Some(sel) = sel else {
-            return json!({ "error": "Select a part of the audio first." }).to_string();
+            return json!({ "error": tr!("Select a part of the audio first.") }).to_string();
         };
         let mut s = self.editor.lock();
         match s.apply_fx((p.start, p.end), sel) {
@@ -89,7 +89,7 @@ impl Core {
     /// Plays the edited version through the mixer (id "_preview"), starting `offset` (0..1) into it. Returns
     /// Ok(true) when a long clip is being rendered on a worker thread (`editor_preview_poll` says when it plays).
     pub fn editor_preview(self: &Arc<Self>, p: fx::Params, sel: Option<fx::SelFx>, offset: f64, looping: bool, whole: bool) -> Result<bool, String> {
-        let data = self.editor.lock().data().ok_or("There is nothing to play.")?;
+        let data = self.editor.lock().data().ok_or_else(|| tr!("There is nothing to play."))?;
         self.mixer.stop("_preview");
         self.preview_job.cancel();
         if data.frames() as f64 / data.rate.max(1) as f64 >= SYNC_SECONDS {
@@ -134,7 +134,7 @@ impl Core {
     pub fn editor_record_start(&self) -> Result<(), String> {
         let mut r = self.recorder.lock();
         if r.is_some() {
-            return Err("Already recording.".into());
+            return Err(tr!("Already recording."));
         }
         self.mixer.stop("_preview");
         let dev = self.cfg.lock().mic_name().to_string();
@@ -154,7 +154,7 @@ impl Core {
     /// is empty). Returns the new editor state or {"error": ...}.
     pub fn editor_record_stop(&self, at: f64, start: f64, end: f64) -> String {
         let Some(rec) = self.recorder.lock().take() else {
-            return json!({ "error": "Not recording." }).to_string();
+            return json!({ "error": tr!("Not recording.") }).to_string();
         };
         match rec.finish() {
             Ok(audio) => {
@@ -196,14 +196,14 @@ impl Core {
     pub fn editor_save(&self, p: fx::Params, sel: Option<fx::SelFx>, dest: &str, format: &str) -> Result<String, String> {
         let (data, path, video) = {
             let s = self.editor.lock();
-            (s.data().ok_or("There is nothing to save.")?, s.path.clone(), s.is_video())
+            (s.data().ok_or_else(|| tr!("There is nothing to save."))?, s.path.clone(), s.is_video())
         };
         let path = path.as_str();
         if video && dest.trim().is_empty() {
-            return Err("A video can't be replaced. Use \"Save as Copy\".".into());
+            return Err(tr!("A video can't be replaced. Use \"Save as Copy\"."));
         }
         if path.is_empty() && dest.trim().is_empty() {
-            return Err("This audio has no file yet. Use \"Save as Copy\".".into());
+            return Err(tr!("This audio has no file yet. Use \"Save as Copy\"."));
         }
         let src = Path::new(path);
         let out = fx::render(&data, &p, sel, false)?;
@@ -225,17 +225,17 @@ impl Core {
                 } else {
                     let t = src.with_extension("wav");
                     if t.exists() {
-                        return Err(format!("{} already exists; use \"Save as Copy\" instead", t.display()));
+                        return Err(tr!("%1 already exists; use \"Save as Copy\" instead", t.display()));
                     }
                     t
                 }
             } else {
                 if !writable(&want) {
-                    return Err(format!("Saving as .{want} needs ffmpeg, which was not found."));
+                    return Err(tr!("Saving as .%1 needs ffmpeg, which was not found.", want));
                 }
                 let t = src.with_extension(&want);
                 if t.exists() {
-                    return Err(format!("{} already exists; use \"Save as Copy\" instead", t.display()));
+                    return Err(tr!("%1 already exists; use \"Save as Copy\" instead", t.display()));
                 }
                 t
             }

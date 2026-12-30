@@ -158,6 +158,7 @@ static void applyHostTo(SandboxWindow *w, const QVariantMap &h) {
     w->soundPlaying = h.value(QStringLiteral("soundPlaying"), false).toBool();
     w->soundLevel = h.value(QStringLiteral("soundLevel"), 0).toReal();
     w->playing = h.value(QStringLiteral("playing")).toList();
+    w->language = h.value(QStringLiteral("language"), QStringLiteral("en")).toString();
     emit w->changed();
 }
 

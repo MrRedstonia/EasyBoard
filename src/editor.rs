@@ -116,11 +116,11 @@ impl Session {
     /// Bakes the selection's own effects into the buffer (the track-wide effects stay pending).
     /// Returns the new crop (start, end).
     pub fn apply_fx(&mut self, crop: (f64, f64), sel: fx::SelFx) -> Result<(f64, f64), String> {
-        let cur = self.buf.clone().filter(|d| d.frames() > 0).ok_or("There is nothing to edit.")?;
+        let cur = self.buf.clone().filter(|d| d.frames() > 0).ok_or_else(|| tr!("There is nothing to edit."))?;
         let n = cur.frames() as f64;
         let (a, b, sp) = sel;
         let (ra, rb) = (a.max(crop.0), b.min(crop.1));
-        let (out, delta) = fx::bake_region(&cur, &sp, ra, rb).ok_or("Nothing to apply the effect to.")?;
+        let (out, delta) = fx::bake_region(&cur, &sp, ra, rb).ok_or_else(|| tr!("Nothing to apply the effect to."))?;
         self.push_undo(crop.0, crop.1);
         let new_n = out.frames().max(1) as f64;
         self.buf = Some(Arc::new(out));
@@ -138,7 +138,7 @@ impl Session {
         match op {
             "copy" | "cut" | "delete" => {
                 if fb <= fa || n == 0 {
-                    return Err("Select a part of the audio first.".into());
+                    return Err(tr!("Select a part of the audio first."));
                 }
                 let cur = self.buf.clone().unwrap();
                 if op != "delete" {
@@ -162,7 +162,7 @@ impl Session {
                 if ne - ns < 0.001 { Ok((0.0, 1.0)) } else { Ok((ns, ne)) }
             }
             "paste" => {
-                let clip = self.clip.clone().ok_or("The clipboard is empty. Copy a part of the audio first.")?;
+                let clip = self.clip.clone().ok_or_else(|| tr!("The clipboard is empty. Copy a part of the audio first."))?;
                 Ok(self.insert_audio(&clip, a, start, end))
             }
             "silence" => {
@@ -170,18 +170,18 @@ impl Session {
                 let secs = (arg / 1000.0).clamp(0.0, MAX_PAUSE_SECONDS);
                 let frames = (secs * rate as f64) as usize;
                 if frames == 0 {
-                    return Err("Enter a pause length in milliseconds.".into());
+                    return Err(tr!("Enter a pause length in milliseconds."));
                 }
                 Ok(self.insert_audio(&fx::silence(rate, frames), a, start, end))
             }
             "undo" => {
-                let snap = self.undo.pop().ok_or("Nothing to undo.")?;
+                let snap = self.undo.pop().ok_or_else(|| tr!("Nothing to undo."))?;
                 self.redo.push(Snap { buf: self.buf.clone(), start, end });
                 self.buf = snap.buf;
                 Ok((snap.start, snap.end))
             }
             "redo" => {
-                let snap = self.redo.pop().ok_or("Nothing to redo.")?;
+                let snap = self.redo.pop().ok_or_else(|| tr!("Nothing to redo."))?;
                 self.undo.push(Snap { buf: self.buf.clone(), start, end });
                 self.buf = snap.buf;
                 Ok((snap.start, snap.end))

@@ -94,8 +94,8 @@ fn resolve(pid: &str, binary: &str, app_name: &str, icon_name: &str, flatpak_id:
         .into_iter()
         .find(|s| !s.is_empty() && !is_generic(s))
         .or(if binary.is_empty() { None } else { Some(binary) })
-        .unwrap_or("Unknown app")
-        .to_string();
+        .map(str::to_string)
+        .unwrap_or_else(|| tr!("Unknown app"));
     let icon = if !icon_name.is_empty() {
         format!("theme:{icon_name}")
     } else if !binary.is_empty() && !is_generic(binary) {
@@ -286,7 +286,7 @@ impl Capture {
             .stderr(Stdio::null())
             .stdin(Stdio::null())
             .spawn()
-            .map_err(|e| format!("could not run parec ({e}). Install pulseaudio-utils / libpulse."))?;
+            .map_err(|e| tr!("could not run parec (%1). Install pulseaudio-utils / libpulse.", e))?;
         let mut out = child.stdout.take().ok_or("no parec output")?;
         let alive = Arc::new(AtomicBool::new(true));
         let a = alive.clone();

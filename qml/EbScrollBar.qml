@@ -15,7 +15,8 @@ ScrollBar {
     readonly property color themed: Window.window && Window.window.themeColor ? Window.window.themeColor("scrollbar", "transparent") : "transparent"
     readonly property bool custom: themed.a > 0
     // thin while it is just showing where you are; it widens when you hover it or scroll
-    readonly property bool lively: bar.pressed || bar.hovered || bar.active
+    property bool expandOnScroll: true      // false: it widens only while the mouse is on it
+    readonly property bool lively: bar.pressed || bar.hovered || (expandOnScroll && bar.active)
     contentItem: Item {
         implicitWidth: 6
         implicitHeight: 6
