@@ -8,6 +8,7 @@ mod i18n;
 mod audio;
 mod autostart;
 mod cli;
+mod crash;
 mod config;
 mod core;
 mod fonts;
@@ -79,7 +80,7 @@ fn attach_console() {
 fn main() {
     #[cfg(windows)]
     attach_console();
-    env_logger::Builder::from_env(env_logger::Env::default().default_filter_or("warn")).init();
+    crash::init_logging();
     let cli = cli::Cli::parse();
     if let Some(opts) = &cli.list {
         let mut full = false;
@@ -157,6 +158,7 @@ fn main() {
         std::process::exit(1);
     }
 
+    crash::install();
     // The app comes first, before anything is loaded: the first start after an update may have to show a window
     // while the files are moved (migrate.rs).
     let early = config::Config::load();
@@ -218,6 +220,7 @@ fn main() {
     }
 
     let core = core::core();
+    crash::READY.store(true, Ordering::SeqCst);
     core.start_mute_watcher();
     if let Err(e) = ipc::serve(core.clone()) {
         eprintln!("could not start IPC server: {e}");

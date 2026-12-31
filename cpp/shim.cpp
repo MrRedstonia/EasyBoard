@@ -13,6 +13,9 @@
 #include <QQmlEngine>
 #include <QQmlContext>
 #include <QTranslator>
+#include <QThread>
+#include <thread>
+#include <QProcess>
 #include <QJsonDocument>
 #include <QJsonObject>
 #include <QHash>
@@ -100,6 +103,40 @@ public:
     }
 };
 
+extern "C" void easyboard_heartbeat();
+extern "C" void easyboard_log_line(const char *line);
+extern "C" void easyboard_crash_test_panic();
+
+// Qt's own warnings (QML errors ...) go into the crash report's log too
+static QtMessageHandler g_previousMessageHandler = nullptr;
+static void messageHandler(QtMsgType type, const QMessageLogContext &context, const QString &msg) {
+    if (type != QtDebugMsg)
+        easyboard_log_line(("[Qt] " + msg).toUtf8().constData());
+    if (g_previousMessageHandler)
+        g_previousMessageHandler(type, context, msg);
+}
+
+// (for EASYBOARD_CRASH_TEST=overflow)
+static int __attribute__((noinline)) recurse(volatile int n) {
+    volatile char pad[512];
+    pad[0] = char(n);
+    return n < 0 ? 0 : recurse(n + 1) + pad[0];
+}
+
+// (for EASYBOARD_CRASH_TEST=procs) the main thread starts 2000 processes at once and waits for all of them
+static void spawnMany() {
+    QList<QProcess *> all;
+    for (int i = 0; i < 2000; ++i) {
+        auto *p = new QProcess;
+        p->start("sleep", {"2"});
+        all << p;
+    }
+    for (auto *p : all) {
+        p->waitForFinished(-1);
+        delete p;
+    }
+}
+
 extern "C" void easyboard_create_app() {
     static bool made = false;    // the window that shows a migration needs the app before the rest of the start
     if (made)
@@ -140,6 +177,27 @@ extern "C" void easyboard_create_app() {
     QQuickWindow::setDefaultAlphaBuffer(true);
     QQuickStyle::setStyle(QStringLiteral("Fusion"));
     g_app->installEventFilter(new FocusFilter(g_app));
+    g_previousMessageHandler = qInstallMessageHandler(messageHandler);
+    // The window tells the crash watchdog it is alive twice a second (src/crash.rs).
+    auto *beat = new QTimer(g_app);
+    beat->setInterval(500);
+    QObject::connect(beat, &QTimer::timeout, [] { easyboard_heartbeat(); });
+    beat->start();
+    easyboard_heartbeat();
+    // EASYBOARD_CRASH_TEST=hang|segv|abort|panic|thread-segv|overflow|spin|procs: makes the main thread fail 4 seconds from now, to try the crash reports
+    const QByteArray test = qgetenv("EASYBOARD_CRASH_TEST");
+    if (!test.isEmpty()) {
+        QTimer::singleShot(4000, g_app, [test] {
+            if (test == "hang") QThread::sleep(60);
+            else if (test == "segv") *static_cast<volatile int *>(nullptr) = 1;
+            else if (test == "abort") std::abort();
+            else if (test == "panic") easyboard_crash_test_panic();
+            else if (test == "thread-segv") std::thread([] { *static_cast<volatile int *>(nullptr) = 1; }).detach();
+            else if (test == "overflow") recurse(1);
+            else if (test == "spin") for (volatile unsigned long i = 0; i < ~0UL; i = i + 1) {}
+            else if (test == "procs") spawnMany();
+        });
+    }
 }
 
 // First local file on the clipboard (e.g. copied in a file manager): UTF-8 path, 0 if there is none.

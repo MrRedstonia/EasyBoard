@@ -2,7 +2,7 @@
 """Keeps lang/*.json in step with the texts in translations/easyboard.ts (see update-translations.sh)."""
 import glob, json, os, re, xml.etree.ElementTree as ET
 
-SECTIONS = {'AppRoutingPage': 'routing', 'BoardPage': 'soundboard', 'EbAudioPicker': 'audio_picker', 'EbField': 'common',
+SECTIONS = {'AppRoutingPage': 'routing', 'CrashReport': 'crash', 'BoardPage': 'soundboard', 'EbAudioPicker': 'audio_picker', 'EbField': 'common',
             'EbHotkey': 'hotkey', 'EditorPanel': 'sound_dialog', 'LibraryPage': 'library', 'Main': 'app', 'Migration': 'migration',
             'ReleaseNotesPopup': 'release_notes', 'Rust': 'msg', 'SettingsPage': 'settings', 'SetupWizard': 'setup',
             'StudioPage': 'editor', 'ThemesPage': 'themes', 'TrayMenu': 'tray', 'UpdateDialog': 'update'}

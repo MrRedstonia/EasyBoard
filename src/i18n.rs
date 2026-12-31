@@ -198,6 +198,19 @@ pub fn lang_dir() -> std::path::PathBuf {
     crate::config::data_dir().join("lang")
 }
 
+/// A picture people put in the `flags` folder for a language, named like its file in `lang` (`de_DE.svg`, `pirate.png`; `auto` is
+/// the globe): it replaces the built-in flag, and gives a language of their own one.
+pub fn flag_file(dir: &std::path::Path, code: &str) -> Option<std::path::PathBuf> {
+    if code.is_empty() || !code.chars().all(|c| c.is_ascii_alphanumeric() || c == '_' || c == '-') {
+        return None;
+    }
+    ["svg", "png", "jpg", "jpeg"].iter().map(|ext| dir.join(format!("{code}.{ext}"))).find(|p| p.is_file())
+}
+
+pub fn flags_dir() -> std::path::PathBuf {
+    crate::config::data_dir().join("flags")
+}
+
 /// A language file ({"id": "text"}) as {"English text": "text"}, which is what the translator looks up (None: nothing
 /// usable in it). A text that is the English one is left out; `user` files get a note about what is wrong with them.
 fn by_source(json: &str, code: &str, user: bool) -> Option<String> {
@@ -257,6 +270,23 @@ fn sync_folder(dir: &std::path::Path) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_flag_is_found_by_the_name_of_the_language_file() {
+        let d = std::env::temp_dir().join(format!("easyboard-flags-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&d);
+        std::fs::create_dir_all(&d).unwrap();
+        for f in ["pirate.png", "de_DE.svg", "de_DE.png", "notes.txt", "x.svg"] {
+            std::fs::write(d.join(f), "x").unwrap();
+        }
+        assert_eq!(flag_file(&d, "pirate"), Some(d.join("pirate.png")));
+        assert_eq!(flag_file(&d, "de_DE"), Some(d.join("de_DE.svg")), "svg before png");
+        assert_eq!(flag_file(&d, "notes"), None);
+        assert_eq!(flag_file(&d, "fr_FR"), None);
+        assert_eq!(flag_file(&d, "../x"), None);
+        assert_eq!(flag_file(&d, ""), None);
+        let _ = std::fs::remove_dir_all(&d);
+    }
 
     #[test]
     fn the_codes_are_unique_and_english_comes_first() {

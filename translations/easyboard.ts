@@ -228,6 +228,45 @@
     </message>
 </context>
 <context>
+    <name>CrashReport</name>
+    <message>
+        <source>Crash Report</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>EasyBoard stopped responding last time</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>EasyBoard crashed last time</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>A report was saved on this computer. Nothing was sent anywhere.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Report on %1</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Open Crash Reports</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Copied</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Copy</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Close</source>
+        <translation type="unfinished"></translation>
+    </message>
+</context>
+<context>
     <name>EbAudioPicker</name>
     <message>
         <source>Select File</source>

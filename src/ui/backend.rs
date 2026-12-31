@@ -612,6 +612,19 @@ pub mod qobject {
         #[qinvokable]
         #[cxx_name = "openThemesFolder"]
         fn open_themes_folder(self: &Backend);
+        /// A crash report that was not shown yet: its kind ("crash", "hang", "panic"; "" = none) and its text.
+        #[qinvokable]
+        #[cxx_name = "crashKind"]
+        fn crash_kind(self: &Backend) -> QString;
+        #[qinvokable]
+        #[cxx_name = "crashReport"]
+        fn crash_report(self: &Backend) -> QString;
+        #[qinvokable]
+        #[cxx_name = "dismissCrashReport"]
+        fn dismiss_crash_report(self: &Backend);
+        #[qinvokable]
+        #[cxx_name = "openCrashReports"]
+        fn open_crash_reports(self: &Backend);
         /// Puts the theme's colors into Qt's application palette ("role=#color;..."; "" = normal).
         #[qinvokable]
         #[cxx_name = "applyThemePalette"]
@@ -937,6 +950,26 @@ impl qobject::Backend {
 
     fn open_themes_folder(&self) {
         let dir = crate::themes::themes_dir();
+        let _ = fs::create_dir_all(&dir);
+        if let Ok(c) = std::ffi::CString::new(dir.to_string_lossy().as_bytes()) {
+            unsafe { easyboard_open_folder(c.as_ptr()) };
+        }
+    }
+
+    fn crash_kind(&self) -> QString {
+        QString::from(&crate::crash::pending().map(|(kind, _)| kind).unwrap_or_default())
+    }
+
+    fn crash_report(&self) -> QString {
+        QString::from(&crate::crash::pending().map(|(_, text)| text).unwrap_or_default())
+    }
+
+    fn dismiss_crash_report(&self) {
+        crate::crash::dismiss();
+    }
+
+    fn open_crash_reports(&self) {
+        let dir = crate::crash::dir();
         let _ = fs::create_dir_all(&dir);
         if let Ok(c) = std::ffi::CString::new(dir.to_string_lossy().as_bytes()) {
             unsafe { easyboard_open_folder(c.as_ptr()) };
@@ -1683,6 +1716,9 @@ impl qobject::Backend {
 
     fn flag_url(&self, code: &QString) -> QString {
         let code = s(code);
+        if let Some(file) = crate::i18n::flag_file(&crate::i18n::flags_dir(), &code) {
+            return QString::from(&format!("file://{}", to_url_path(&file.to_string_lossy())));
+        }
         match FLAGS.iter().find(|(c, _)| *c == code) {
             Some((c, svg)) => QString::from(&cache_icon(&format!("flag_{c}.svg"), svg.as_bytes())),
             // a language people added has no flag: the globe

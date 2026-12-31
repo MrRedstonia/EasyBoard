@@ -43,6 +43,15 @@ fn main() {
 
     compile_translations();
 
+    // the commit the program is made from, for crash reports
+    println!("cargo:rerun-if-changed=.git/HEAD");
+    if let Ok(o) = std::process::Command::new("git").args(["rev-parse", "--short", "HEAD"]).output() {
+        let hash = String::from_utf8_lossy(&o.stdout).trim().to_string();
+        if o.status.success() && !hash.is_empty() {
+            println!("cargo:rustc-env=EASYBOARD_BUILD={hash}");
+        }
+    }
+
     CxxQtBuilder::new()
         .qt_module("Quick")
         .qt_module("QuickControls2")
@@ -94,6 +103,7 @@ fn main() {
                 "qml/EbPopupBackground.qml",
                 "qml/ReleaseNotesPopup.qml",
                 "qml/UpdateDialog.qml",
+                "qml/CrashReport.qml",
                 "qml/EbPlainWindow.qml",
             ],
             qrc_files: &["qml/rounded.frag.qsb"],

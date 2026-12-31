@@ -26,7 +26,7 @@ ApplicationWindow {
         onTriggered: {
             var w = backend.screenshotShow()
             if (w === "add") { win.page = "board"; editor.openNew() }
-            else if (w === "hide") win.hide()
+            else if (w === "hide" || w === "crash") win.hide()
             else if (w === "notes") { win.page = "settings"; notesShot.start() }
             else if (w === "sort") { win.page = "board"; board.openSortMenu() }
             else if (w === "edit" && win.sounds.length > 0) { win.page = "board"; editor.openEdit({ id: win.sounds[1].id, path: win.sounds[1].path, image: win.sounds[1].image, hotkey: win.sounds[1].hotkey, color: win.sounds[1].color, name: win.sounds[1].name, volume: win.sounds[1].volume, "loop": win.sounds[1]["loop"] }) }
@@ -366,6 +366,19 @@ ApplicationWindow {
     }
     // The update window is its own window (no parent), so it also shows while EasyBoard only sits in the tray.
     // Settings > Updates opens the same one (also for a version that was skipped).
+    // the last run crashed or froze: its report (src/crash.rs)
+    Component { id: crashWindow; CrashReport {} }
+    property var crashWin: null
+    Timer {
+        interval: 700
+        running: true
+        onTriggered: {
+            var kind = backend.crashKind()
+            if (kind === "") return
+            crashWin = crashWindow.createObject(null)
+            crashWin.open(kind, backend.crashReport(), win.visible && win.visibility !== Window.Minimized ? win : null)
+        }
+    }
     Component { id: updateWindow; UpdateDialog {} }
     property var updateWin: null
     function showUpdateDialog(r) {

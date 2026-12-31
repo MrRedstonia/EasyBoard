@@ -73,8 +73,24 @@ Put a new file in the `lang` folder. Its name can be anything made of letters, n
 - `"_name"` is the name in the menu. Without it, the menu shows the file's name.
 - Start from a copy of `en_US.json` (to translate everything), or write only the lines you want. Texts you leave out stay English.
 - A file named like a built-in language with another region, for example `de_AT.json`, starts from that language (German) instead of English, and only needs the words that differ.
-- It has no flag: the menu shows a globe.
+- It has no flag until you add one (see [Flags](#flags)): the menu shows a globe.
 - A file that is not valid JSON is skipped.
+
+### Flags
+
+Put pictures in a `flags` folder next to the `lang` folder (create it if it is not there) to change the flags in the language menu. A picture is named like the language file it belongs to:
+
+| File | What it does |
+|---|---|
+| `flags/de_DE.svg` | Replaces the German flag |
+| `flags/pirate.png` | Gives your `pirate.json` language a flag |
+| `flags/auto.svg` | Replaces the globe (System, and languages without a flag) |
+
+- `.svg`, `.png` and `.jpg` work. If there are several for one language, the order is `.svg`, `.png`, `.jpg`.
+- **Proportions: 3:2** (wider than tall), like the built-in flags, which are 210 × 140. A picture with other proportions is squeezed to 3:2.
+- The flag is shown at 24 × 16 pixels. A PNG or JPG should be at least 96 × 64, for example 210 × 140, so it stays sharp on high resolution screens.
+- The built-in flags have rounded corners (a radius of about 5% of the width). EasyBoard does not round a picture for you: use an SVG or a PNG with transparent corners, or the flag has square corners.
+- Delete the picture to get the built-in flag back. The picture is read when EasyBoard starts.
 
 Scripts that are not Latin, Cyrillic, Chinese, Japanese or Korean are drawn with a font of your system. Right-to-left languages (Arabic, Hebrew) are shown, but the layout is not mirrored.
 
