@@ -20,6 +20,8 @@ ComboBox {
     property real popupWidth: 0         // a menu wider than the drop-down itself (it ends at the drop-down's right edge)
     property string iconRole: ""        // a picture (a flag) in front of each entry: the role of its URL in the model's objects
     property string buttonIconRole: iconRole   // the same for the button itself, when it should differ
+    property bool iconOnly: false       // the button shows only the picture (the menu still shows the names)
+    property bool showArrow: true       // false: no arrow (with iconOnly the picture sits in the middle of the button)
     function buttonIconAt(i) { var m = model; return buttonIconRole !== "" && m && m[i] ? m[i][buttonIconRole] : "" }
     function iconAt(i) { var m = model; return iconRole !== "" && m && m[i] ? m[i][iconRole] : "" }
     readonly property font entryFont: shown.font     // the font the entries are drawn in (to measure them)
@@ -28,7 +30,7 @@ ComboBox {
     readonly property bool scrollMenu: count * 38 > 228      // more rows than the menu shows (six)
     function choose(i) { currentIndex = i; activated(i); popup.close() }
     function showRow(i) {
-        var top = i * 38, view = popup.contentItem
+        var top = i * 38, view = list
         if (top < view.contentY) view.contentY = top
         else if (top + 38 > view.contentY + view.height) view.contentY = top + 38 - view.height
         view.contentY = Math.max(0, Math.min(view.contentY, view.contentHeight - view.height))
@@ -70,6 +72,7 @@ ComboBox {
     // a drawn triangle, so it is centered exactly (a text glyph sits off-center in its line box)
     indicator: Canvas {
         id: arrow
+        visible: control.showArrow
         readonly property color ink: control.ink(0.6)
         width: Math.round(control.arrowSize * 0.75)
         height: Math.round(control.arrowSize * 0.42)
@@ -98,7 +101,7 @@ ComboBox {
         Image {
             id: shownIcon
             visible: control.currentIndex >= 0 && String(control.buttonIconAt(control.currentIndex)) !== ""
-            x: control.textPadding
+            x: control.iconOnly && !control.showArrow ? Math.round((control.width - width) / 2) : control.textPadding
             anchors.verticalCenter: parent.verticalCenter
             width: 24; height: 16
             sourceSize: Qt.size(96, 64)
@@ -111,7 +114,7 @@ ComboBox {
             anchors.fill: parent
             leftPadding: control.textPadding + (shownIcon.visible ? 32 : 0)
             rightPadding: Math.round(control.arrowSize * 0.75) + control.arrowMargin + 6      // room for the arrow
-            text: control.displayText
+            text: control.iconOnly ? "" : control.displayText
             font: control.font
             color: control.currentIndex < 0 ? control.ink(0.45) : palette.windowText
             opacity: control.enabled ? 1 : 0.4
@@ -146,57 +149,70 @@ ComboBox {
         rightPadding: control.scrollMenu ? 0 : 4        // the scroll bar sits against the menu's edge
         // The rows are drawn here and not by the ComboBox's own list: that list scrolls to whatever row is
         // under the mouse, which made half-hidden rows jump while hovering them.
-        contentItem: Flickable {
-            id: list
-            clip: true
-            implicitHeight: rows.height
-            contentHeight: rows.height
-            boundsBehavior: Flickable.StopAtBounds
-            // the same scroll bar as the Colors menu, so it is clear the list goes on
-            ScrollBar.vertical: EbScrollBar { expandOnScroll: false; rightPadding: 1; topPadding: 6; bottomPadding: 6 }
-            Column {
-                id: rows
-                // with a scroll bar the rows leave room for it, and sit a little in from the left to look centered
-                width: list.width - (control.scrollMenu ? 8 : 0)
-                Repeater {
-                    model: control.popup.visible ? control.count : 0
-                    delegate: Item {
-                        id: row
-                        required property int index
-                        readonly property bool lit: control.hoverRow === index
-                        width: rows.width
-                        height: 38
-                        // the row under the mouse: the theme's selection color (<colors selection>), or the same gray as the Colors and Sort menus
-                        Rectangle {
-                            anchors.fill: parent
-                            radius: Window.window && Window.window.controlRadius ? Window.window.controlRadius(height, 8) : 8
-                            color: row.lit ? (Window.window && Window.window.themeColor ? Window.window.themeColor("selection", control.ink(0.10)) : control.ink(0.10)) : "transparent"
-                        }
-                        Image {
-                            visible: String(source) !== ""
-                            x: 6
-                            anchors.verticalCenter: parent.verticalCenter
-                            width: 24; height: 16
-                            sourceSize: Qt.size(96, 64)     // the picture brings its own rounded corners
-                            mipmap: true
-                            source: control.iconAt(row.index)
-                        }
-                        EbText {
-                            anchors.fill: parent
-                            text: control.textAt(row.index)
-                            font: control.font
-                            color: row.lit && Window.window && Window.window.themed && Window.window.theme.colors.selection ? palette.highlightedText : palette.windowText
-                            elide: Text.ElideRight
-                            verticalAlignment: Text.AlignVCenter
-                            leftPadding: control.iconRole !== "" ? 40 : 6
-                        }
-                        MouseArea {
-                            anchors.fill: parent
-                            hoverEnabled: true
-                            onEntered: control.hoverRow = row.index
-                            onClicked: control.choose(row.index)
+        contentItem: Item {
+            implicitHeight: list.implicitHeight
+            Flickable {
+                id: list
+                anchors.fill: parent
+                clip: true
+                implicitHeight: rows.height
+                contentHeight: rows.height
+                boundsBehavior: Flickable.StopAtBounds
+                // the same scroll bar as the Colors menu, so it is clear the list goes on
+                ScrollBar.vertical: EbScrollBar { expandOnScroll: false; rightPadding: 1; topPadding: 6; bottomPadding: 6 }
+                Column {
+                    id: rows
+                    // with a scroll bar the rows leave room for it, and sit a little in from the left to look centered
+                    width: list.width - (control.scrollMenu ? 8 : 0)
+                    Repeater {
+                        model: control.popup.visible ? control.count : 0
+                        delegate: Item {
+                            id: row
+                            required property int index
+                            readonly property bool lit: control.hoverRow === index
+                            width: rows.width
+                            height: 38
+                            // the row under the mouse: the theme's selection color (<colors selection>), or the same gray as the Colors and Sort menus
+                            Rectangle {
+                                anchors.fill: parent
+                                radius: Window.window && Window.window.controlRadius ? Window.window.controlRadius(height, 8) : 8
+                                color: row.lit ? (Window.window && Window.window.themeColor ? Window.window.themeColor("selection", control.ink(0.10)) : control.ink(0.10)) : "transparent"
+                            }
+                            Image {
+                                visible: String(source) !== ""
+                                x: 6
+                                anchors.verticalCenter: parent.verticalCenter
+                                width: 24; height: 16
+                                sourceSize: Qt.size(96, 64)     // the picture brings its own rounded corners
+                                mipmap: true
+                                source: control.iconAt(row.index)
+                            }
+                            EbText {
+                                anchors.fill: parent
+                                text: control.textAt(row.index)
+                                font: control.font
+                                color: row.lit && Window.window && Window.window.themed && Window.window.theme.colors.selection ? palette.highlightedText : palette.windowText
+                                elide: Text.ElideRight
+                                verticalAlignment: Text.AlignVCenter
+                                leftPadding: control.iconRole !== "" ? 40 : 6
+                            }
                         }
                     }
+                }
+            }
+            // The clicks are taken here, above the list and not inside it: a list that is still gliding after a wheel turn takes the next
+            // click inside it to stop itself, so a row needed two clicks. (The scroll bar's strip is left to the list.)
+            MouseArea {
+                id: rowsMouse
+                anchors.fill: parent
+                anchors.rightMargin: control.scrollMenu ? 12 : 0
+                hoverEnabled: true
+                function rowAt(y) { return Math.max(0, Math.min(control.count - 1, Math.floor((y + list.contentY) / 38))) }
+                onPositionChanged: function (m) { control.hoverRow = rowAt(m.y) }
+                onClicked: function (m) { control.choose(rowAt(m.y)) }
+                Connections {
+                    target: list
+                    function onContentYChanged() { if (rowsMouse.containsMouse) control.hoverRow = rowsMouse.rowAt(rowsMouse.mouseY) }
                 }
             }
         }

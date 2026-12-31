@@ -209,7 +209,7 @@ ApplicationWindow {
     readonly property real animSpeed: themed ? theme.animSpeed : 1
     function dur(ms) { return animSpeed <= 0 ? 0 : ms / animSpeed }
     // theme elements only run while the window can be seen (not in the tray or minimized)
-    // the language in use ("en", "pt_BR", ...): themes can read it to show their own texts in it
+    // the language in use ("en_US", "pt_BR", ...): themes can read it to show their own texts in it
     property string language: backend ? backend.language() : "en"
     readonly property bool animate: visible && visibility !== Window.Minimized
     // a theme from outside runs its code in the sandbox (see ThemeSlot.qml and SandboxPart)
@@ -1085,7 +1085,7 @@ ApplicationWindow {
         return n
     }
     readonly property real sidebarWidth: themed && !newLayout ? theme.sidebar.width : 50
-    readonly property real sidebarExpandedWidth: themed && !newLayout ? theme.sidebar.expandedWidth : 166
+    readonly property real sidebarExpandedWidth: themed && !newLayout ? theme.sidebar.expandedWidth : 205
     // The sidebar floats a little away from the window's edges, with rounded corners (not in a theme).
     // the new look uses one spacing everywhere: window edge, between panels, around the filter row, the box and the buttons
     readonly property real pad: 16
@@ -2034,17 +2034,24 @@ ApplicationWindow {
             readonly property real typed: face.button.label.length * reveal
             readonly property int whole: Math.min(face.button.label.length, Math.floor(typed))
             textFormat: Text.RichText
+            // A long name wraps to a second row. The whole name is always laid out (the letters that are not typed yet are
+            // see-through), so the words don't jump between the rows while it types itself out.
+            wrapMode: Text.WordWrap
+            // (decided from the name's width at the normal size, not from the rows drawn, so the size can't flip back and forth)
+            readonly property bool twoRows: fullName.width > width
+            TextMetrics { id: fullName; font: win.sidebarFont; text: face.button.label }
+            lineHeight: twoRows ? 0.92 : 1
             text: {
-                var head = face.button.label.substring(0, whole)
-                if (whole >= face.button.label.length) return head
-                var a = Math.round((typed - whole) * 255)
-                var hex = ("0" + a.toString(16)).slice(-2)
+                var label = face.button.label
                 var c = String(face.ink).replace("#", "")
                 if (c.length === 8) c = c.substring(2)
-                return head + '<font color="#' + hex + c + '">' + face.button.label.charAt(whole) + '</font>'
+                if (whole >= label.length) return label
+                var a = Math.round((typed - whole) * 255)
+                var hex = ("0" + a.toString(16)).slice(-2)
+                return label.substring(0, whole) + '<font color="#' + hex + c + '">' + label.charAt(whole) + '</font><font color="#00' + c + '">' + label.substring(whole + 1) + '</font>'
             }
             elide: Text.ElideNone
-            font: win.sidebarFont
+            font: twoRows ? Qt.font({ family: win.sidebarFont.family, pixelSize: win.sidebarFont.pixelSize - 1, weight: win.sidebarFont.weight }) : win.sidebarFont
             color: face.ink
         }
     }

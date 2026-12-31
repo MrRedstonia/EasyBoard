@@ -88,7 +88,7 @@ EbPlainWindow {
         if (oi < 0) { chosenOut = ""; oi = 0 }
         outputBox.currentIndex = oi
     }
-    Component.onCompleted: poll()
+    Component.onCompleted: { poll(); showLanguages() }
     // plugged in or removed while this is open
     Timer { interval: 1000; repeat: true; running: win.visible; onTriggered: win.poll() }
 
@@ -126,6 +126,51 @@ EbPlainWindow {
         anchors.left: parent.left
         anchors.right: parent.right
         height: 40
+    }
+
+    // the language: only the flag on the button, the names in the menu
+    property var languageList: []
+    FontMetrics { id: langFm; font: languageBox.entryFont }
+    readonly property real languageWidth: {
+        var w = 0
+        for (var i = 0; i < languageList.length; i++) w = Math.max(w, langFm.advanceWidth(languageList[i].name))
+        return Math.ceil(w)
+    }
+    function buildLanguages() {
+        var auto = backend.flagUrl("auto")
+        var list = [{ code: "", name: qsTr("System"), flag: auto }]
+        var all = JSON.parse(backend.languages())
+        for (var i = 0; i < all.length; i++) list.push({ code: all[i].code, name: all[i].name, flag: backend.flagUrl(all[i].code) })
+        return list
+    }
+    function showLanguages() {
+        languageList = buildLanguages()
+        languageBox.currentIndex = -1
+        for (var k = 0; k < languageList.length; k++)
+            if (languageList[k].code === backend.languageSetting()) languageBox.currentIndex = k
+    }
+    EbCombo {
+        id: languageBox
+        z: 10
+        x: win.width - width - 12
+        y: titleBar.height + 8
+        width: 40
+        height: 40
+        showArrow: false
+        iconOnly: true
+        ToolTip.visible: hovered && !popup.visible
+        ToolTip.delay: 600
+        ToolTip.text: qsTr("Language")
+        popupWidth: win.languageWidth + 72      // as wide as the one in Settings: its longest entry, the flag and the room around
+        model: win.languageList
+        textRole: "name"
+        iconRole: "flag"
+        onActivated: {
+            backend.setLanguage(win.languageList[currentIndex].code)
+            if (win.mainWindow) win.mainWindow.language = backend.language()
+            // ("System" is written again in the new language)
+            Qt.callLater(win.showLanguages)
+        }
     }
 
     // back one step

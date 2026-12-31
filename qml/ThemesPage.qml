@@ -311,7 +311,14 @@ Item {
 
         ColumnLayout {
             id: col
-            readonly property bool scrollable: scroll.contentHeight > scroll.height + 0.5
+            // Room for the scroll bar is kept once the content overflows, and given back only when it is clearly shorter than the
+            // window: the narrower column wraps text differently, and a few pixels of that would otherwise flip this back and forth
+            property bool scrollable: false
+            function updateScrollable() {
+                if (!scrollable && scroll.contentHeight > scroll.height + 0.5) scrollable = true
+                else if (scrollable && scroll.contentHeight < scroll.height - 40) scrollable = false
+            }
+            Connections { target: scroll; function onContentHeightChanged() { col.updateScrollable() } function onHeightChanged() { col.updateScrollable() } }
             x: (Window.window ? Window.window.pageLeft : 32)
             width: scroll.width - (Window.window ? Window.window.pageLeft + Window.window.pageRight : 64) - (scrollable ? 12 : 0)
             spacing: 14

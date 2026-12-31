@@ -128,22 +128,22 @@ fn refresh_devices_later() {
 /// The flag pictures of the language menu, by language code ("auto" is the picture of the system's setting).
 static FLAGS: &[(&str, &str)] = &[
     ("auto", include_str!("../../assets/flags/auto.svg")),
-    ("en", include_str!("../../assets/flags/en.svg")),
-    ("bg", include_str!("../../assets/flags/bg.svg")),
-    ("da", include_str!("../../assets/flags/da.svg")),
-    ("de", include_str!("../../assets/flags/de.svg")),
-    ("es", include_str!("../../assets/flags/es.svg")),
-    ("fr", include_str!("../../assets/flags/fr.svg")),
-    ("it", include_str!("../../assets/flags/it.svg")),
-    ("ja", include_str!("../../assets/flags/ja.svg")),
-    ("ko", include_str!("../../assets/flags/ko.svg")),
-    ("nl", include_str!("../../assets/flags/nl.svg")),
-    ("pl", include_str!("../../assets/flags/pl.svg")),
+    ("en_US", include_str!("../../assets/flags/en_US.svg")),
+    ("bg_BG", include_str!("../../assets/flags/bg_BG.svg")),
+    ("da_DK", include_str!("../../assets/flags/da_DK.svg")),
+    ("de_DE", include_str!("../../assets/flags/de_DE.svg")),
+    ("es_ES", include_str!("../../assets/flags/es_ES.svg")),
+    ("fr_FR", include_str!("../../assets/flags/fr_FR.svg")),
+    ("it_IT", include_str!("../../assets/flags/it_IT.svg")),
+    ("ja_JP", include_str!("../../assets/flags/ja_JP.svg")),
+    ("ko_KR", include_str!("../../assets/flags/ko_KR.svg")),
+    ("nl_NL", include_str!("../../assets/flags/nl_NL.svg")),
+    ("pl_PL", include_str!("../../assets/flags/pl_PL.svg")),
     ("pt_BR", include_str!("../../assets/flags/pt_BR.svg")),
-    ("ru", include_str!("../../assets/flags/ru.svg")),
-    ("sv", include_str!("../../assets/flags/sv.svg")),
-    ("tr", include_str!("../../assets/flags/tr.svg")),
-    ("uk", include_str!("../../assets/flags/uk.svg")),
+    ("ru_RU", include_str!("../../assets/flags/ru_RU.svg")),
+    ("sv_SE", include_str!("../../assets/flags/sv_SE.svg")),
+    ("tr_TR", include_str!("../../assets/flags/tr_TR.svg")),
+    ("uk_UA", include_str!("../../assets/flags/uk_UA.svg")),
     ("zh_CN", include_str!("../../assets/flags/zh_CN.svg")),
 ];
 
@@ -483,7 +483,7 @@ pub mod qobject {
         #[qinvokable]
         #[cxx_name = "languageSetting"]
         fn language_setting(self: &Backend) -> QString;
-        /// The code of the language in use ("en", "pt_BR", ...).
+        /// The code of the language in use ("en_US", "pt_BR", ...).
         #[qinvokable]
         #[cxx_name = "language"]
         fn language(self: &Backend) -> QString;
@@ -1672,12 +1672,12 @@ impl qobject::Backend {
     }
 
     fn language_setting(&self) -> QString {
-        QString::from(&core().cfg.lock().language)
+        QString::from(&crate::i18n::canonical(&core().cfg.lock().language))
     }
 
     /// Every language of the menu: its code and its own name.
     fn languages(&self) -> QString {
-        let list: Vec<_> = crate::i18n::LANGUAGES.iter().map(|(code, name)| serde_json::json!({ "code": code, "name": name })).collect();
+        let list: Vec<_> = crate::i18n::all().iter().map(|(code, name)| serde_json::json!({ "code": code, "name": name })).collect();
         QString::from(&serde_json::Value::Array(list).to_string())
     }
 
@@ -1685,6 +1685,8 @@ impl qobject::Backend {
         let code = s(code);
         match FLAGS.iter().find(|(c, _)| *c == code) {
             Some((c, svg)) => QString::from(&cache_icon(&format!("flag_{c}.svg"), svg.as_bytes())),
+            // a language people added has no flag: the globe
+            None if !code.is_empty() => self.flag_url(&QString::from("auto")),
             None => QString::from(""),
         }
     }

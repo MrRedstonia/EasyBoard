@@ -119,29 +119,31 @@ Item {
         interval: 1500
         repeat: true
         running: root.visible   // keeps checking while the page stays open
-        onTriggered: {
-            if (inputBox.popup.visible || outputBox.popup.visible || virtualBox.popup.visible) return   // don't pull the list from under an open menu
-            var raw = backend.inputs()
-            var rawOut = backend.outputs()
-            var defRaw = backend.defaultDevices()
-            var key = raw + rawOut + defRaw
-            if (key === root.lastInputsRaw) return
-            root.lastInputsRaw = key
-            var def = JSON.parse(defRaw)
-            var cur = inputBox.currentIndex >= 0 ? root.inputList[inputBox.currentIndex].id : ""
-            var curO = outputBox.currentIndex >= 0 ? root.outputList[outputBox.currentIndex].id : ""
-            var curV = virtualBox.currentIndex >= 0 ? root.virtualList[virtualBox.currentIndex] : ""
-            root.loading = true
-            root.inputList = root.withDefaults(raw, def)
-            root.outputList = root.outputsWithDefault(rawOut, def)
-            root.virtualList = JSON.parse(backend.virtualCandidates())
-            inputBox.currentIndex = -1
-            for (var i = 0; i < root.inputList.length; i++) if (root.inputList[i].id === cur) inputBox.currentIndex = i
-            outputBox.currentIndex = -1
-            for (var j = 0; j < root.outputList.length; j++) if (root.outputList[j].id === curO) outputBox.currentIndex = j
-            virtualBox.currentIndex = root.virtualList.indexOf(curV)
-            root.loading = false
-        }
+        onTriggered: root.refreshDevices()
+    }
+    // the drop-downs of the devices, made again when the devices changed (or the language: "System Default" and "No input")
+    function refreshDevices() {
+        if (inputBox.popup.visible || outputBox.popup.visible || virtualBox.popup.visible) return   // don't pull the list from under an open menu
+        var raw = backend.inputs()
+        var rawOut = backend.outputs()
+        var defRaw = backend.defaultDevices()
+        var key = raw + rawOut + defRaw
+        if (key === lastInputsRaw) return
+        lastInputsRaw = key
+        var def = JSON.parse(defRaw)
+        var cur = inputBox.currentIndex >= 0 ? inputList[inputBox.currentIndex].id : ""
+        var curO = outputBox.currentIndex >= 0 ? outputList[outputBox.currentIndex].id : ""
+        var curV = virtualBox.currentIndex >= 0 ? virtualList[virtualBox.currentIndex] : ""
+        loading = true
+        inputList = withDefaults(raw, def)
+        outputList = outputsWithDefault(rawOut, def)
+        virtualList = JSON.parse(backend.virtualCandidates())
+        inputBox.currentIndex = -1
+        for (var i = 0; i < inputList.length; i++) if (inputList[i].id === cur) inputBox.currentIndex = i
+        outputBox.currentIndex = -1
+        for (var j = 0; j < outputList.length; j++) if (outputList[j].id === curO) outputBox.currentIndex = j
+        virtualBox.currentIndex = virtualList.indexOf(curV)
+        loading = false
     }
     function refresh() {
         if (!backend) return
@@ -291,7 +293,7 @@ Item {
             if (languageList[k].code === backend.languageSetting()) languageBox.currentIndex = k
     }
     // "System" is made again in the new language
-    Connections { target: root.Window.window; function onLanguageChanged() { root.refreshLanguages() } }
+    Connections { target: root.Window.window; function onLanguageChanged() { root.refreshLanguages(); root.lastInputsRaw = ""; root.refreshDevices() } }
     Component.onCompleted: refresh()
 
     EbWheel { anchors.fill: parent; flick: scroll }

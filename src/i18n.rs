@@ -1,12 +1,13 @@
-//! The program's languages: the compiled translations (translations/*.ts, see tools/update-translations.sh) are
-//! built into the program, and one of them is installed as Qt's translator.
+//! The program's languages: lang/<locale>.json ("id": "text", see lang/en_US.json for the ids) is built into the program
+//! and installed as Qt's translator, and a file of the same name in the user's lang folder goes over it.
 
-use std::ffi::{c_char, c_uchar};
+use std::collections::BTreeMap;
+use std::ffi::c_char;
 
 include!(concat!(env!("OUT_DIR"), "/translations.rs"));
 
 extern "C" {
-    fn easyboard_set_translation(qm: *const c_uchar, len: usize);
+    fn easyboard_set_translation(builtin_json: *const c_char, user_json: *const c_char);
     fn easyboard_system_locale(buf: *mut c_char, cap: i32) -> i32;
     fn easyboard_translate(source: *const c_char, buf: *mut c_char, cap: i32) -> i32;
 }
@@ -55,42 +56,97 @@ pub fn translate(source: &str, args: &[&dyn std::fmt::Display]) -> String {
 
 /// Every language the program can have, by code and its own name; English is the language of the source texts.
 pub const LANGUAGES: &[(&str, &str)] = &[
-    ("en", "English"),
-    ("bg", "Български"),
-    ("da", "Dansk"),
-    ("de", "Deutsch"),
-    ("es", "Español"),
-    ("fr", "Français"),
-    ("it", "Italiano"),
-    ("ja", "日本語"),
-    ("ko", "한국어"),
-    ("nl", "Nederlands"),
-    ("pl", "Polski"),
+    ("en_US", "English"),
+    ("bg_BG", "Български"),
+    ("da_DK", "Dansk"),
+    ("de_DE", "Deutsch"),
+    ("es_ES", "Español"),
+    ("fr_FR", "Français"),
+    ("it_IT", "Italiano"),
+    ("ja_JP", "日本語"),
+    ("ko_KR", "한국어"),
+    ("nl_NL", "Nederlands"),
+    ("pl_PL", "Polski"),
     ("pt_BR", "Português (Brasil)"),
-    ("ru", "Русский"),
-    ("sv", "Svenska"),
-    ("tr", "Türkçe"),
-    ("uk", "Українська"),
+    ("ru_RU", "Русский"),
+    ("sv_SE", "Svenska"),
+    ("tr_TR", "Türkçe"),
+    ("uk_UA", "Українська"),
     ("zh_CN", "简体中文"),
 ];
 
-static CURRENT: std::sync::Mutex<&'static str> = std::sync::Mutex::new("en");
+static CURRENT: std::sync::Mutex<&'static str> = std::sync::Mutex::new("en_US");
 
 /// The code of the language in use (what `resolve` picked last time `apply` ran).
 pub fn current() -> &'static str {
     *CURRENT.lock().unwrap()
 }
 
-/// A translation with fewer bytes than this has no finished texts yet.
-const EMPTY_QM: usize = 100;
-
-fn catalog(code: &str) -> Option<&'static [u8]> {
-    CATALOGS.iter().find(|(c, _)| *c == code).map(|(_, qm)| *qm).filter(|qm| qm.len() > EMPTY_QM)
+/// A text of the program by id ("colors.red" -> "Red"): lang/en_US.json. The ids are what the language files use, so
+/// they stay the same when a text is reworded.
+fn ids() -> &'static BTreeMap<String, String> {
+    static IDS: std::sync::OnceLock<BTreeMap<String, String>> = std::sync::OnceLock::new();
+    IDS.get_or_init(|| serde_json::from_str(include_str!("../lang/en_US.json")).unwrap_or_default())
 }
 
-/// The languages that can be chosen now: English and every one with finished texts, as (code, own name).
+/// A language with fewer texts than this has no finished translation yet.
+const MIN_TEXTS: usize = 10;
+
+fn catalog(code: &str) -> Option<&'static str> {
+    CATALOGS.iter().find(|(c, _)| *c == code).map(|(_, json)| *json).filter(|json| json.matches("\": \"").count() >= MIN_TEXTS)
+}
+
+/// The languages that can be chosen now: English, every one with finished texts, and the ones people added to the
+/// languages folder, as (code, own name).
 pub fn available() -> Vec<(&'static str, &'static str)> {
-    LANGUAGES.iter().copied().filter(|(c, _)| *c == "en" || catalog(c).is_some()).collect()
+    LANGUAGES.iter().copied().filter(|(c, _)| *c == "en_US" || catalog(c).is_some()).chain(custom_languages()).collect()
+}
+
+/// The language files in `dir` that are not built-in ones, as (code, name), by name. The code is the file's name; the
+/// name is its `"_name"` line (else the code). A file that cannot be read, or has an odd name, is not a language.
+fn scan_custom(dir: &std::path::Path) -> Vec<(String, String)> {
+    let mut found = Vec::new();
+    for entry in std::fs::read_dir(dir).into_iter().flatten().flatten() {
+        let path = entry.path();
+        let Some(code) = path.file_stem().and_then(|s| s.to_str()).filter(|_| path.extension().is_some_and(|e| e == "json")) else { continue };
+        if code.is_empty() || !code.chars().all(|c| c.is_ascii_alphanumeric() || c == '_' || c == '-') || LANGUAGES.iter().any(|(c, _)| *c == code) {
+            continue;
+        }
+        let Some(file) = std::fs::read_to_string(&path).ok().and_then(|t| serde_json::from_str::<serde_json::Map<String, serde_json::Value>>(&t).ok()) else { continue };
+        let name = file.get("_name").and_then(|n| n.as_str()).map(str::trim).filter(|n| !n.is_empty()).unwrap_or(code);
+        found.push((code.to_string(), name.to_string()));
+    }
+    found.sort_by_key(|(c, n)| (n.to_lowercase(), c.clone()));
+    found
+}
+
+/// `scan_custom` of the languages folder, with texts that live as long as the program (there are few of them).
+fn custom_languages() -> Vec<(&'static str, &'static str)> {
+    static KEPT: std::sync::Mutex<Vec<(&'static str, &'static str)>> = std::sync::Mutex::new(Vec::new());
+    let mut kept = KEPT.lock().unwrap();
+    scan_custom(&lang_dir())
+        .into_iter()
+        .map(|(code, name)| match kept.iter().find(|(c, n)| *c == code && *n == name) {
+            Some(k) => *k,
+            None => {
+                let k: (&'static str, &'static str) = (Box::leak(code.into_boxed_str()), Box::leak(name.into_boxed_str()));
+                kept.push(k);
+                k
+            }
+        })
+        .collect()
+}
+
+/// Every language of the menu: the built-in ones, then the ones people added.
+pub fn all() -> Vec<(&'static str, &'static str)> {
+    LANGUAGES.iter().copied().chain(custom_languages()).collect()
+}
+
+/// The built-in texts a language starts from: its own, else those of the built-in language with the same start
+/// ("de_AT" starts from "de_DE": a file for it only needs the words that differ).
+fn base_catalog(code: &str) -> Option<&'static str> {
+    let lang = code.split('_').next().unwrap_or("");
+    catalog(code).or_else(|| LANGUAGES.iter().find(|(c, _)| c.split('_').next() == Some(lang)).and_then(|(c, _)| catalog(c)))
 }
 
 fn system_locale() -> String {
@@ -99,7 +155,8 @@ fn system_locale() -> String {
     String::from_utf8_lossy(&buf[..n.max(0) as usize]).to_string()
 }
 
-/// The language to use for a setting: "" follows the system (the closest available one, else English).
+/// The language to use for a setting: "" follows the system (the closest available one, else English). A short code
+/// ("de") finds the language with that start ("de_DE").
 pub fn resolve(setting: &str) -> &'static str {
     let setting = if setting.is_empty() { system_locale() } else { setting.to_string() };
     let setting = setting.split('.').next().unwrap_or("").replace('-', "_");
@@ -108,7 +165,16 @@ pub fn resolve(setting: &str) -> &'static str {
     ok.iter()
         .find(|(c, _)| *c == setting)
         .or_else(|| ok.iter().find(|(c, _)| c.split('_').next() == Some(lang)))
-        .map_or("en", |(c, _)| *c)
+        .map_or("en_US", |(c, _)| *c)
+}
+
+/// A saved language setting as the menu knows it: "" (system) stays, a short code ("de") becomes its locale ("de_DE").
+pub fn canonical(setting: &str) -> String {
+    if setting.is_empty() {
+        return String::new();
+    }
+    let all = all();
+    all.iter().map(|(c, _)| *c).find(|c| *c == setting).or_else(|| all.iter().map(|(c, _)| *c).find(|c| c.split('_').next() == Some(setting))).unwrap_or(setting).to_string()
 }
 
 /// Makes the program speak the language of `setting` (see `resolve`) and has the open windows re-read their texts.
@@ -116,9 +182,75 @@ pub fn apply(setting: &str) {
     let code = resolve(setting);
     *CURRENT.lock().unwrap() = code;
     crate::fonts::apply(code);
-    match catalog(code) {
-        Some(qm) => unsafe { easyboard_set_translation(qm.as_ptr(), qm.len()) },
-        None => unsafe { easyboard_set_translation(std::ptr::null(), 0) },
+    static SYNCED: std::sync::Once = std::sync::Once::new();
+    SYNCED.call_once(|| sync_folder(&lang_dir()));
+    // the built-in texts, and the user's own (lang/<code>.json in the data folder) over them
+    let builtin = base_catalog(code).and_then(|j| by_source(j, code, false));
+    let user = std::fs::read_to_string(lang_dir().join(format!("{code}.json"))).ok().and_then(|j| by_source(&j, code, true));
+    let c = |j: Option<String>| j.and_then(|j| std::ffi::CString::new(j).ok());
+    let (builtin, user) = (c(builtin), c(user));
+    let ptr = |c: &Option<std::ffi::CString>| c.as_ref().map_or(std::ptr::null(), |c| c.as_ptr());
+    unsafe { easyboard_set_translation(ptr(&builtin), ptr(&user)) };
+}
+
+/// The folder where people put their own translation files.
+pub fn lang_dir() -> std::path::PathBuf {
+    crate::config::data_dir().join("lang")
+}
+
+/// A language file ({"id": "text"}) as {"English text": "text"}, which is what the translator looks up (None: nothing
+/// usable in it). A text that is the English one is left out; `user` files get a note about what is wrong with them.
+fn by_source(json: &str, code: &str, user: bool) -> Option<String> {
+    let file: serde_json::Map<String, serde_json::Value> = match serde_json::from_str(json) {
+        Ok(f) => f,
+        Err(e) => {
+            if user {
+                eprintln!("EasyBoard: cannot read lang/{code}.json: {e}");
+            }
+            return None;
+        }
+    };
+    let mut out = serde_json::Map::new();
+    for (id, text) in file {
+        match (ids().get(&id), text.as_str()) {
+            (Some(source), Some(t)) if !t.is_empty() && t != source => {
+                out.insert(source.clone(), text);
+            }
+            (None, _) if user && !id.starts_with('_') => eprintln!("EasyBoard: lang/{code}.json: unknown id {id}"),
+            _ => {}
+        }
+    }
+    (!out.is_empty()).then(|| serde_json::Value::Object(out).to_string())
+}
+
+/// Puts the built-in languages into the languages folder: a file that is missing is written from the copy built into
+/// the program. A file that is there is the user's: the only thing done to it is adding the lines it does not have yet
+/// (texts new in this version) at the bottom. A file that cannot be read is left alone
+/// (its texts come from the built-in copy anyway).
+fn sync_folder(dir: &std::path::Path) {
+    if std::fs::create_dir_all(dir).is_err() {
+        return;
+    }
+    for (code, json) in CATALOGS {
+        let file = dir.join(format!("{code}.json"));
+        let Ok(current) = std::fs::read_to_string(&file) else {
+            if !file.exists() {
+                let _ = std::fs::write(file, json);
+            }
+            continue;
+        };
+        let (Ok(mine), Ok(built_in)) = (serde_json::from_str::<BTreeMap<String, String>>(&current), serde_json::from_str::<BTreeMap<String, String>>(json)) else { continue };
+        let missing: Vec<_> = built_in.iter().filter(|(id, _)| !mine.contains_key(*id)).collect();
+        let Some(end) = current.rfind('}').filter(|_| !missing.is_empty()) else { continue };
+        let (body, tail) = current.split_at(end);
+        let mut out = body.trim_end().to_string();
+        for (i, (id, text)) in missing.iter().enumerate() {
+            let comma = if i > 0 || !out.ends_with('{') { "," } else { "" };
+            out.push_str(&format!("{comma}\n  {}: {}", serde_json::Value::from(id.as_str()), serde_json::Value::from(text.as_str())));
+        }
+        out.push('\n');
+        out.push_str(tail);
+        let _ = std::fs::write(file, out);
     }
 }
 
@@ -128,7 +260,7 @@ mod tests {
 
     #[test]
     fn the_codes_are_unique_and_english_comes_first() {
-        assert_eq!(LANGUAGES[0].0, "en");
+        assert_eq!(LANGUAGES[0].0, "en_US");
         let mut codes: Vec<_> = LANGUAGES.iter().map(|l| l.0).collect();
         codes.sort();
         codes.dedup();
@@ -136,9 +268,30 @@ mod tests {
     }
 
     #[test]
-    fn every_catalog_belongs_to_a_known_language() {
-        for (code, _) in CATALOGS {
+    fn every_catalog_belongs_to_a_known_language_and_has_every_id() {
+        for (code, json) in CATALOGS {
             assert!(LANGUAGES.iter().any(|(c, _)| c == code), "{code}");
+            let file: BTreeMap<String, String> = serde_json::from_str(json).unwrap_or_else(|e| panic!("{code}: {e}"));
+            assert!(file.keys().eq(ids().keys()), "{code} does not have the ids of en_US.json: run tools/update-translations.sh");
+            assert!(file.values().all(|t| !t.is_empty()), "{code} has an empty text");
+        }
+        for (code, _) in LANGUAGES {
+            assert!(CATALOGS.iter().any(|(c, _)| c == code), "lang/{code}.json is missing");
+        }
+    }
+
+    #[test]
+    fn every_translation_keeps_the_numbers_of_its_text() {
+        let marks = |s: &str| {
+            let mut m: Vec<_> = s.match_indices('%').filter_map(|(i, _)| s[i + 1..].chars().next().filter(char::is_ascii_digit)).collect();
+            m.sort();
+            m
+        };
+        for (code, json) in CATALOGS {
+            let file: BTreeMap<String, String> = serde_json::from_str(json).unwrap();
+            for (id, text) in file {
+                assert_eq!(marks(&text), marks(&ids()[&id]), "{code} {id}");
+            }
         }
     }
 
@@ -174,5 +327,78 @@ mod tests {
                 }
             }
         }
+    }
+
+    #[test]
+    fn every_text_has_an_id() {
+        let template = include_str!("../translations/easyboard.ts");
+        let doc = roxmltree::Document::parse_with_options(template, roxmltree::ParsingOptions { allow_dtd: true, ..Default::default() }).unwrap();
+        let known: std::collections::HashSet<&str> = ids().values().map(|s| s.as_str()).collect();
+        let mut sources = std::collections::BTreeSet::new();
+        for m in doc.descendants().filter(|n| n.has_tag_name("message")) {
+            if let Some(s) = m.children().find(|c| c.has_tag_name("source")).and_then(|n| n.text()) {
+                sources.insert(s);
+                assert!(known.contains(s), "no id for {s:?}: add it to lang/en_US.json (\"area.name\": text)");
+            }
+        }
+        assert_eq!(known.len(), ids().len(), "two ids have the same text");
+        for (id, s) in ids() {
+            assert!(sources.contains(s.as_str()), "{id} is not used any more: remove it from lang/en_US.json");
+        }
+    }
+
+    #[test]
+    fn the_languages_folder_is_filled_and_new_lines_are_added_at_the_bottom() {
+        let dir = std::env::temp_dir().join(format!("easyboard-lang-test-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        sync_folder(&dir);
+        let read = |name: &str| -> BTreeMap<String, String> { serde_json::from_str(&std::fs::read_to_string(dir.join(name)).unwrap()).unwrap() };
+        assert_eq!(read("de_DE.json")["colors.red"], "Rot");
+        assert_eq!(read("de_DE.json").len(), ids().len());
+        assert_eq!(read("en_US.json")["colors.red"], "Red");
+        assert_eq!(std::fs::read_dir(&dir).unwrap().count(), LANGUAGES.len());
+        std::fs::write(dir.join("de_DE.json"), r#"{"colors.red": "Knallrot"}"#).unwrap();
+        std::fs::remove_file(dir.join("fr_FR.json")).unwrap();
+        sync_folder(&dir);
+        assert_eq!(read("fr_FR.json")["colors.red"], "Rouge");
+        // a file with only the user's lines gets the other lines at the bottom, after them, and keeps its own texts
+        let de = std::fs::read_to_string(dir.join("de_DE.json")).unwrap();
+        assert!(de.starts_with("{\"colors.red\": \"Knallrot\"") && de.trim_end().ends_with('}'));
+        assert_eq!(read("de_DE.json")["colors.red"], "Knallrot");
+        assert_eq!(read("de_DE.json")["colors.blue"], "Blau");
+        assert_eq!(read("de_DE.json").len(), ids().len());
+        // an empty file, and one that is not JSON
+        std::fs::write(dir.join("it_IT.json"), "{}").unwrap();
+        std::fs::write(dir.join("es_ES.json"), "{ not json").unwrap();
+        sync_folder(&dir);
+        assert_eq!(read("it_IT.json").len(), ids().len());
+        assert_eq!(std::fs::read_to_string(dir.join("es_ES.json")).unwrap(), "{ not json");
+        let once = std::fs::read_to_string(dir.join("de_DE.json")).unwrap();
+        sync_folder(&dir);
+        assert_eq!(std::fs::read_to_string(dir.join("de_DE.json")).unwrap(), once);
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn languages_added_to_the_folder_are_found() {
+        let dir = std::env::temp_dir().join(format!("easyboard-custom-test-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        let put = |name: &str, text: &str| std::fs::write(dir.join(name), text).unwrap();
+        put("pirate.json", r#"{"_name": "Pirate", "colors.red": "Crimson"}"#);
+        put("de_AT.json", r#"{"_name": "Österreichisch"}"#);
+        put("plain.json", "{}");
+        put("de_DE.json", r#"{"_name": "Hacked"}"#);
+        put("broken.json", "{ nope");
+        put("two words.json", "{}");
+        put("notes.txt", "{}");
+        let found = scan_custom(&dir);
+        let names: Vec<_> = found.iter().map(|(c, n)| format!("{c}={n}")).collect();
+        assert_eq!(names, ["pirate=Pirate", "plain=plain", "de_AT=Österreichisch"]);
+        let _ = std::fs::remove_dir_all(&dir);
+        // "_name" is not a text; a regional file starts from the built-in language
+        assert_eq!(by_source(r#"{"_name": "X", "colors.red": "Crimson"}"#, "x", true).unwrap(), r#"{"Red":"Crimson"}"#);
+        assert_eq!(base_catalog("de_AT"), catalog("de_DE"));
+        assert!(base_catalog("pirate").is_none());
     }
 }

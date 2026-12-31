@@ -13,6 +13,9 @@
 #include <QQmlEngine>
 #include <QQmlContext>
 #include <QTranslator>
+#include <QJsonDocument>
+#include <QJsonObject>
+#include <QHash>
 #include <QLocale>
 #include <QCoreApplication>
 #include <QMouseEvent>
@@ -193,8 +196,6 @@ extern "C" void easyboard_add_font(const unsigned char *data, unsigned long len)
     QFontDatabase::addApplicationFontFromData(QByteArray(reinterpret_cast<const char *>(data), qsizetype(len)));
 }
 
-// Installs the translation in `qm` (the bytes of a compiled .qm file, which must stay valid; none = English) and has
-// the QML engine re-read all its texts.
 // Translates a text of the Rust side (context "Rust") into `buf` (UTF-8, as long as it fits); the source text itself
 // when there is no translation. Returns the length.
 extern "C" int easyboard_translate(const char *source, char *buf, int cap) {
@@ -205,20 +206,49 @@ extern "C" int easyboard_translate(const char *source, char *buf, int cap) {
     return n;
 }
 
-extern "C" void easyboard_set_translation(const unsigned char *qm, size_t len) {
-    static QTranslator *current = nullptr;
-    if (current) {
-        QCoreApplication::removeTranslator(current);
-        delete current;
-        current = nullptr;
+// Texts from JSON ({"English text": "translation"}, made by the Rust side from lang/<locale>.json): every context, and
+// a text that isn't in it is left to the next translator.
+class FileTranslator : public QTranslator {
+public:
+    bool loadJson(const QByteArray &json) {
+        QJsonParseError err;
+        const QJsonDocument doc = QJsonDocument::fromJson(json, &err);
+        if (err.error != QJsonParseError::NoError || !doc.isObject()) return false;
+        const QJsonObject o = doc.object();
+        for (auto it = o.begin(); it != o.end(); ++it)
+            if (it.value().isString() && !it.value().toString().isEmpty())
+                map.insert(it.key().toUtf8(), it.value().toString());
+        return !map.isEmpty();
     }
-    if (qm && len) {
-        current = new QTranslator;
-        if (current->load(qm, int(len)))
-            QCoreApplication::installTranslator(current);
-        else {
-            delete current;
-            current = nullptr;
+    QString translate(const char *, const char *source, const char *, int) const override {
+        return map.value(QByteArray(source));
+    }
+    bool isEmpty() const override { return map.isEmpty(); }
+private:
+    QHash<QByteArray, QString> map;
+};
+
+// Installs the built-in texts of the language and, over them, the user's (JSON, or null = none: English), then has the QML
+// engine re-read all its texts.
+extern "C" void easyboard_set_translation(const char *builtin_json, const char *user_json) {
+    static FileTranslator *installed[2] = {nullptr, nullptr};
+    const char *json[2] = {builtin_json, user_json};
+    for (FileTranslator *&t : installed) {
+        if (t) {
+            QCoreApplication::removeTranslator(t);
+            delete t;
+            t = nullptr;
+        }
+    }
+    // (the user's last: Qt asks the translator installed last first)
+    for (int i = 0; i < 2; i++) {
+        if (!json[i] || !*json[i]) continue;
+        auto *t = new FileTranslator;
+        if (t->loadJson(QByteArray(json[i]))) {
+            QCoreApplication::installTranslator(t);
+            installed[i] = t;
+        } else {
+            delete t;
         }
     }
     for (QWindow *w : QGuiApplication::allWindows()) {

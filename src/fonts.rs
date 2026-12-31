@@ -47,7 +47,7 @@ pub fn apply(code: &str) {
     load(3, CJK_SC);
     fallback("cyrillic", "EasyBoard Noto Sans");
     // the Han characters follow the language in use (Chinese for the others: the language menu needs them too)
-    let han = match code {
+    let han = match code.split('_').next().unwrap_or("") {
         "ja" => "EasyBoard Noto Sans CJK JP",
         "ko" => "EasyBoard Noto Sans CJK KR",
         _ => "EasyBoard Noto Sans CJK SC",

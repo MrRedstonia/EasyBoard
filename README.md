@@ -9,7 +9,8 @@ Play sounds through your microphone in Discord, OBS, games and any other app.</p
 <a href="https://github.com/MrRedstonia/EasyBoard/releases/latest"><b>Download</b></a> ·
 <a href="#installation">Installation</a> ·
 <a href="#screenshots">Screenshots</a> ·
-<a href="THEMES.md">Themes</a>
+<a href="THEMES.md">Themes</a> ·
+<a href="LANGUAGES.md">Languages</a>
 </p>
 
 <img src=".github/readme/homescreen-2.png" width="760" alt="The EasyBoard soundboard">
@@ -24,6 +25,7 @@ Play sounds through your microphone in Discord, OBS, games and any other app.</p
 - **App routing**: send the sound of other apps (music, videos, games) through your microphone.
 - **Themes**: four built-in themes, your own picture as the background, or a theme you make yourself. Only install themes from sources you trust: a theme can contain code (see [THEMES.md](THEMES.md)).
 - **Separate volumes** for what you hear and what others hear.
+- **17 languages**, and you can change any text or add a language of your own (see [LANGUAGES.md](LANGUAGES.md)).
 
 ## Installation
 

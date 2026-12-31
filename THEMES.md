@@ -107,13 +107,14 @@ plain `name`, `description` and `<style name>` (which stay as the fallback, for 
 </theme>
 ```
 
-* `lang` is a language code of EasyBoard's Language setting: `bg`, `da`, `de`, `es`, `fr`, `it`, `ja`, `ko`, `nl`, `pl`,
-  `pt_BR`, `ru`, `sv`, `tr`, `uk` or `zh_CN` (`pt-BR` and capital letters work too). A translation for `pt` is used for
-  any Portuguese; one for `pt_BR` wins for Brazilian Portuguese. English is the plain `name` and `description`.
+* `lang` is a language of EasyBoard's Language setting: `bg`, `da`, `de`, `es`, `fr`, `it`, `ja`, `ko`, `nl`, `pl`,
+  `pt_BR`, `ru`, `sv`, `tr`, `uk` or `zh_CN` (or the full locale: `de_DE`; `pt-BR` and capital letters work too). A
+  translation for `pt` is used for any Portuguese; one for `pt_BR` wins for Brazilian Portuguese. English is the plain
+  `name` and `description`.
 * Every part is optional: a `<translation>` without a `name` keeps the plain name. A `<style>` in it is matched by `id`.
 * Put the `<translation>` elements in `theme.xml` (not in a style's file).
-* Code in your own QML files can read the language in use as `Window.window.language` (the same code, `"en"`, `"de"`,
-  `"pt_BR"`, ...), also inside the sandbox, to show its own texts in that language.
+* Code in your own QML files can read the language in use as `Window.window.language` (the locale, `"en_US"`,
+  `"de_DE"`, `"pt_BR"`, ...), also inside the sandbox, to show its own texts in that language.
 * `easyboard --check-theme` lists the languages a theme is translated into.
 
 ### `<styles>` – theme styles: a light and a dark version (or more)
