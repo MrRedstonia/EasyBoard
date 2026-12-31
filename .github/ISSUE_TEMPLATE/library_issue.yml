@@ -1,0 +1,45 @@
+name: Sound library problem
+description: Searching or downloading in the Sound library doesn't work
+labels: [library]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        The Sound library gets its sounds from [MyInstants](https://www.myinstants.com) through a small caching service.
+        It is limited to a number of requests per hour, so "busy" messages can happen when many people use it.
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened?
+      description: What did you search for or try to download, and what did EasyBoard show? The exact message helps.
+    validations:
+      required: true
+  - type: dropdown
+    id: often
+    attributes:
+      label: How often?
+      options:
+        - Every time
+        - Only for some searches or sounds
+        - Only sometimes, then it works again
+        - It happened once
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: EasyBoard version
+      placeholder: "0.4.0"
+    validations:
+      required: true
+  - type: input
+    id: system
+    attributes:
+      label: Operating system
+      placeholder: "Windows 11 / macOS 15 / Arch Linux, KDE Plasma 6, Wayland"
+  - type: textarea
+    id: logs
+    attributes:
+      label: Output from a terminal (optional)
+      description: Start EasyBoard from a terminal with `easyboard` and paste what it prints.
+      render: shell

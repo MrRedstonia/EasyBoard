@@ -1,0 +1,51 @@
+name: Theme problem or question
+description: A theme looks or behaves wrong, or you need help making one
+labels: [theme]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Making a theme? [THEMES.md](https://github.com/MrRedstonia/EasyBoard/blob/main/THEMES.md) lists everything a theme can do.
+        `easyboard --check-theme <file or folder>` checks a theme for problems.
+  - type: dropdown
+    id: kind
+    attributes:
+      label: What is it about?
+      options:
+        - A built-in theme looks or behaves wrong
+        - A theme I installed looks or behaves wrong
+        - A theme I'm making doesn't work
+        - A theme option I'd like
+        - Something else
+    validations:
+      required: true
+  - type: input
+    id: theme
+    attributes:
+      label: Theme name (and where it is from, if it is not built in)
+    validations:
+      required: true
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened, or what do you need?
+      description: Screenshots help. If a window or the whole app froze, please use **Crash or freeze** instead.
+    validations:
+      required: true
+  - type: textarea
+    id: check
+    attributes:
+      label: Output of `easyboard --check-theme` (optional)
+      render: shell
+  - type: input
+    id: version
+    attributes:
+      label: EasyBoard version
+      placeholder: "0.4.0"
+    validations:
+      required: true
+  - type: input
+    id: system
+    attributes:
+      label: Operating system
+      placeholder: "Windows 11 / macOS 15 / Arch Linux, KDE Plasma 6, Wayland"

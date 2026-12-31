@@ -1,0 +1,63 @@
+name: Translation fix
+description: A text in EasyBoard is wrong, awkward or missing in a language
+labels: [translation]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for helping! You can also fix it yourself and open a pull request: every text is a line in `lang/<language>.json`,
+        see [LANGUAGES.md](https://github.com/MrRedstonia/EasyBoard/blob/main/LANGUAGES.md).
+  - type: dropdown
+    id: language
+    attributes:
+      label: Language
+      options:
+        - Bulgarian (bg_BG)
+        - Chinese, Simplified (zh_CN)
+        - Danish (da_DK)
+        - Dutch (nl_NL)
+        - French (fr_FR)
+        - German (de_DE)
+        - Italian (it_IT)
+        - Japanese (ja_JP)
+        - Korean (ko_KR)
+        - Polish (pl_PL)
+        - Portuguese, Brazil (pt_BR)
+        - Russian (ru_RU)
+        - Spanish (es_ES)
+        - Swedish (sv_SE)
+        - Turkish (tr_TR)
+        - Ukrainian (uk_UA)
+        - English (en_US)
+    validations:
+      required: true
+  - type: input
+    id: where
+    attributes:
+      label: Where is the text?
+      description: The page or window, and the text id if you know it (the part before the colon in `lang/<language>.json`, like `settings.language`).
+      placeholder: "Settings > Language, or settings.language"
+    validations:
+      required: true
+  - type: input
+    id: current
+    attributes:
+      label: The text now
+    validations:
+      required: true
+  - type: input
+    id: better
+    attributes:
+      label: What it should be
+    validations:
+      required: true
+  - type: textarea
+    id: why
+    attributes:
+      label: Why? (optional)
+      description: For example that it is a literal translation, the wrong word for the situation, or does not fit in the space. A screenshot helps.
+  - type: input
+    id: version
+    attributes:
+      label: EasyBoard version
+      placeholder: "0.4.0"

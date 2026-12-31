@@ -1,1 +1,8 @@
 blank_issues_enabled: false
+contact_links:
+  - name: How to make a theme
+    url: https://github.com/MrRedstonia/EasyBoard/blob/main/THEMES.md
+    about: Everything a theme can do, with examples.
+  - name: Adding your own language or flag
+    url: https://github.com/MrRedstonia/EasyBoard/blob/main/LANGUAGES.md
+    about: Translations are JSON files in the lang folder, and you can add your own language without waiting for an update.

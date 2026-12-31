@@ -1,0 +1,51 @@
+name: Crash or freeze
+description: EasyBoard crashed or stopped responding
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        When EasyBoard crashes or stops responding, it saves a report and shows it the next time it starts.
+        Nothing is sent anywhere by itself: you decide whether to share it here.
+  - type: textarea
+    id: crash
+    attributes:
+      label: Crash report
+      description: |
+        In the "Crash Report" window, press **Copy** and paste it here.
+        If you closed it, the reports are in the `crash-reports` folder of EasyBoard's data folder:
+        Linux `~/.local/share/easyboard`, Windows `%LOCALAPPDATA%\EasyBoard`, macOS `~/Library/Application Support/com.MrRedstonia.EasyBoard`.
+        The report has no sound names or pictures, and your home folder is shown as `~`.
+      render: text
+    validations:
+      required: true
+  - type: textarea
+    id: doing
+    attributes:
+      label: What were you doing?
+      description: What was on the screen, and what did you click or play just before it happened? Does it happen every time?
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: EasyBoard version
+      description: Shown in the report, and in Settings > About.
+      placeholder: "0.4.0"
+  - type: dropdown
+    id: theme
+    attributes:
+      label: Did it happen with a theme?
+      description: After a crash in the window, EasyBoard goes back to the default theme by itself.
+      options:
+        - I used the default look
+        - I used a built-in theme
+        - I used a theme I installed
+        - I'm not sure
+  - type: checkboxes
+    id: searched
+    attributes:
+      label: Before sending
+      options:
+        - label: I looked through the open issues and this has not been reported yet.
+          required: true

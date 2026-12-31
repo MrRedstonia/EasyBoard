@@ -4,12 +4,20 @@ labels: [bug]
 body:
   - type: markdown
     attributes:
-      value: Thanks for reporting! The more detail you give, the faster it can be fixed.
+      value: |
+        Thanks for reporting! The more detail you give, the faster it can be fixed.
+        If EasyBoard crashed or stopped responding, use **Crash or freeze** instead, it asks for less.
   - type: textarea
     id: what
     attributes:
       label: What happened?
-      description: What did you do, what did you expect, and what happened instead? Screenshots help.
+      description: What did you do, and what happened? Screenshots and screen recordings help.
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: What did you expect to happen?
     validations:
       required: true
   - type: textarea
@@ -20,29 +28,6 @@ body:
         1. Open ...
         2. Click ...
         3. See the problem
-  - type: input
-    id: version
-    attributes:
-      label: EasyBoard version
-      description: Shown in Settings > About.
-      placeholder: "0.3.1"
-    validations:
-      required: true
-  - type: dropdown
-    id: os
-    attributes:
-      label: Operating system
-      options:
-        - Windows
-        - macOS
-        - Linux
-    validations:
-      required: true
-  - type: input
-    id: details
-    attributes:
-      label: OS version, and for Linux how you installed it
-      placeholder: "Windows 11 23H2 / macOS 15.2 / Arch (AUR), AppImage, .deb ..."
   - type: dropdown
     id: area
     attributes:
@@ -50,17 +35,71 @@ body:
       options:
         - Soundboard
         - Sound editor
-        - Library
+        - Sound library
         - App routing
         - Virtual microphone / audio output
         - Hotkeys
         - Themes
-        - Installer / updates
+        - Languages
+        - Setup / installer / updates
         - Command line
         - Something else
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: EasyBoard version
+      description: Shown in Settings > About.
+      placeholder: "0.4.0"
+    validations:
+      required: true
+  - type: dropdown
+    id: install
+    attributes:
+      label: How did you install it?
+      options:
+        - Windows installer
+        - macOS (.dmg)
+        - Linux AppImage
+        - Linux tar.gz
+        - Linux .deb
+        - Linux .rpm
+        - Linux AUR (easyboard-app-bin)
+        - Linux AUR (easyboard-app, built from source)
+        - Built from source / cargo
+        - Other
+    validations:
+      required: true
+  - type: input
+    id: system
+    attributes:
+      label: Operating system, and on Linux the desktop and session
+      placeholder: "Windows 11 24H2 / macOS 15.2 / Arch Linux, KDE Plasma 6, Wayland"
+    validations:
+      required: true
+  - type: input
+    id: audio
+    attributes:
+      label: Audio setup (if it is about sound)
+      description: Your microphone and output device, and the sound system (PipeWire or PulseAudio on Linux, VB-Cable or similar on Windows).
+      placeholder: "PipeWire, Blue Yeti microphone, headphones as output"
+  - type: textarea
+    id: crash
+    attributes:
+      label: Crash report (if it crashed or froze)
+      description: EasyBoard shows a crash report the next time it starts. Press **Copy** there and paste it here.
+      render: text
   - type: textarea
     id: logs
     attributes:
       label: Output from a terminal (optional)
       description: Start EasyBoard from a terminal with `easyboard` and paste what it prints.
       render: shell
+  - type: checkboxes
+    id: searched
+    attributes:
+      label: Before sending
+      options:
+        - label: I looked through the open issues and this has not been reported yet.
+          required: true
