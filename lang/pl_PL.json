@@ -77,6 +77,7 @@
   "crash.crash_report": "Raport o awarii",
   "crash.easyboard_crashed_last_time": "EasyBoard uległ awarii ostatnim razem",
   "crash.easyboard_stopped_responding_last_time": "EasyBoard przestał odpowiadać ostatnim razem",
+  "crash.easyboard_went_back_to_default": "EasyBoard wrócił do motywu domyślnego, ponieważ używany był %1. Nadal jest zainstalowany.",
   "crash.open_crash_reports": "Otwórz raporty o awariach",
   "crash.report_on": "Zgłoś na %1",
   "crash.report_was_saved_on_this": "Raport został zapisany na tym komputerze. Nic nie zostało nigdzie wysłane.",

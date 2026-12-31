@@ -247,7 +247,16 @@ fn main() {
     themes::install_builtins();
     fx::clean_video_audio();
     // activate the theme's icons before the window loads
-    let theme = core.cfg.lock().theme.clone();
+    let mut theme = core.cfg.lock().theme.clone();
+    // the last run crashed or froze in the window: the theme goes back to the default (it stays installed)
+    if !theme.is_empty() && crash::ui_crash_pending() {
+        crash::theme_reverted(&theme);
+        log::warn!("the last run ended in the window: back to the default theme (was '{theme}')");
+        let mut cfg = core.cfg.lock();
+        cfg.theme.clear();
+        let _ = cfg.save();
+        theme.clear();
+    }
     themes::set_styles(core.cfg.lock().theme_styles.clone().into_iter().collect());
     if let Err(e) = themes::load(&theme) {
         log::warn!("theme '{theme}': {e}");

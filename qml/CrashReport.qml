@@ -9,6 +9,7 @@ EbPlainWindow {
     id: win
     property string kind: "crash"
     property string report: ""
+    property string revertedTheme: ""
     readonly property int fixedWidth: 720
     readonly property int fixedHeight: 480
 
@@ -17,6 +18,7 @@ EbPlainWindow {
         transientParent = owner || null
         kind = k
         report = text
+        revertedTheme = win.backend.crashRevertedTheme()
         visible = true
         raise()
         requestActivate()
@@ -124,6 +126,14 @@ EbPlainWindow {
             font.pixelSize: 14
             color: palette.windowText
             opacity: 0.7
+        }
+        EbText {
+            visible: win.revertedTheme !== ""
+            Layout.fillWidth: true
+            wrapMode: Text.Wrap
+            text: qsTr("EasyBoard went back to the default theme, because %1 was in use. It is still installed.").arg(win.revertedTheme)
+            font.pixelSize: 14
+            color: palette.windowText
         }
 
         Rectangle {

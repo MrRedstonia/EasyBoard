@@ -77,6 +77,7 @@
   "crash.crash_report": "Отчёт о сбое",
   "crash.easyboard_crashed_last_time": "В прошлый раз EasyBoard завершился со сбоем",
   "crash.easyboard_stopped_responding_last_time": "В прошлый раз EasyBoard перестал отвечать",
+  "crash.easyboard_went_back_to_default": "EasyBoard вернулся к теме по умолчанию, потому что использовалась %1. Она по-прежнему установлена.",
   "crash.open_crash_reports": "Открыть отчёты о сбоях",
   "crash.report_on": "Сообщить на %1",
   "crash.report_was_saved_on_this": "Отчёт сохранён на этом компьютере. Ничего никуда не отправлялось.",

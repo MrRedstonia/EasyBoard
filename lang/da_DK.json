@@ -77,6 +77,7 @@
   "crash.crash_report": "Nedbrudsrapport",
   "crash.easyboard_crashed_last_time": "EasyBoard gik ned sidste gang",
   "crash.easyboard_stopped_responding_last_time": "EasyBoard holdt op med at svare sidste gang",
+  "crash.easyboard_went_back_to_default": "EasyBoard gik tilbage til standardtemaet, fordi %1 var i brug. Det er stadig installeret.",
   "crash.open_crash_reports": "Åbn nedbrudsrapporter",
   "crash.report_on": "Rapportér på %1",
   "crash.report_was_saved_on_this": "En rapport blev gemt på denne computer. Intet blev sendt nogen steder hen.",

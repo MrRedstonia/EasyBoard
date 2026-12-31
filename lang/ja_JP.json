@@ -77,6 +77,7 @@
   "crash.crash_report": "クラッシュレポート",
   "crash.easyboard_crashed_last_time": "前回、EasyBoard がクラッシュしました",
   "crash.easyboard_stopped_responding_last_time": "前回、EasyBoard が応答しなくなりました",
+  "crash.easyboard_went_back_to_default": "%1 を使用していたため、EasyBoard はデフォルトのテーマに戻りました。このテーマは引き続きインストールされています。",
   "crash.open_crash_reports": "クラッシュレポートを開く",
   "crash.report_on": "%1 で報告",
   "crash.report_was_saved_on_this": "レポートはこのコンピューターに保存されました。どこにも送信されていません。",

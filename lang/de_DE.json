@@ -77,6 +77,7 @@
   "crash.crash_report": "Absturzbericht",
   "crash.easyboard_crashed_last_time": "EasyBoard ist beim letzten Mal abgestürzt",
   "crash.easyboard_stopped_responding_last_time": "EasyBoard hat beim letzten Mal nicht mehr reagiert",
+  "crash.easyboard_went_back_to_default": "EasyBoard ist zum Standard-Design zurückgekehrt, weil %1 verwendet wurde. Es ist weiterhin installiert.",
   "crash.open_crash_reports": "Absturzberichte öffnen",
   "crash.report_on": "Auf %1 melden",
   "crash.report_was_saved_on_this": "Ein Bericht wurde auf diesem Computer gespeichert. Es wurde nichts irgendwohin gesendet.",

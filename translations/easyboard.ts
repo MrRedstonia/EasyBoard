@@ -246,6 +246,10 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
+        <source>EasyBoard went back to the default theme, because %1 was in use. It is still installed.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>Report on %1</source>
         <translation type="unfinished"></translation>
     </message>

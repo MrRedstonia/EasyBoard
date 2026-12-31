@@ -253,9 +253,9 @@ impl Write for Fd {
     }
 }
 
-/// Writes the report and the note that it waits to be shown. Only the first report of a run is written.
+/// Writes the report and the note that it waits to be shown (`ui`: it happened on the thread of the window). Only the first report of a run is written.
 /// Safe to call from a signal handler (on unix).
-fn report(kind: &str, detail: &[u8], frames: &[*mut c_void]) {
+fn report(kind: &str, detail: &[u8], frames: &[*mut c_void], ui: bool) {
     if REPORTED.swap(true, Ordering::SeqCst) {
         return;
     }
@@ -272,7 +272,7 @@ fn report(kind: &str, detail: &[u8], frames: &[*mut c_void]) {
                 let mut m = Fd(m);
                 let name = file.to_bytes();
                 let _ = m.write_all(name.rsplit(|c| *c == b'/').next().unwrap_or(name));
-                let _ = write!(m, "\n{kind}\n");
+                let _ = write!(m, "\n{kind}\n{}\n", if ui { "ui" } else { "-" });
                 libc::close(m.0);
             }
         }
@@ -284,7 +284,7 @@ fn report(kind: &str, detail: &[u8], frames: &[*mut c_void]) {
         if let Ok(mut f) = std::fs::File::create(&path) {
             emit(&mut f, kind, detail, frames, -1);
             let name = path.file_name().map(|n| n.to_string_lossy().to_string()).unwrap_or_default();
-            let _ = std::fs::write(path.with_file_name("pending"), format!("{name}\n{kind}\n"));
+            let _ = std::fs::write(path.with_file_name("pending"), format!("{name}\n{kind}\n{}\n", if ui { "ui" } else { "-" }));
         }
     }
 }
@@ -309,6 +309,29 @@ fn pending_in(dir: &Path) -> Option<(String, String)> {
         let _ = std::fs::write(&path, &text);
     }
     Some((kind, text))
+}
+
+/// The last run ended on the thread of the window (a crash in the UI, or a freeze) and it is not dealt with yet: the theme is
+/// the first suspect. Call `theme_reverted` after going back to the default.
+pub fn ui_crash_pending() -> bool {
+    std::fs::read_to_string(dir().join("pending")).is_ok_and(|m| ui_crash_in(&m))
+}
+
+fn ui_crash_in(marker: &str) -> bool {
+    let lines: Vec<_> = marker.lines().collect();
+    lines.get(2) == Some(&"ui") && lines.len() < 4
+}
+
+/// Notes in the waiting report which theme was put away, for the window that shows the report.
+pub fn theme_reverted(theme: &str) {
+    if let Ok(mut f) = std::fs::OpenOptions::new().append(true).open(dir().join("pending")) {
+        let _ = writeln!(f, "{theme}");
+    }
+}
+
+/// The theme that was put away because of the waiting report ("" = none).
+pub fn reverted_theme() -> String {
+    std::fs::read_to_string(dir().join("pending")).ok().and_then(|m| m.lines().nth(3).map(String::from)).unwrap_or_default()
 }
 
 /// The report was shown: it is not offered again.
@@ -354,7 +377,7 @@ extern "C" fn on_signal(sig: libc::c_int) {
     };
     let mut frames = [std::ptr::null_mut(); 64];
     let n = stack(frames.as_mut_ptr(), 64).max(0) as usize;
-    report("crash", detail.as_bytes(), &frames[..n]);
+    report("crash", detail.as_bytes(), &frames[..n], unsafe { libc::pthread_equal(libc::pthread_self(), *MAIN_THREAD.get().unwrap_or(&0)) } != 0);
     unsafe {
         libc::signal(sig, libc::SIG_DFL);
         libc::raise(sig);
@@ -402,7 +425,7 @@ mod win {
     pub unsafe extern "system" fn filter(info: *const *const u32) -> i32 {
         let code = **info;
         let bt = std::backtrace::Backtrace::force_capture().to_string();
-        super::report("crash", format!("unhandled exception 0x{code:08x}\n{bt}").as_bytes(), &[]);
+        super::report("crash", format!("unhandled exception 0x{code:08x}\n{bt}").as_bytes(), &[], std::thread::current().name() == Some("main"));
         0
     }
 }
@@ -419,7 +442,7 @@ fn install_panic_hook() {
         // a panic on the main thread ends the program; on another thread it only ends that thread's work, and a crash that
         // follows (a panic can't cross into Qt: that aborts) carries the text along as the "last panic"
         if name == "main" {
-            report("panic", text.as_bytes(), &[]);
+            report("panic", text.as_bytes(), &[], true);
         }
     }));
 }
@@ -508,10 +531,10 @@ fn watch() {
             }
             let n = (MAIN_FRAMES_N.load(Ordering::SeqCst).saturating_sub(1) as usize).min(64);
             let frames: Vec<*mut c_void> = (0..n).map(|i| unsafe { MAIN_FRAMES[i] }).collect();
-            report("hang", detail.as_bytes(), &frames);
+            report("hang", detail.as_bytes(), &frames, true);
         }
         #[cfg(not(unix))]
-        report("hang", detail.as_bytes(), &[]);
+        report("hang", detail.as_bytes(), &[], true);
         end_process();
     }
 }
@@ -572,6 +595,14 @@ mod tests {
         for part in ["Kind:       hang", "EasyBoard:  ", "System:     ", "Sounds:     42", "the window did not answer", "[WARN x] something happened"] {
             assert!(text.contains(part), "{part}\n{text}");
         }
+    }
+
+    #[test]
+    fn a_crash_on_the_window_thread_is_dealt_with_once() {
+        assert!(ui_crash_in("crash-1.txt\nhang\nui\n"));
+        assert!(!ui_crash_in("crash-1.txt\ncrash\n-\n"));
+        assert!(!ui_crash_in("crash-1.txt\ncrash\n"));
+        assert!(!ui_crash_in("crash-1.txt\nhang\nui\nlight-glass\n"));
     }
 
     #[test]

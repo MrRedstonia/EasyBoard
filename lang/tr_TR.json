@@ -77,6 +77,7 @@
   "crash.crash_report": "Çökme Raporu",
   "crash.easyboard_crashed_last_time": "EasyBoard geçen sefer çöktü",
   "crash.easyboard_stopped_responding_last_time": "EasyBoard geçen sefer yanıt vermeyi bıraktı",
+  "crash.easyboard_went_back_to_default": "%1 kullanıldığı için EasyBoard varsayılan temaya döndü. Tema hâlâ yüklü.",
   "crash.open_crash_reports": "Çökme Raporlarını Aç",
   "crash.report_on": "%1 üzerinde bildir",
   "crash.report_was_saved_on_this": "Bu bilgisayara bir rapor kaydedildi. Hiçbir yere bir şey gönderilmedi.",

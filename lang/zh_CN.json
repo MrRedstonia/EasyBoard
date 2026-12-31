@@ -77,6 +77,7 @@
   "crash.crash_report": "崩溃报告",
   "crash.easyboard_crashed_last_time": "EasyBoard 上次崩溃了",
   "crash.easyboard_stopped_responding_last_time": "EasyBoard 上次停止响应",
+  "crash.easyboard_went_back_to_default": "由于正在使用 %1，EasyBoard 已恢复为默认主题。该主题仍已安装。",
   "crash.open_crash_reports": "打开崩溃报告",
   "crash.report_on": "在 %1 上报告",
   "crash.report_was_saved_on_this": "报告已保存在这台电脑上，没有发送到任何地方。",

@@ -77,6 +77,7 @@
   "crash.crash_report": "Доклад за срив",
   "crash.easyboard_crashed_last_time": "EasyBoard се срина миналия път",
   "crash.easyboard_stopped_responding_last_time": "EasyBoard спря да отговаря миналия път",
+  "crash.easyboard_went_back_to_default": "EasyBoard се върна към темата по подразбиране, защото се използваше %1. Тя все още е инсталирана.",
   "crash.open_crash_reports": "Отвори докладите за срив",
   "crash.report_on": "Съобщи в %1",
   "crash.report_was_saved_on_this": "Докладът е запазен на този компютър. Нищо не е изпратено никъде.",

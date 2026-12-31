@@ -77,6 +77,7 @@
   "crash.crash_report": "Crash Report",
   "crash.easyboard_crashed_last_time": "EasyBoard crashed last time",
   "crash.easyboard_stopped_responding_last_time": "EasyBoard stopped responding last time",
+  "crash.easyboard_went_back_to_default": "EasyBoard went back to the default theme, because %1 was in use. It is still installed.",
   "crash.open_crash_reports": "Open Crash Reports",
   "crash.report_on": "Report on %1",
   "crash.report_was_saved_on_this": "A report was saved on this computer. Nothing was sent anywhere.",

@@ -77,6 +77,7 @@
   "crash.crash_report": "Relatório de falha",
   "crash.easyboard_crashed_last_time": "O EasyBoard falhou da última vez",
   "crash.easyboard_stopped_responding_last_time": "O EasyBoard parou de responder da última vez",
+  "crash.easyboard_went_back_to_default": "O EasyBoard voltou ao tema padrão porque %1 estava em uso. Ele continua instalado.",
   "crash.open_crash_reports": "Abrir relatórios de falha",
   "crash.report_on": "Relatar no %1",
   "crash.report_was_saved_on_this": "Um relatório foi salvo neste computador. Nada foi enviado para lugar nenhum.",

@@ -77,6 +77,7 @@
   "crash.crash_report": "Звіт про збій",
   "crash.easyboard_crashed_last_time": "Минулого разу EasyBoard завершився зі збоєм",
   "crash.easyboard_stopped_responding_last_time": "Минулого разу EasyBoard перестав відповідати",
+  "crash.easyboard_went_back_to_default": "EasyBoard повернувся до стандартної теми, бо використовувалася %1. Вона досі встановлена.",
   "crash.open_crash_reports": "Відкрити звіти про збої",
   "crash.report_on": "Повідомити на %1",
   "crash.report_was_saved_on_this": "Звіт збережено на цьому комп’ютері. Нічого нікуди не надсилалося.",

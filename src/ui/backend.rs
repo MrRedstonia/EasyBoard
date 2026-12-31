@@ -619,6 +619,10 @@ pub mod qobject {
         #[qinvokable]
         #[cxx_name = "crashReport"]
         fn crash_report(self: &Backend) -> QString;
+        /// The theme that was put away because of the report ("" = none).
+        #[qinvokable]
+        #[cxx_name = "crashRevertedTheme"]
+        fn crash_reverted_theme(self: &Backend) -> QString;
         #[qinvokable]
         #[cxx_name = "dismissCrashReport"]
         fn dismiss_crash_report(self: &Backend);
@@ -962,6 +966,13 @@ impl qobject::Backend {
 
     fn crash_report(&self) -> QString {
         QString::from(&crate::crash::pending().map(|(_, text)| text).unwrap_or_default())
+    }
+
+    fn crash_reverted_theme(&self) -> QString {
+        let id = crate::crash::reverted_theme();
+        // the name people know it by
+        let name = crate::themes::list().iter().find(|t| t["id"] == id.as_str()).and_then(|t| t["name"].as_str().map(String::from)).unwrap_or(id);
+        QString::from(&name)
     }
 
     fn dismiss_crash_report(&self) {

@@ -77,6 +77,7 @@
   "crash.crash_report": "충돌 보고서",
   "crash.easyboard_crashed_last_time": "지난번에 EasyBoard가 충돌했습니다",
   "crash.easyboard_stopped_responding_last_time": "지난번에 EasyBoard가 응답하지 않았습니다",
+  "crash.easyboard_went_back_to_default": "%1 테마를 사용 중이었기 때문에 EasyBoard가 기본 테마로 돌아갔습니다. 해당 테마는 계속 설치되어 있습니다.",
   "crash.open_crash_reports": "충돌 보고서 열기",
   "crash.report_on": "%1에 보고",
   "crash.report_was_saved_on_this": "보고서가 이 컴퓨터에 저장되었습니다. 아무 곳에도 전송되지 않았습니다.",

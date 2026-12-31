@@ -77,6 +77,7 @@
   "crash.crash_report": "Rapporto di arresto anomalo",
   "crash.easyboard_crashed_last_time": "EasyBoard si è chiuso in modo anomalo l’ultima volta",
   "crash.easyboard_stopped_responding_last_time": "EasyBoard ha smesso di rispondere l’ultima volta",
+  "crash.easyboard_went_back_to_default": "EasyBoard è tornato al tema predefinito perché era in uso %1. È ancora installato.",
   "crash.open_crash_reports": "Apri i rapporti di arresto anomalo",
   "crash.report_on": "Segnala su %1",
   "crash.report_was_saved_on_this": "Un rapporto è stato salvato su questo computer. Non è stato inviato nulla da nessuna parte.",
