@@ -24,7 +24,9 @@
 #include <QSGRendererInterface>
 #include <QSGSimpleTextureNode>
 #include <QSGTexture>
+#if QT_CONFIG(vulkan)      // (Qt on macOS is built without it)
 #include <QVulkanInstance>
+#endif
 #include <rhi/qrhi.h>
 
 // ---------------------------------------------------------------------------- the second engine ----
@@ -290,8 +292,10 @@ struct SandboxCanvas {
     SandboxCanvas(QQuickWindow *h, QRhi *r, QThread *renderThread) : host(h), rhi(r) {
         rc = std::make_unique<QQuickRenderControl>();
         win = std::make_unique<SandboxWindow>(rc.get());
+#if QT_CONFIG(vulkan)
         if (h->vulkanInstance())
             win->setVulkanInstance(h->vulkanInstance());
+#endif
         win->setColor(Qt::transparent);
         win->setGraphicsDevice(QQuickGraphicsDevice::fromRhi(r));
         if (renderThread != QThread::currentThread())

@@ -117,7 +117,12 @@ static void messageHandler(QtMsgType type, const QMessageLogContext &context, co
 }
 
 // (for EASYBOARD_CRASH_TEST=overflow)
-static int __attribute__((noinline)) recurse(volatile int n) {
+#ifdef _MSC_VER
+#define EB_NOINLINE __declspec(noinline)
+#else
+#define EB_NOINLINE __attribute__((noinline))
+#endif
+EB_NOINLINE static int recurse(volatile int n) {
     volatile char pad[512];
     pad[0] = char(n);
     return n < 0 ? 0 : recurse(n + 1) + pad[0];
