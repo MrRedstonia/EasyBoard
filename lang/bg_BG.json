@@ -207,7 +207,6 @@
   "msg.could_not_run_pactl_install": "pactl не можа да бъде стартиран (%1). Инсталирай pulseaudio-utils / pipewire-pulse.",
   "msg.could_not_run_parec_install": "parec не можа да бъде стартиран (%1). Инсталирай pulseaudio-utils / libpulse.",
   "msg.could_not_run_tar": "tar не можа да бъде стартиран: %1",
-  "msg.could_not_save": "Не можа да се запази: %1",
   "msg.could_not_save_file": "Файлът не можа да бъде запазен: %1",
   "msg.could_not_save_picture": "Картинката не можа да бъде запазена: %1",
   "msg.could_not_start_installer": "инсталаторът не можа да бъде стартиран: %1",

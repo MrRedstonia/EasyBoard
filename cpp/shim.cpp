@@ -408,7 +408,6 @@ extern "C" void easyboard_set_quit_on_last_window_closed(bool on) {
 extern "C" void easyboard_set_app_names() {
     QGuiApplication::setApplicationName(QStringLiteral("EasyBoard"));
     QGuiApplication::setOrganizationName(QStringLiteral("MrRedstonia"));
-    QGuiApplication::setApplicationVersion(QStringLiteral("0.2.5"));
     QGuiApplication::setDesktopFileName(QStringLiteral("easyboard"));
 }
 

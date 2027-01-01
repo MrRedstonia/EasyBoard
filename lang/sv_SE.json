@@ -207,7 +207,6 @@
   "msg.could_not_run_pactl_install": "kunde inte köra pactl (%1). Installera pulseaudio-utils / pipewire-pulse.",
   "msg.could_not_run_parec_install": "kunde inte köra parec (%1). Installera pulseaudio-utils / libpulse.",
   "msg.could_not_run_tar": "kunde inte köra tar: %1",
-  "msg.could_not_save": "Kunde inte spara: %1",
   "msg.could_not_save_file": "Filen kunde inte sparas: %1",
   "msg.could_not_save_picture": "Bilden kunde inte sparas: %1",
   "msg.could_not_start_installer": "kunde inte starta installationsprogrammet: %1",

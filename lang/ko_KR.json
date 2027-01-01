@@ -207,7 +207,6 @@
   "msg.could_not_run_pactl_install": "pactl을 실행하지 못했습니다(%1). pulseaudio-utils / pipewire-pulse를 설치하세요.",
   "msg.could_not_run_parec_install": "parec를 실행하지 못했습니다(%1). pulseaudio-utils / libpulse를 설치하세요.",
   "msg.could_not_run_tar": "tar를 실행하지 못했습니다: %1",
-  "msg.could_not_save": "저장하지 못했습니다: %1",
   "msg.could_not_save_file": "파일을 저장하지 못했습니다: %1",
   "msg.could_not_save_picture": "사진을 저장하지 못했습니다: %1",
   "msg.could_not_start_installer": "설치 프로그램을 시작하지 못했습니다: %1",

@@ -207,7 +207,6 @@
   "msg.could_not_run_pactl_install": "impossibile eseguire pactl (%1). Installa pulseaudio-utils / pipewire-pulse.",
   "msg.could_not_run_parec_install": "impossibile eseguire parec (%1). Installa pulseaudio-utils / libpulse.",
   "msg.could_not_run_tar": "impossibile eseguire tar: %1",
-  "msg.could_not_save": "Impossibile salvare: %1",
   "msg.could_not_save_file": "Impossibile salvare il file: %1",
   "msg.could_not_save_picture": "Impossibile salvare l’immagine: %1",
   "msg.could_not_start_installer": "impossibile avviare il programma di installazione: %1",

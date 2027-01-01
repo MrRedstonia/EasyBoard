@@ -207,7 +207,6 @@
   "msg.could_not_run_pactl_install": "pactl を実行できませんでした (%1)。pulseaudio-utils / pipewire-pulse をインストールしてください。",
   "msg.could_not_run_parec_install": "parec を実行できませんでした (%1)。pulseaudio-utils / libpulse をインストールしてください。",
   "msg.could_not_run_tar": "tar を実行できませんでした: %1",
-  "msg.could_not_save": "保存できませんでした: %1",
   "msg.could_not_save_file": "ファイルを保存できませんでした: %1",
   "msg.could_not_save_picture": "画像を保存できませんでした: %1",
   "msg.could_not_start_installer": "インストーラーを起動できませんでした: %1",

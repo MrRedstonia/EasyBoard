@@ -232,7 +232,7 @@ impl Node {
                 self.children.push(Node { tag: oc.tag.clone(), attrs: oc.attrs.clone(), children: Vec::new() });
                 continue;
             }
-            let same = |c: &Node| c.tag == oc.tag && key.map_or(true, |k| c.get(k) == oc.get(k));
+            let same = |c: &Node| c.tag == oc.tag && key.is_none_or(|k| c.get(k) == oc.get(k));
             match self.children.iter_mut().find(|c| same(c)) {
                 Some(base) => base.merge(oc),
                 None => self.children.push(Node { tag: oc.tag.clone(), attrs: oc.attrs.clone(), children: oc.children.iter().map(|c| Node { tag: c.tag.clone(), attrs: c.attrs.clone(), children: Vec::new() }).collect() }),
@@ -396,13 +396,13 @@ fn code_problems(name: &str, raw: &str) -> Vec<String> {
         let before_ok = i == 0 || !is_ident(chars[i - 1]);
         if before_ok {
             for (word, why) in SANDBOX_FORBIDDEN {
-                if starts_at(i, word) && (word.ends_with('(') || chars.get(i + word.chars().count()).map_or(true, |c| !is_ident(*c))) {
+                if starts_at(i, word) && (word.ends_with('(') || chars.get(i + word.chars().count()).is_none_or(|c| !is_ident(*c))) {
                     out.push(format!("{name}:{} uses {} (it {why})", line_of(i), word.trim_end_matches('(')));
                 }
             }
             // `Qt` is only fine when a member is read straight from it (Qt.rgba, Qt.alpha, ...): anything else
             // (`var q = Qt`, `Qt[...]`) could be used to reach the members above under another name.
-            if chars[i] == 'Q' && starts_at(i, "Qt") && chars.get(i + 2).map_or(true, |c| !is_ident(*c)) && !(i > 0 && chars[i - 1] == '.') {
+            if chars[i] == 'Q' && starts_at(i, "Qt") && chars.get(i + 2).is_none_or(|c| !is_ident(*c)) && !(i > 0 && chars[i - 1] == '.') {
                 let mut j = i + 2;
                 while j < chars.len() && chars[j].is_whitespace() { j += 1; }
                 if j < chars.len() && chars[j] != '.' {
@@ -410,7 +410,7 @@ fn code_problems(name: &str, raw: &str) -> Vec<String> {
                 }
             }
             // a `Window { ... }` item opens a window of its own
-            if chars[i] == 'W' && starts_at(i, "Window") && !(i > 0 && chars[i - 1] == '.') && chars.get(i + 6).map_or(true, |c| !is_ident(*c)) {
+            if chars[i] == 'W' && starts_at(i, "Window") && !(i > 0 && chars[i - 1] == '.') && chars.get(i + 6).is_none_or(|c| !is_ident(*c)) {
                 let mut j = i + 6;
                 while j < chars.len() && chars[j].is_whitespace() { j += 1; }
                 if j < chars.len() && chars[j] == '{' {
@@ -961,7 +961,7 @@ pub fn check(path: &Path) -> (String, bool) {
     // files that theme.xml points to
     for n in doc.descendants().filter(|n| n.is_element()) {
         if let Some(f) = n.attribute("file") {
-            if inside(&dir, f).map_or(true, |p| !p.exists()) {
+            if inside(&dir, f).is_none_or(|p| !p.exists()) {
                 say("✗", format!("<{}> points to \"{f}\", which isn't in the theme's folder", n.tag_name().name()));
                 ok = false;
             }

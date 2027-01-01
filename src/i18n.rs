@@ -12,7 +12,7 @@ extern "C" {
     fn easyboard_translate(source: *const c_char, buf: *mut c_char, cap: i32) -> i32;
 }
 
-/// A text the program shows from the Rust side, in the language in use: `tr!("Could not save: %1", error)`. The
+/// A text the program shows from the Rust side, in the language in use: `tr!(text, arguments)`. The
 /// source text is English; `%1`, `%2`... are filled in from the arguments. The texts are collected for translation
 /// by tools/update-translations.sh (so each one has to be a plain string literal).
 #[macro_export]
@@ -326,55 +326,55 @@ mod tests {
         }
     }
 
-    #[test]
-    fn every_rust_text_is_in_the_translation_template() {
-        let template = std::fs::read_to_string(concat!(env!("CARGO_MANIFEST_DIR"), "/translations/rust_texts.cpp")).unwrap();
-        let mut stack = vec![std::path::PathBuf::from(concat!(env!("CARGO_MANIFEST_DIR"), "/src"))];
-        while let Some(dir) = stack.pop() {
-            for entry in std::fs::read_dir(dir).unwrap().flatten() {
-                let path = entry.path();
-                if path.is_dir() {
-                    stack.push(path);
-                } else if path.extension().is_some_and(|e| e == "rs") {
-                    let code = std::fs::read_to_string(&path).unwrap();
-                    for (at, _) in code.match_indices(concat!("tr", "!(")) {
-                        if code[..at].ends_with(|c: char| c.is_alphanumeric() || c == '_') {
-                            continue;
-                        }
-                        if code[..at].rsplit('\n').next().is_some_and(|l| l.trim_start().starts_with("//")) {
-                            continue;
-                        }
-                        let part = code[at + 4..].trim_start();
-                        if let Some(rest) = part.strip_prefix('"') {
-                            let mut end = 0;
-                            while rest.as_bytes()[end] != b'"' {
-                                end += if rest.as_bytes()[end] == b'\\' { 2 } else { 1 };
+    /// The texts written in the code: the `tr!` calls in src/ and the `qsTr` calls in qml/ (plain string literals).
+    fn source_texts() -> std::collections::BTreeSet<String> {
+        let mut found = std::collections::BTreeSet::new();
+        for (dir, ext, call) in [("src", "rs", concat!("tr", "!(")), ("qml", "qml", "qsTr(")] {
+            let mut stack = vec![std::path::PathBuf::from(format!("{}/{dir}", env!("CARGO_MANIFEST_DIR")))];
+            while let Some(dir) = stack.pop() {
+                for entry in std::fs::read_dir(dir).unwrap().flatten() {
+                    let path = entry.path();
+                    if path.is_dir() {
+                        stack.push(path);
+                    } else if path.extension().is_some_and(|e| e == ext) {
+                        let code = std::fs::read_to_string(&path).unwrap();
+                        for (at, _) in code.match_indices(call) {
+                            if code[..at].ends_with(|c: char| c.is_alphanumeric() || c == '_') || code[..at].rsplit('\n').next().is_some_and(|l| l.trim_start().starts_with("//")) {
+                                continue;
                             }
-                            let text = &rest[..end];
-                            let line = format!("QT_TRANSLATE_NOOP(\"Rust\", \"{text}\")");
-                            assert!(template.contains(&line), "run tools/update-translations.sh: {text}");
+                            if let Some(rest) = code[at + call.len()..].trim_start().strip_prefix('"') {
+                                let (mut text, mut chars) = (String::new(), rest.chars());
+                                while let Some(c) = chars.next() {
+                                    match c {
+                                        '"' => break,
+                                        '\\' => match chars.next() {
+                                            Some('n') => text.push('\n'),
+                                            Some(e) => text.push(e),
+                                            None => break,
+                                        },
+                                        c => text.push(c),
+                                    }
+                                }
+                                found.insert(text);
+                            }
                         }
                     }
                 }
             }
         }
+        found
     }
 
     #[test]
     fn every_text_has_an_id() {
-        let template = include_str!("../translations/easyboard.ts");
-        let doc = roxmltree::Document::parse_with_options(template, roxmltree::ParsingOptions { allow_dtd: true, ..Default::default() }).unwrap();
         let known: std::collections::HashSet<&str> = ids().values().map(|s| s.as_str()).collect();
-        let mut sources = std::collections::BTreeSet::new();
-        for m in doc.descendants().filter(|n| n.has_tag_name("message")) {
-            if let Some(s) = m.children().find(|c| c.has_tag_name("source")).and_then(|n| n.text()) {
-                sources.insert(s);
-                assert!(known.contains(s), "no id for {s:?}: add it to lang/en_US.json (\"area.name\": text)");
-            }
+        let sources = source_texts();
+        for s in &sources {
+            assert!(known.contains(s.as_str()), "run tools/update-translations.sh: no id for {s:?}");
         }
         assert_eq!(known.len(), ids().len(), "two ids have the same text");
         for (id, s) in ids() {
-            assert!(sources.contains(s.as_str()), "{id} is not used any more: remove it from lang/en_US.json");
+            assert!(sources.contains(s.as_str()), "run tools/update-translations.sh: {id} is not used any more");
         }
     }
 

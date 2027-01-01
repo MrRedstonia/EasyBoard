@@ -207,7 +207,6 @@
   "msg.could_not_run_pactl_install": "kunne ikke køre pactl (%1). Installer pulseaudio-utils / pipewire-pulse.",
   "msg.could_not_run_parec_install": "kunne ikke køre parec (%1). Installer pulseaudio-utils / libpulse.",
   "msg.could_not_run_tar": "kunne ikke køre tar: %1",
-  "msg.could_not_save": "Kunne ikke gemme: %1",
   "msg.could_not_save_file": "Filen kunne ikke gemmes: %1",
   "msg.could_not_save_picture": "Billedet kunne ikke gemmes: %1",
   "msg.could_not_start_installer": "kunne ikke starte installationsprogrammet: %1",

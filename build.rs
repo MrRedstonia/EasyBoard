@@ -107,7 +107,6 @@ fn main() {
                 "qml/EbPlainWindow.qml",
             ],
             qrc_files: &["qml/rounded.frag.qsb"],
-            ..Default::default()
         })
         .qobject_header("cpp/sandbox.h")
         .cc_builder(|cc| {
@@ -134,9 +133,7 @@ fn main() {
     println!("cargo:rerun-if-changed=assets/tray_icon_light.png");
 }
 
-/// Compiles translations/*.ts into .qm files (Qt's lrelease) and writes `translations.rs`, the list that
-/// src/i18n.rs embeds. Without lrelease the program is built with English only.
-/// The built-in translations: lang/<locale>.json, embedded as they are (see src/i18n.rs).
+/// Writes `translations.rs`, the list of the built-in translations that src/i18n.rs embeds: lang/<locale>.json, as they are.
 fn compile_translations() {
     use std::{fmt::Write, path::PathBuf};
     println!("cargo:rerun-if-changed=lang");

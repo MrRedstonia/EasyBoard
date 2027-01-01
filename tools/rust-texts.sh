@@ -1,5 +1,5 @@
 #!/bin/sh
-# Collects the texts of the Rust side (tr!("...") in src/) into translations/rust_texts.cpp, a file only lupdate reads
+# Collects the texts of the Rust side (tr!("...") in src/) into the file given as $1, which only lupdate reads
 # (see tools/update-translations.sh), so they get translated with the rest. Run from update-translations.sh.
 cd "$(dirname "$0")/.." || exit 1
 {
@@ -9,4 +9,4 @@ cd "$(dirname "$0")/.." || exit 1
         printf '    QT_TRANSLATE_NOOP("Rust", "%s"),\n' "$t"
     done
     echo "};"
-} > translations/rust_texts.cpp
+} > "$1"

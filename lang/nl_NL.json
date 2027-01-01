@@ -207,7 +207,6 @@
   "msg.could_not_run_pactl_install": "pactl kon niet worden uitgevoerd (%1). Installeer pulseaudio-utils / pipewire-pulse.",
   "msg.could_not_run_parec_install": "parec kon niet worden uitgevoerd (%1). Installeer pulseaudio-utils / libpulse.",
   "msg.could_not_run_tar": "tar kon niet worden uitgevoerd: %1",
-  "msg.could_not_save": "Opslaan mislukt: %1",
   "msg.could_not_save_file": "Het bestand kon niet worden opgeslagen: %1",
   "msg.could_not_save_picture": "De afbeelding kon niet worden opgeslagen: %1",
   "msg.could_not_start_installer": "het installatieprogramma kon niet worden gestart: %1",

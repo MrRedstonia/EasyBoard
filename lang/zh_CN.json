@@ -207,7 +207,6 @@
   "msg.could_not_run_pactl_install": "无法运行 pactl（%1）。请安装 pulseaudio-utils / pipewire-pulse。",
   "msg.could_not_run_parec_install": "无法运行 parec（%1）。请安装 pulseaudio-utils / libpulse。",
   "msg.could_not_run_tar": "无法运行 tar：%1",
-  "msg.could_not_save": "无法保存：%1",
   "msg.could_not_save_file": "无法保存文件：%1",
   "msg.could_not_save_picture": "无法保存图片：%1",
   "msg.could_not_start_installer": "无法启动安装程序：%1",

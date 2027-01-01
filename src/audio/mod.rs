@@ -1,9 +1,9 @@
 //! Platform audio: output streams, microphone listing, virtual input device.
 //!
 //! * Linux   – PulseAudio API (works on PipeWire via pipewire-pulse). EasyBoard
-//!             creates the "EasyBoard Sink" input itself with `pactl`.
+//!   creates the "EasyBoard Sink" input itself with `pactl`.
 //! * Windows / macOS – cpal. A virtual cable driver (VB-Cable) must be
-//!             installed; EasyBoard plays into it and mixes the microphone in.
+//!   installed; EasyBoard plays into it and mixes the microphone in.
 
 use crate::{config::Config, mixer::Mixer};
 use std::{

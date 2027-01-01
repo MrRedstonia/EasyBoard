@@ -3,7 +3,7 @@
 //! hear them; EasyBoard only listens in on their audio.
 //!
 //! * Linux   – each playback stream (sink input) of the app is recorded on its own with
-//!             `parec --monitor-stream` (PulseAudio and pipewire-pulse).
+//!   `parec --monitor-stream` (PulseAudio and pipewire-pulse).
 //! * Windows – process loopback capture (WASAPI, Windows 10 2004 / build 19041 or newer).
 //! * macOS   – Core Audio process taps (macOS 14.2 or newer).
 

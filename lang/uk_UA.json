@@ -207,7 +207,6 @@
   "msg.could_not_run_pactl_install": "не вдалося запустити pactl (%1). Встановіть pulseaudio-utils / pipewire-pulse.",
   "msg.could_not_run_parec_install": "не вдалося запустити parec (%1). Встановіть pulseaudio-utils / libpulse.",
   "msg.could_not_run_tar": "не вдалося запустити tar: %1",
-  "msg.could_not_save": "Не вдалося зберегти: %1",
   "msg.could_not_save_file": "Не вдалося зберегти файл: %1",
   "msg.could_not_save_picture": "Не вдалося зберегти зображення: %1",
   "msg.could_not_start_installer": "не вдалося запустити інсталятор: %1",

@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
-"""Keeps lang/*.json in step with the texts in translations/easyboard.ts (see update-translations.sh)."""
-import glob, json, os, re, xml.etree.ElementTree as ET
+"""Keeps lang/*.json in step with the texts in the .ts file given as argument (see update-translations.sh)."""
+import glob, json, os, re, sys, xml.etree.ElementTree as ET
 
 SECTIONS = {'AppRoutingPage': 'routing', 'CrashReport': 'crash', 'BoardPage': 'soundboard', 'EbAudioPicker': 'audio_picker', 'EbField': 'common',
             'EbHotkey': 'hotkey', 'EditorPanel': 'sound_dialog', 'LibraryPage': 'library', 'Main': 'app', 'Migration': 'migration',
@@ -8,7 +8,7 @@ SECTIONS = {'AppRoutingPage': 'routing', 'CrashReport': 'crash', 'BoardPage': 's
             'StudioPage': 'editor', 'ThemesPage': 'themes', 'TrayMenu': 'tray', 'UpdateDialog': 'update'}
 root = os.path.join(os.path.dirname(__file__), '..')
 sources = {}  # English text -> contexts
-for c in ET.parse(os.path.join(root, 'translations/easyboard.ts')).getroot().findall('context'):
+for c in ET.parse(sys.argv[1]).getroot().findall('context'):
     for m in c.findall('message'):
         sources.setdefault(m.find('source').text, set()).add(c.find('name').text)
 
