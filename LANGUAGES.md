@@ -90,8 +90,17 @@ Put pictures in a `flags` folder next to the `lang` folder (create it if it is n
 - `.svg`, `.png` and `.jpg` work. If there are several for one language, the order is `.svg`, `.png`, `.jpg`.
 - **Proportions: 3:2** (wider than tall), like the built-in flags, which are 210 × 140. A picture with other proportions is squeezed to 3:2.
 - The flag is shown at 24 × 16 pixels. A PNG or JPG should be at least 96 × 64, for example 210 × 140, so it stays sharp on high resolution screens.
-- The built-in flags have rounded corners, with a 10 px radius on a 210 × 140 picture (about 5% of the width). EasyBoard does not round a picture for you: use an SVG or a PNG with transparent corners, or the flag has square corners.
+- The built-in flags have rounded corners, with a 10 px radius on a 210 × 140 picture (about 5% of the width). EasyBoard does not round a picture for you: use an SVG or a PNG with transparent corners. A JPG cannot have transparent corners, so it always has square ones.
+- An SVG should have no empty space around the flag: its `viewBox` should be exactly the flag (`0 0 210 140`). Otherwise the flag is shown smaller than the others.
 - Delete the picture to get the built-in flag back. The picture is read when EasyBoard starts.
+
+![A 210 × 140 picture with the edge in pink, center lines in yellow and a green circle](docs/flag-proportions-preview.png)
+
+- **Pink:** the edge of the flag. Everything inside it is shown. Only the rounded corners are cut off, so keep important parts out of the very corners.
+- **Yellow:** the center lines, to line up the main subject.
+- **Green:** the recommended minimum size of the main subject (a symbol, a letter, a crest). A smaller one is not wrong, but it is harder to read at 24 × 16 pixels.
+
+Download the guide: [SVG](https://raw.githubusercontent.com/MrRedstonia/EasyBoard/main/docs/flag-proportions.svg) · [PNG](https://raw.githubusercontent.com/MrRedstonia/EasyBoard/main/docs/flag-proportions.png)
 
 Scripts that are not Latin, Cyrillic, Chinese, Japanese or Korean are drawn with a font of your system. Right-to-left languages (Arabic, Hebrew) are shown, but the layout is not mirrored.
 
