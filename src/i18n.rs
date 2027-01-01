@@ -56,7 +56,8 @@ pub fn translate(source: &str, args: &[&dyn std::fmt::Display]) -> String {
 
 /// Every language the program can have, by code and its own name; English is the language of the source texts.
 pub const LANGUAGES: &[(&str, &str)] = &[
-    ("en_US", "English"),
+    ("en_US", "English (US)"),
+    ("en_GB", "English (UK)"),
     ("bg_BG", "Български"),
     ("da_DK", "Dansk"),
     ("de_DE", "Deutsch"),

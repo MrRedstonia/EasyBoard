@@ -242,10 +242,6 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>A report was saved on this computer. Nothing was sent anywhere.</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
         <source>EasyBoard went back to the default theme, because %1 was in use. It is still installed.</source>
         <translation type="unfinished"></translation>
     </message>

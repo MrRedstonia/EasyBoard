@@ -25,7 +25,7 @@ Play sounds through your microphone in Discord, OBS, games and any other app.</p
 - **App routing**: send the sound of other apps (music, videos, games) through your microphone.
 - **Themes**: four built-in themes, your own picture as the background, or a theme you make yourself. Only install themes from sources you trust: a theme can contain code (see [THEMES.md](THEMES.md)).
 - **Separate volumes** for what you hear and what others hear.
-- **17 languages**, and you can change any text or add a language of your own (see [LANGUAGES.md](LANGUAGES.md)).
+- **18 languages**, and you can change any text or add a language of your own (see [LANGUAGES.md](LANGUAGES.md)).
 
 ## Installation
 

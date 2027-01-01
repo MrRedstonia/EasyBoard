@@ -521,7 +521,6 @@ Item {
                 id: wpGroup
                 visible: wpBox.checked && !root.themed
                 Layout.fillWidth: true
-                Layout.bottomMargin: 8
                 spacing: 10
 
                 // preview + drop zone: a file from your computer or a picture / link from a browser
@@ -664,15 +663,10 @@ Item {
                 text: root.checking ? qsTr("Checking…") : qsTr("Check for updates")
                 enabled: !root.checking
                 onClicked: { upToDateTimer.stop(); root.updateText = ""; root.checking = true; root.backend.startUpdateCheck() }
-            }
-            // the result goes under the button, over the empty space above the next heading, so the layout does not change
-            Item {
-                Layout.fillWidth: true
-                Layout.preferredHeight: 0
-                Layout.topMargin: -8
-                Layout.bottomMargin: -6
+                // the result hangs under the button, over the empty space above the next heading: it takes no room
                 EbLabel {
-                    width: parent.width
+                    y: parent.height + 6
+                    width: Math.min(560, root.width - 160)
                     wrapMode: Text.Wrap
                     textFormat: Text.StyledText
                     linkColor: palette.highlight

@@ -80,7 +80,6 @@
   "crash.easyboard_went_back_to_default": "%1 を使用していたため、EasyBoard はデフォルトのテーマに戻りました。このテーマは引き続きインストールされています。",
   "crash.open_crash_reports": "クラッシュレポートを開く",
   "crash.report_on": "%1 で報告",
-  "crash.report_was_saved_on_this": "レポートはこのコンピューターに保存されました。どこにも送信されていません。",
   "editor.add_silence": "無音を追加",
   "editor.audio_and_video_files_mp3": "音声・動画ファイル (*.mp3 *.wav *.flac *.ogg *.oga *.opus *.m4a *.aac *.aif *.aiff *.caf *.mp4 *.m4v *.mov *.mkv *.webm *.avi *.flv *.wmv *.ts *.mts *.m2ts *.mpg *.mpeg *.3gp *.ogv)",
   "editor.balance": "バランス",

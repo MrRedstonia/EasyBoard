@@ -80,7 +80,6 @@
   "crash.easyboard_went_back_to_default": "EasyBoard is teruggegaan naar het standaardthema, omdat %1 in gebruik was. Het staat nog steeds geïnstalleerd.",
   "crash.open_crash_reports": "Crashrapporten openen",
   "crash.report_on": "Melden op %1",
-  "crash.report_was_saved_on_this": "Er is een rapport op deze computer opgeslagen. Er is niets verzonden.",
   "editor.add_silence": "Stilte toevoegen",
   "editor.audio_and_video_files_mp3": "Audio- en videobestanden (*.mp3 *.wav *.flac *.ogg *.oga *.opus *.m4a *.aac *.aif *.aiff *.caf *.mp4 *.m4v *.mov *.mkv *.webm *.avi *.flv *.wmv *.ts *.mts *.m2ts *.mpg *.mpeg *.3gp *.ogv)",
   "editor.balance": "Balans",

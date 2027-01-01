@@ -120,14 +120,6 @@ EbPlainWindow {
             color: palette.windowText
         }
         EbText {
-            Layout.fillWidth: true
-            wrapMode: Text.Wrap
-            text: qsTr("A report was saved on this computer. Nothing was sent anywhere.")
-            font.pixelSize: 14
-            color: palette.windowText
-            opacity: 0.7
-        }
-        EbText {
             visible: win.revertedTheme !== ""
             Layout.fillWidth: true
             wrapMode: Text.Wrap

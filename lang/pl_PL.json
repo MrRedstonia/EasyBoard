@@ -80,7 +80,6 @@
   "crash.easyboard_went_back_to_default": "EasyBoard wrócił do motywu domyślnego, ponieważ używany był %1. Nadal jest zainstalowany.",
   "crash.open_crash_reports": "Otwórz raporty o awariach",
   "crash.report_on": "Zgłoś na %1",
-  "crash.report_was_saved_on_this": "Raport został zapisany na tym komputerze. Nic nie zostało nigdzie wysłane.",
   "editor.add_silence": "Dodaj ciszę",
   "editor.audio_and_video_files_mp3": "Pliki audio i wideo (*.mp3 *.wav *.flac *.ogg *.oga *.opus *.m4a *.aac *.aif *.aiff *.caf *.mp4 *.m4v *.mov *.mkv *.webm *.avi *.flv *.wmv *.ts *.mts *.m2ts *.mpg *.mpeg *.3gp *.ogv)",
   "editor.balance": "Balans",

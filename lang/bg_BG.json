@@ -80,7 +80,6 @@
   "crash.easyboard_went_back_to_default": "EasyBoard се върна към темата по подразбиране, защото се използваше %1. Тя все още е инсталирана.",
   "crash.open_crash_reports": "Отвори докладите за срив",
   "crash.report_on": "Съобщи в %1",
-  "crash.report_was_saved_on_this": "Докладът е запазен на този компютър. Нищо не е изпратено никъде.",
   "editor.add_silence": "Добавяне на тишина",
   "editor.audio_and_video_files_mp3": "Аудио и видео файлове (*.mp3 *.wav *.flac *.ogg *.oga *.opus *.m4a *.aac *.aif *.aiff *.caf *.mp4 *.m4v *.mov *.mkv *.webm *.avi *.flv *.wmv *.ts *.mts *.m2ts *.mpg *.mpeg *.3gp *.ogv)",
   "editor.balance": "Баланс",

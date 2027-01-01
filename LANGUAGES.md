@@ -1,6 +1,6 @@
 # Languages
 
-EasyBoard comes in 17 languages. You can change any text, and add a language of your own (a real one, or a joke one). Everything is plain text files: nothing to install and no code, so there is nothing to be careful about, unlike [themes](THEMES.md).
+EasyBoard comes in 18 languages. You can change any text, and add a language of your own.
 
 Pick the language in **Settings > Language**. "System" follows the language of your computer.
 
@@ -8,7 +8,8 @@ Pick the language in **Settings > Language**. "System" follows the language of y
 
 | Language | File | Added in |
 |---|---|---|
-| English | `en_US.json` | 0.0.1 |
+| English (US) | `en_US.json` | 0.0.1 |
+| English (UK) | `en_GB.json` | 0.4.0 |
 | Български (Bulgarian) | `bg_BG.json` | 0.4.0 |
 | Dansk (Danish) | `da_DK.json` | 0.4.0 |
 | Deutsch (German) | `de_DE.json` | 0.4.0 |
@@ -30,7 +31,7 @@ Found a wrong or awkward text? Fix it in the file in this repository's [`lang`](
 
 ## The `lang` folder
 
-EasyBoard keeps a file for every language in its `lang` folder, named by locale (`de_DE.json`):
+EasyBoard keeps a file for every language in its `lang` folder, named by locale (`en_US.json`):
 
 | System | Folder |
 |---|---|
@@ -89,7 +90,7 @@ Put pictures in a `flags` folder next to the `lang` folder (create it if it is n
 - `.svg`, `.png` and `.jpg` work. If there are several for one language, the order is `.svg`, `.png`, `.jpg`.
 - **Proportions: 3:2** (wider than tall), like the built-in flags, which are 210 × 140. A picture with other proportions is squeezed to 3:2.
 - The flag is shown at 24 × 16 pixels. A PNG or JPG should be at least 96 × 64, for example 210 × 140, so it stays sharp on high resolution screens.
-- The built-in flags have rounded corners (a radius of about 5% of the width). EasyBoard does not round a picture for you: use an SVG or a PNG with transparent corners, or the flag has square corners.
+- The built-in flags have rounded corners, with a 10 px radius on a 210 × 140 picture (about 5% of the width). EasyBoard does not round a picture for you: use an SVG or a PNG with transparent corners, or the flag has square corners.
 - Delete the picture to get the built-in flag back. The picture is read when EasyBoard starts.
 
 Scripts that are not Latin, Cyrillic, Chinese, Japanese or Korean are drawn with a font of your system. Right-to-left languages (Arabic, Hebrew) are shown, but the layout is not mirrored.

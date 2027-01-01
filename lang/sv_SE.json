@@ -80,7 +80,6 @@
   "crash.easyboard_went_back_to_default": "EasyBoard gick tillbaka till standardtemat eftersom %1 användes. Det är fortfarande installerat.",
   "crash.open_crash_reports": "Öppna kraschrapporter",
   "crash.report_on": "Rapportera på %1",
-  "crash.report_was_saved_on_this": "En rapport sparades på den här datorn. Inget skickades någonstans.",
   "editor.add_silence": "Lägg till tystnad",
   "editor.audio_and_video_files_mp3": "Ljud- och videofiler (*.mp3 *.wav *.flac *.ogg *.oga *.opus *.m4a *.aac *.aif *.aiff *.caf *.mp4 *.m4v *.mov *.mkv *.webm *.avi *.flv *.wmv *.ts *.mts *.m2ts *.mpg *.mpeg *.3gp *.ogv)",
   "editor.balance": "Balans",

@@ -80,7 +80,6 @@
   "crash.easyboard_went_back_to_default": "由于正在使用 %1，EasyBoard 已恢复为默认主题。该主题仍已安装。",
   "crash.open_crash_reports": "打开崩溃报告",
   "crash.report_on": "在 %1 上报告",
-  "crash.report_was_saved_on_this": "报告已保存在这台电脑上，没有发送到任何地方。",
   "editor.add_silence": "添加静音",
   "editor.audio_and_video_files_mp3": "音频和视频文件 (*.mp3 *.wav *.flac *.ogg *.oga *.opus *.m4a *.aac *.aif *.aiff *.caf *.mp4 *.m4v *.mov *.mkv *.webm *.avi *.flv *.wmv *.ts *.mts *.m2ts *.mpg *.mpeg *.3gp *.ogv)",
   "editor.balance": "平衡",

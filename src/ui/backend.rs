@@ -129,6 +129,7 @@ fn refresh_devices_later() {
 static FLAGS: &[(&str, &str)] = &[
     ("auto", include_str!("../../assets/flags/auto.svg")),
     ("en_US", include_str!("../../assets/flags/en_US.svg")),
+    ("en_GB", include_str!("../../assets/flags/en_GB.svg")),
     ("bg_BG", include_str!("../../assets/flags/bg_BG.svg")),
     ("da_DK", include_str!("../../assets/flags/da_DK.svg")),
     ("de_DE", include_str!("../../assets/flags/de_DE.svg")),

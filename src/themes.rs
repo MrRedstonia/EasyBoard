@@ -1052,7 +1052,7 @@ mod tests {
         for (folder, files) in BUILTIN {
             let xml = std::str::from_utf8(files.iter().find(|(n, _)| *n == "theme.xml").unwrap().1).unwrap();
             let doc = roxmltree::Document::parse(xml).unwrap();
-            for (code, _) in crate::i18n::LANGUAGES.iter().filter(|(c, _)| *c != "en_US") {
+            for (code, _) in crate::i18n::LANGUAGES.iter().filter(|(c, _)| !c.starts_with("en_")) {
                 let t = translation(doc.root_element(), code).unwrap_or_else(|| panic!("{folder} has no translation for {code}"));
                 assert!(t.attribute("description").is_some_and(|d| !d.is_empty()), "{folder} {code}");
                 for s in styles_in(doc.root_element()).iter().map(|s| &s.0) {

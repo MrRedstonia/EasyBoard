@@ -28,7 +28,8 @@ body:
         - Swedish (sv_SE)
         - Turkish (tr_TR)
         - Ukrainian (uk_UA)
-        - English (en_US)
+        - English, UK (en_GB)
+        - English, US (en_US)
     validations:
       required: true
   - type: input
