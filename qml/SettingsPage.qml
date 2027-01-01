@@ -89,7 +89,7 @@ Item {
         } else
             updateText = r.message
     }
-    Timer { id: upToDateTimer; interval: 3000; onTriggered: root.updateText = "" }
+    Timer { id: upToDateTimer; interval: 5000; onTriggered: root.updateText = "" }
     Timer {
         interval: 300; repeat: true; running: root.checking
         onTriggered: {
@@ -660,16 +660,19 @@ Item {
                 text: qsTr("Check for updates on startup")
                 onToggled: { if (!root.loading && root.backend) root.backend.setCheckUpdates(checked) }
             }
-            RowLayout {
+            EbButton {
+                text: root.checking ? qsTr("Checking…") : qsTr("Check for updates")
+                enabled: !root.checking
+                onClicked: { upToDateTimer.stop(); root.updateText = ""; root.checking = true; root.backend.startUpdateCheck() }
+            }
+            // the result goes under the button, over the empty space above the next heading, so the layout does not change
+            Item {
                 Layout.fillWidth: true
-                spacing: 14
-                EbButton {
-                    text: root.checking ? qsTr("Checking…") : qsTr("Check for updates")
-                    enabled: !root.checking
-                    onClicked: { upToDateTimer.stop(); root.updateText = ""; root.checking = true; root.backend.startUpdateCheck() }
-                }
-                EbLabel { 
-                    Layout.fillWidth: true
+                Layout.preferredHeight: 0
+                Layout.topMargin: -8
+                Layout.bottomMargin: -6
+                EbLabel {
+                    width: parent.width
                     wrapMode: Text.Wrap
                     textFormat: Text.StyledText
                     linkColor: palette.highlight
@@ -698,7 +701,7 @@ Item {
             }
 
             // -------- about
-            EbLabel { text: qsTr("About"); font.pixelSize: 20; font.weight: Font.DemiBold; Layout.topMargin: 16 }
+            EbLabel { text: qsTr("About"); font.pixelSize: 20; font.weight: Font.DemiBold; Layout.topMargin: 32 }
             EbLabel { 
                 Layout.fillWidth: true
                 wrapMode: Text.Wrap
