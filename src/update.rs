@@ -365,13 +365,22 @@ fn download(url: &str, dest: &Path, want: &str) -> Result<(), String> {
     }
 }
 
+fn staging_dir() -> PathBuf {
+    crate::config::scratch_dir().join("update")
+}
+
+/// Removes what an earlier update left behind (the downloaded archive or installer). Called once at startup.
+pub fn clean_up() {
+    let _ = std::fs::remove_dir_all(staging_dir());
+}
+
 fn run_install(rel: &Release) -> Result<(), String> {
     if !official(&rel.asset_url) || !official(&rel.sums_url) {
         return Err(tr!("the update isn't on EasyBoard's release page"));
     }
     let sums = http_text(&rel.sums_url)?;
     let want = expected_hash(&sums, &rel.asset_name).ok_or_else(|| tr!("the release has no checksum for this file, so it isn't installed"))?;
-    let staging = std::env::temp_dir().join("easyboard-update");
+    let staging = staging_dir();
     let _ = std::fs::remove_dir_all(&staging);
     std::fs::create_dir_all(&staging).map_err(|e| e.to_string())?;
     match rel.method {
@@ -566,7 +575,8 @@ fn install_windows_files(zip: &Path, app: &Path) -> Result<(), String> {
     if !stage.join("easyboard.exe").is_file() {
         return fail(tr!("the update has an unexpected layout"));
     }
-    let script = std::env::temp_dir().join("easyboard-update.cmd");
+    let script = crate::config::scratch_dir().join("update.cmd");
+    let _ = std::fs::create_dir_all(crate::config::scratch_dir());
     if let Err(e) = std::fs::write(&script, windows_update_script(std::process::id(), &stage, app)) {
         return fail(tr!("could not write the update script: %1", e));
     }
@@ -596,7 +606,7 @@ fn install_mac(dmg: &Path, app: &Path) -> Result<(), String> {
         let o = std::process::Command::new(cmd).args(args).output().map_err(|e| tr!("could not run %1: %2", cmd, e))?;
         if o.status.success() { Ok(()) } else { Err(format!("{cmd}: {}", String::from_utf8_lossy(&o.stderr).trim())) }
     };
-    let mount = std::env::temp_dir().join("easyboard-update-mount");
+    let mount = crate::config::scratch_dir().join("update-mount");
     let _ = std::fs::create_dir_all(&mount);
     run("hdiutil", &["attach".as_ref(), "-nobrowse".as_ref(), "-readonly".as_ref(), "-mountpoint".as_ref(), mount.as_os_str(), dmg.as_os_str()])?;
     let new = PathBuf::from(format!("{}.new", app.display()));

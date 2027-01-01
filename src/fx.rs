@@ -421,7 +421,7 @@ pub fn ffmpeg_path() -> Option<std::path::PathBuf> {
     None
 }
 
-fn ffmpeg_command() -> Option<std::process::Command> {
+fn ffmpeg_command() -> std::process::Command {
     // Our own search first; otherwise let the OS resolve plain "ffmpeg" via PATH.
     #[allow(unused_mut)]
     let mut c = std::process::Command::new(ffmpeg_path().unwrap_or_else(|| "ffmpeg".into()));
@@ -430,7 +430,7 @@ fn ffmpeg_command() -> Option<std::process::Command> {
         use std::os::windows::process::CommandExt;
         c.creation_flags(0x0800_0000); // CREATE_NO_WINDOW
     }
-    Some(c)
+    c
 }
 
 /// File types that are videos (their sound is taken out with ffmpeg before it is used).
@@ -482,11 +482,10 @@ fn extract_to(video: &Path, dest: &Path) -> Result<(), String> {
     }
     std::fs::create_dir_all(dest.parent().unwrap_or(Path::new("."))).map_err(|e| e.to_string())?;
     let tmp = dest.with_extension("part.flac");
-    let mut cmd = ffmpeg_command().ok_or_else(|| tr!("ffmpeg was not found"))?;
-    let out = cmd
+    let out = ffmpeg_command()
         .args(["-nostdin", "-y", "-v", "error", "-i"])
         .arg(video)
-        .args(["-vn", "-map", "0:a:0", "-c:a", "flac"])
+        .args(["-vn", "-map", "0:a:0", "-ac", "2", "-c:a", "flac"])   // (stereo: the decoder reads two channels, so surround has to be mixed down here)
         .arg(&tmp)
         .stdout(std::process::Stdio::null())
         .stderr(std::process::Stdio::piped())
@@ -523,8 +522,7 @@ pub fn audio_source(path: &str) -> Result<(String, Option<std::path::PathBuf>), 
 /// Runs `ffmpeg -version`; the error says what was tried.
 pub fn ffmpeg_probe() -> Result<(), String> {
     let found = ffmpeg_path();
-    let mut c = ffmpeg_command().ok_or_else(|| tr!("ffmpeg was not found"))?;
-    match c
+    match ffmpeg_command()
         .arg("-version")
         .stdout(std::process::Stdio::null())
         .stderr(std::process::Stdio::null())
@@ -560,17 +558,11 @@ pub fn write_audio(path: &Path, d: &Decoded) -> Result<(), String> {
     if let Err(why) = ffmpeg_probe() {
         return Err(tr!("saving as .%1 needs ffmpeg: %2 (WAV works without it)", ext, why));
     }
-    let tmp_wav = std::env::temp_dir().join(format!("easyboard-edit-{}.wav", std::process::id()));
+    let stem = path.file_stem().and_then(|s| s.to_str()).unwrap_or("sound");
+    let tmp_wav = path.with_file_name(format!("{stem}.easyboard-tmp.wav"));
     write_wav(&tmp_wav, d)?;
-    let tmp_out = path.with_file_name(format!(
-        "{}.easyboard-tmp.{ext}",
-        path.file_stem().and_then(|s| s.to_str()).unwrap_or("sound")
-    ));
-    let Some(mut cmd) = ffmpeg_command() else {
-        let _ = std::fs::remove_file(&tmp_wav);
-        return Err(tr!("ffmpeg was not found"));
-    };
-    let out = cmd
+    let tmp_out = path.with_file_name(format!("{stem}.easyboard-tmp.{ext}"));
+    let out = ffmpeg_command()
         .args(["-y", "-loglevel", "error", "-i"])
         .arg(&tmp_wav)
         .args(codec)
@@ -632,6 +624,26 @@ mod video_tests {
             assert!(err.contains("no sound"), "{err}");
         }
         eprintln!("{tried} videos with sound tried");
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn surround_sound_keeps_its_center_channel() {
+        if !ffmpeg_available() {
+            return;
+        }
+        let dir = std::env::temp_dir().join(format!("eb-surround-test-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        // 5.1 with a tone on the center channel only (where the talking is in a film)
+        let args = ["-f", "lavfi", "-i", "sine=frequency=440:duration=1", "-filter_complex", "[0:a]pan=5.1|FC=c0[a]", "-map", "[a]", "-c:a", "flac"];
+        if let Some(v) = make(&dir, "s.mkv", &args) {
+            let dest = dir.join("s.flac");
+            extract_to(&v, &dest).unwrap();
+            let d = crate::decode::decode_file(&dest).unwrap();
+            let peak = |c: usize| d.samples.iter().skip(c).step_by(2).fold(0f32, |m, s| m.max(s.abs()));
+            assert!(peak(0) > 0.01 && peak(1) > 0.01, "the center channel is lost: {} {}", peak(0), peak(1));
+        }
         let _ = std::fs::remove_dir_all(&dir);
     }
 }

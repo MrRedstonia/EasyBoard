@@ -19,7 +19,6 @@ extern "C" {
     fn easyboard_system_font(buf: *mut std::os::raw::c_char, cap: i32) -> i32;
     fn easyboard_clipboard_file(buf: *mut std::os::raw::c_char, cap: i32) -> i32;
     fn easyboard_clipboard_clear();
-    fn easyboard_frame_height() -> i32;
     fn easyboard_window_blur(on: bool, radius: i32) -> bool;
     fn easyboard_window_shadow(radius: i32) -> bool;
     fn easyboard_window_menu(x: i32, y: i32) -> bool;
@@ -627,6 +626,13 @@ pub mod qobject {
         #[qinvokable]
         #[cxx_name = "dismissCrashReport"]
         fn dismiss_crash_report(self: &Backend);
+        /// True once after config.json could not be read and EasyBoard started with fresh settings.
+        #[qinvokable]
+        #[cxx_name = "configWasUnreadable"]
+        fn config_was_unreadable(self: &Backend) -> bool;
+        #[qinvokable]
+        #[cxx_name = "openConfigFolder"]
+        fn open_config_folder(self: &Backend);
         #[qinvokable]
         #[cxx_name = "openCrashReports"]
         fn open_crash_reports(self: &Backend);
@@ -653,9 +659,6 @@ pub mod qobject {
         #[qinvokable]
         #[cxx_name = "releaseNotes"]
         fn release_notes(self: &Backend) -> QString;
-        #[qinvokable]
-        #[cxx_name = "frameHeight"]
-        fn frame_height(self: &Backend) -> i32;
         #[qinvokable]
         #[cxx_name = "windowBlur"]
         fn window_blur(self: &Backend, on: bool, radius: i32) -> bool;
@@ -727,7 +730,7 @@ fn opt(q: &QString) -> Option<String> {
 
 /// Scratch folder for the recolored icons (not the config folder): per process, removed on quit.
 fn icon_dir() -> PathBuf {
-    let dir = std::env::temp_dir().join(format!("easyboard-icons-{}", std::process::id()));
+    let dir = crate::config::scratch_dir().join(format!("icons-{}", std::process::id()));
     let _ = fs::create_dir_all(&dir);
     dir
 }
@@ -980,6 +983,18 @@ impl qobject::Backend {
         crate::crash::dismiss();
     }
 
+    fn config_was_unreadable(&self) -> bool {
+        crate::config::take_unreadable()
+    }
+
+    fn open_config_folder(&self) {
+        let dir = crate::config::config_dir();
+        let _ = fs::create_dir_all(&dir);
+        if let Ok(c) = std::ffi::CString::new(dir.to_string_lossy().as_bytes()) {
+            unsafe { easyboard_open_folder(c.as_ptr()) };
+        }
+    }
+
     fn open_crash_reports(&self) {
         let dir = crate::crash::dir();
         let _ = fs::create_dir_all(&dir);
@@ -1019,10 +1034,6 @@ impl qobject::Backend {
         QString::from(&crate::notes::text())
     }
 
-    fn frame_height(&self) -> i32 {
-        unsafe { easyboard_frame_height() }
-    }
-
     /// A theme asked for the system to blur what is behind the window (`<window blur="true">`).
     /// True when it does, false when it can't (then the window keeps its opaque background).
     fn window_blur(&self, on: bool, radius: i32) -> bool {
@@ -1056,16 +1067,26 @@ impl qobject::Backend {
         HOTKEYS.with(|h| {
             let mut h = h.borrow_mut();
             if h.is_none() && !HOTKEYS_TRIED.with(|t| t.replace(true)) && hotkeys::available() {
-                *h = Hotkeys::new();
+                *h = Hotkeys::new(&c);
             }
             if let Some(h) = h.as_mut() {
                 h.poll(&c);
             }
         });
         let msg = std::mem::take(&mut *c.last_message.lock());
-        let can_hear = {
+        let (can_hear, sort, close_to_tray, tint, theme_follow, theme_dark, tray_follow, tray_dark, show_ids) = {
             let cfg = c.cfg.lock();
-            cfg.mix_mic && !cfg.input_device.is_empty()
+            (
+                cfg.mix_mic && !cfg.input_device.is_empty(),
+                cfg.sort_mode.clone(),
+                cfg.close_to_tray,
+                cfg.tint,
+                cfg.theme_follow,
+                cfg.theme_dark,
+                cfg.tray_follow,
+                cfg.tray_dark,
+                cfg.show_ids,
+            )
         };
         let v = serde_json::json!({
             "rev": c.revision.load(Ordering::SeqCst),
@@ -1084,16 +1105,16 @@ impl qobject::Backend {
             "loopAll": c.mixer.loop_all(),
             "hearSelf": crate::audio::hear::on(),
             "canHearSelf": can_hear,
-            "sort": c.cfg.lock().sort_mode.clone(),
-            "closeToTray": c.cfg.lock().close_to_tray,
-            "tint": c.cfg.lock().tint,
-            "themeFollow": c.cfg.lock().theme_follow,
-            "themeDark": c.cfg.lock().theme_dark,
+            "sort": sort,
+            "closeToTray": close_to_tray,
+            "tint": tint,
+            "themeFollow": theme_follow,
+            "themeDark": theme_dark,
             "muted": c.muted_state(),
-            "trayFollow": c.cfg.lock().tray_follow,
-            "trayDark": c.cfg.lock().tray_dark,
+            "trayFollow": tray_follow,
+            "trayDark": tray_dark,
             "sysDark": unsafe { easyboard_system_dark() },
-            "showIds": c.cfg.lock().show_ids,
+            "showIds": show_ids,
             "wallpaper": c.wallpaper_json(),
         });
         QString::from(&v.to_string())
@@ -1191,7 +1212,7 @@ impl qobject::Backend {
             extern "C" {
                 fn easyboard_dragged_picture(path: *const std::os::raw::c_char) -> bool;
             }
-            let dir = std::env::temp_dir().join("easyboard-dropped");
+            let dir = crate::config::scratch_dir().join("dropped");
             let stamp = std::time::SystemTime::now()
                 .duration_since(std::time::UNIX_EPOCH)
                 .map(|d| d.as_nanos())
@@ -1216,7 +1237,8 @@ impl qobject::Backend {
             // Qt from finding the app it belongs to). Written here first; only copying it into
             // /usr/local/bin, which is in every Terminal's PATH but belongs to the system, needs the
             // administrator password.
-            let tmp = std::env::temp_dir().join("easyboard-command");
+            let tmp = crate::config::scratch_dir().join("command");
+            let _ = fs::create_dir_all(crate::config::scratch_dir());
             let body = format!("#!/bin/sh\n# EasyBoard's Terminal command (installed by its first-run setup)\nexec \"{exe}\" \"$@\"\n");
             if let Err(e) = fs::write(&tmp, body) {
                 return QString::from(&e.to_string());

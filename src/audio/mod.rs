@@ -15,7 +15,9 @@ pub mod apps;
 
 /// "Hear yourself": the microphone is also played on the local output.
 pub mod hear {
-    use std::{collections::VecDeque, sync::atomic::{AtomicBool, Ordering}};
+    use std::sync::atomic::{AtomicBool, Ordering};
+    #[cfg(target_os = "linux")]
+    use std::collections::VecDeque;
 
     static ON: AtomicBool = AtomicBool::new(false);
     /// Microphone audio on its way to the local output (interleaved stereo, 48 kHz; Linux).
@@ -60,9 +62,6 @@ pub mod hear {
             }
         }
     }
-    #[cfg(not(target_os = "linux"))]
-    #[allow(dead_code)]
-    fn _unused(_: &VecDeque<f32>) {}
 }
 
 #[cfg(target_os = "linux")]

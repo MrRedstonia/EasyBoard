@@ -200,6 +200,8 @@ impl Mixer {
             self.active[1].load(Ordering::SeqCst),
         ];
         let mut scratch = self.scratch.lock();
+        // the level falls off over about a fifth of a second, so it reads as a level, not as noise
+        let fall = (-(buf.len() as f32 / 2.0) / out_rate as f32 / 0.2).exp();
         for v in voices.iter_mut() {
             if v.done[out] {
                 continue;
@@ -248,8 +250,6 @@ impl Mixer {
             if outcome == Outcome::End {
                 v.done[out] = true;
             }
-            // falls off over about a fifth of a second, so it reads as a level, not as noise
-            let fall = (-(buf.len() as f32 / 2.0) / out_rate as f32 / 0.2).exp();
             v.level[out] = peak.max(v.level[out] * fall);
         }
 

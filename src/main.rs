@@ -223,6 +223,14 @@ fn main() {
     crash::READY.store(true, Ordering::SeqCst);
     core.start_mute_watcher();
     if let Err(e) = ipc::serve(core.clone()) {
+        // two EasyBoards started at the same moment: the other one got the name first and is the one that runs
+        if ipc::instance_running() {
+            for f in &theme_files {
+                let _ = ipc::send(&format!("install-theme {f}"));
+            }
+            let _ = ipc::send("show");
+            std::process::exit(0);
+        }
         eprintln!("could not start IPC server: {e}");
     }
 
@@ -246,6 +254,7 @@ fn main() {
     notes::refresh();
     themes::install_builtins();
     fx::clean_video_audio();
+    update::clean_up();
     // activate the theme's icons before the window loads
     let mut theme = core.cfg.lock().theme.clone();
     // the last run crashed or froze in the window: the theme goes back to the default (it stays installed)
@@ -293,7 +302,7 @@ fn main() {
     {
         let core = core.clone();
         std::thread::spawn(move || {
-            std::thread::sleep(std::time::Duration::from_secs(8));
+            std::thread::sleep(std::time::Duration::from_secs(30));
             if !ui::backend::UI_READY.load(Ordering::SeqCst) {
                 eprintln!(
                     "error: the EasyBoard interface failed to load. Check the Qt/QML messages \

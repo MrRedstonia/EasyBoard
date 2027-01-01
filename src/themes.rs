@@ -17,6 +17,8 @@ pub fn themes_dir() -> PathBuf {
 /// Marks a built-in theme folder that EasyBoard manages. Delete it to keep your own edits: the
 /// folder is then never touched again.
 const MARKER: &str = ".builtin";
+/// Most a theme file may come to once unpacked.
+const MAX_UNPACKED: u64 = 200_000_000;
 
 macro_rules! files {
     ($dir:literal: $($f:literal),* $(,)?) => {
@@ -101,7 +103,7 @@ fn id_of(root: roxmltree::Node) -> Result<Option<String>, String> {
     }
 }
 
-/// The folder name for a theme without an id: the folder it was packed in (or the file's name), made safe.
+/// The folder name to use when there is no id: the folder it was packed in (or the file's name), made safe.
 fn fallback_folder(prefix: &Path, file: &Path) -> String {
     let name = prefix
         .file_name()
@@ -345,11 +347,18 @@ fn is_ident(c: char) -> bool {
     c.is_alphanumeric() || c == '_' || c == '$'
 }
 
-/// The code of a QML/JS file without its comments and with the insides of its strings blanked out
-/// (what is said in a comment or a text can't do anything).
-fn code_only(text: &str) -> String {
+/// The code of a QML/JS file without its comments and with the insides of its strings blanked out (what is said in a
+/// comment or a text can't do anything), and the places where the check can't be sure what it is reading: a
+/// backslash outside a text, a regular expression, and a slash with a quote after it on the same line (a division
+/// or a regular expression? Reading it wrongly could hide code from the check). Those are refused, because a check
+/// that guesses can be led astray by someone who wants it to.
+fn read_code(text: &str) -> (String, Vec<(usize, &'static str)>) {
     let c: Vec<char> = text.chars().collect();
+    let line_at = |i: usize| 1 + c[..i.min(c.len())].iter().filter(|x| **x == '\n').count();
     let mut out = String::with_capacity(text.len());
+    let mut doubt = Vec::new();
+    // the last thing that was code (not a space, comment or text), to tell a division from a regular expression
+    let (mut prev, mut word) = (None::<char>, String::new());
     let mut i = 0;
     while i < c.len() {
         match c[i] {
@@ -375,21 +384,51 @@ fn code_only(text: &str) -> String {
                 }
                 out.push(q);
                 i += 1;
+                prev = Some(q);
+                word.clear();
             }
-            ch => { out.push(ch); i += 1; }
+            '/' => {
+                let regex_here = match prev {
+                    None => true,
+                    Some(p) if is_ident(p) => matches!(word.as_str(), "return" | "typeof" | "instanceof" | "in" | "of" | "new" | "delete" | "void" | "throw" | "case" | "do" | "else"),
+                    Some(p) => "(,=:[!&|?{;+-*%<>~^".contains(p),
+                };
+                let line_end = c[i + 1..].iter().position(|x| *x == '\n').map_or(c.len(), |n| i + 1 + n);
+                let quoted = c[i + 1..line_end].iter().position(|x| *x == '/').is_some_and(|n| c[i + 1..i + 1 + n].iter().any(|x| matches!(x, '"' | '\'' | '`')));
+                if regex_here {
+                    doubt.push((line_at(i), "a regular expression"));
+                } else if quoted {
+                    doubt.push((line_at(i), "a slash with a quote after it (a division, or a regular expression?)"));
+                }
+                out.push('/');
+                i += 1;
+                prev = Some('/');
+                word.clear();
+            }
+            ch => {
+                if ch == '\\' {
+                    doubt.push((line_at(i), "a backslash outside a text"));
+                }
+                out.push(ch);
+                if !ch.is_whitespace() {
+                    prev = Some(ch);
+                    if is_ident(ch) { word.push(ch) } else { word.clear() }
+                }
+                i += 1;
+            }
         }
     }
-    out
+    (out, doubt)
 }
 
 /// Everything in one file's code that the sandbox can't allow, as "file:line uses X (it ...)". (A scan of the text:
 /// it catches honest mistakes and lazy attacks; the sandbox itself is what keeps files, the network and the app out of
 /// reach.) Whole words only: `retrieval(` or `myFunction(` are fine.
 fn code_problems(name: &str, raw: &str) -> Vec<String> {
-    let text = code_only(raw);
+    let (text, doubt) = read_code(raw);
     let chars: Vec<char> = text.chars().collect();
     let line_of = |idx: usize| 1 + chars[..idx.min(chars.len())].iter().filter(|c| **c == '\n').count();
-    let mut out = Vec::new();
+    let mut out: Vec<String> = doubt.into_iter().map(|(line, what)| format!("{name}:{line} has {what} (the check can't tell what it does, so the code is refused)")).collect();
     let starts_at = |i: usize, w: &str| w.chars().enumerate().all(|(k, ch)| chars.get(i + k) == Some(&ch));
     let mut i = 0;
     while i < chars.len() {
@@ -423,6 +462,18 @@ fn code_problems(name: &str, raw: &str) -> Vec<String> {
     out
 }
 
+/// True when the text has an `import` of a module or folder in it (`import QtQuick`, `import "parts"`): QML that
+/// does anything needs one.
+fn imports_something(text: &str) -> bool {
+    text.match_indices("import").any(|(i, _)| {
+        let before = text[..i].chars().next_back();
+        let after: Vec<char> = text[i + 6..].chars().take(16).collect();
+        before.is_none_or(|c| !is_ident(c) && c != '.')
+            && after.first().is_some_and(|c| c.is_whitespace())
+            && after.iter().find(|c| !c.is_whitespace()).is_some_and(|c| *c == '"' || c.is_ascii_uppercase())
+    })
+}
+
 /// All the problems in a theme folder's code (see `code_problems`); empty when it is fine for the sandbox.
 fn sandbox_problems(dir: &Path) -> Vec<String> {
     fn scan(dir: &Path, root: &Path, depth: u32, out: &mut Vec<String>) {
@@ -430,19 +481,27 @@ fn sandbox_problems(dir: &Path) -> Vec<String> {
         let mut entries: Vec<_> = rd.flatten().map(|e| e.path()).collect();
         entries.sort();
         for p in entries {
+            let name = p.strip_prefix(root).unwrap_or(&p).to_string_lossy().replace('\\', "/");
             if p.is_dir() {
                 if depth < 8 {
                     scan(&p, root, depth + 1, out);
+                } else {
+                    out.push(format!("{name}: folders nested too deeply for the check (more than 8 levels)"));
                 }
                 continue;
             }
-            let ext = p.extension().and_then(|x| x.to_str()).unwrap_or("").to_ascii_lowercase();
-            if !["qml", "js", "mjs"].contains(&ext.as_str()) {
+            let Ok(bytes) = fs::read(&p) else {
+                out.push(format!("{name}: could not be read for the check"));
                 continue;
+            };
+            // read the way QML reads it: a file with an odd byte in it is still code, and must not go unchecked
+            let text = String::from_utf8_lossy(&bytes);
+            let ext = p.extension().and_then(|x| x.to_str()).unwrap_or("").to_ascii_lowercase();
+            // QML loads code from a file of any name (a Loader's source can be "x.txt"), so a file that starts like QML is
+            // checked like QML, whatever it is called
+            if ["qml", "js", "mjs"].contains(&ext.as_str()) || imports_something(&text) {
+                out.extend(code_problems(&name, &text));
             }
-            let Ok(text) = fs::read_to_string(&p) else { continue };
-            let name = p.strip_prefix(root).unwrap_or(&p).to_string_lossy().replace('\\', "/");
-            out.extend(code_problems(&name, &text));
         }
     }
     let mut out = Vec::new();
@@ -502,17 +561,20 @@ pub fn list() -> Vec<Value> {
             .and_then(|p| inside(&dir, p))
             .map(|p| file_url(&p))
             .unwrap_or_default();
+        let builtin = is_builtin(&dir);
+        let (opt_out, opt_out_reason) = sandbox_opt_out(root);
+        let code = !builtin && has_code(&dir);
         out.push(json!({
             "id": id,
             "name": local(root, "name").unwrap_or(&id),
             "author": root.attribute("author").unwrap_or(""),
             "description": local(root, "description").unwrap_or(""),
             "version": root.attribute("version").unwrap_or(""),
-            "builtin": is_builtin(&dir),
+            "builtin": builtin,
             // code that runs outside the sandbox (a theme you added that turned it off)
-            "unsandboxed": !is_builtin(&dir) && has_code(&dir) && sandbox_opt_out(root).0,
-            "unsandboxedReason": sandbox_opt_out(root).1,
-            "blocked": if !is_builtin(&dir) && has_code(&dir) && !sandbox_opt_out(root).0 { sandbox_violation(&dir).unwrap_or_default() } else { String::new() },
+            "unsandboxed": code && opt_out,
+            "unsandboxedReason": opt_out_reason,
+            "blocked": if code && !opt_out { sandbox_violation(&dir).unwrap_or_default() } else { String::new() },
             "window": c("window"),
             "accent": c("accent"),
             "text": c("text"),
@@ -521,7 +583,7 @@ pub fn list() -> Vec<Value> {
             "style": current,
         }));
     }
-    out.sort_by_key(|v| (!v["builtin"].as_bool().unwrap_or(false), v["id"] == "legacy", v["name"].as_str().unwrap_or("").to_lowercase()));
+    out.sort_by_cached_key(|v| (!v["builtin"].as_bool().unwrap_or(false), v["id"] == "legacy", v["name"].as_str().unwrap_or("").to_lowercase()));
     out
 }
 
@@ -569,6 +631,7 @@ pub fn load(id: &str) -> Result<Value, String> {
     let win = attrs("window");
     let side = attrs("sidebar");
     let layout = attrs("layout");
+    let controls = attrs("controls");
     let anim = attrs("animations");
 
     let mut icons = HashMap::new();
@@ -732,22 +795,22 @@ pub fn load(id: &str) -> Result<Value, String> {
         },
         // <controls radius="..."/>: corner radius of buttons, drop-downs and fields (999 = fully round)
         "controls": {
-            "radius": num(&attrs("controls"), "radius", -1.0),
+            "radius": num(&controls, "radius", -1.0),
             // the theme's surface part (<replace part="surface">) under buttons, drop-downs and fields too
-            "surface": attrs("controls").get("surface").and_then(|v| v.as_str()) == Some("true"),
+            "surface": controls.get("surface").and_then(|v| v.as_str()) == Some("true"),
             // false: no borders on controls, boxes and menus, and none on focus / selection / open
-            "borders": attrs("controls").get("borders").and_then(|v| v.as_str()) != Some("false"),
-            // grow under the mouse / sink when pressed (1 = off)
+            "borders": controls.get("borders").and_then(|v| v.as_str()) != Some("false"),
             // the on / off switch: its track (0 = EasyBoard's 44 x 24) and the knob's width at rest (0 = round)
-            "switchWidth": num(&attrs("controls"), "switchWidth", 0.0).clamp(0.0, 90.0),
-            "switchHeight": num(&attrs("controls"), "switchHeight", 0.0).clamp(0.0, 44.0),
-            "switchKnobWidth": num(&attrs("controls"), "switchKnobWidth", 0.0).clamp(0.0, 70.0),
-            "hoverScale": num(&attrs("controls"), "hoverScale", 1.0).clamp(1.0, 1.2),
-            "pressScale": num(&attrs("controls"), "pressScale", 1.0).clamp(0.8, 1.0),
+            "switchWidth": num(&controls, "switchWidth", 0.0).clamp(0.0, 90.0),
+            "switchHeight": num(&controls, "switchHeight", 0.0).clamp(0.0, 44.0),
+            "switchKnobWidth": num(&controls, "switchKnobWidth", 0.0).clamp(0.0, 70.0),
+            // grow under the mouse / sink when pressed (1 = off)
+            "hoverScale": num(&controls, "hoverScale", 1.0).clamp(1.0, 1.2),
+            "pressScale": num(&controls, "pressScale", 1.0).clamp(0.8, 1.0),
             // menus fade and scale in when they open
-            "menuAnimation": attrs("controls").get("menuAnimation").and_then(|v| v.as_str()) == Some("true"),
+            "menuAnimation": controls.get("menuAnimation").and_then(|v| v.as_str()) == Some("true"),
             // how the Colors button shows hidden colors: "dots" (default) or "border" (colored outline)
-            "hiddenColors": if attrs("controls").get("hiddenColors").and_then(|v| v.as_str()) == Some("border") { "border" } else { "dots" },
+            "hiddenColors": if controls.get("hiddenColors").and_then(|v| v.as_str()) == Some("border") { "border" } else { "dots" },
         },
         // <audio levels="lazy|accurate"/>: how often a theme's `soundLevel` updates (10 times a second, or every ~16 ms)
         "audio": {
@@ -787,16 +850,16 @@ pub fn load(id: &str) -> Result<Value, String> {
             "uniform": tiles.get("uniform").and_then(|v| v.as_str()) == Some("true"),
             // the theme's surface part under each tile too
             "surface": tiles.get("surface").and_then(|v| v.as_str()) == Some("true"),
-            // "left" (default) or "center": where the columns of tiles sit in the Soundboard's box
             // tile width in pixels (0 = the usual 190); pictures="false": no picture square, just the name;
             // ids="false": never show the sound IDs on tiles
             "width": num(&tiles, "width", 0.0).clamp(0.0, 360.0),
             "pictures": tiles.get("pictures").and_then(|v| v.as_str()) != Some("false"),
             "ids": tiles.get("ids").and_then(|v| v.as_str()) != Some("false"),
+            // "left" (default) or "center": where the columns of tiles sit in the Soundboard's box
             "align": if tiles.get("align").and_then(|v| v.as_str()) == Some("center") { "center" } else { "left" },
             "hoverScale": num(&tiles, "hoverScale", 1.0).clamp(1.0, 1.3),
             // when a GIF on a tile plays: "playing" (default: while its sound plays), "always", "hover" or "never"
-            "gifs": match tiles.get("gifs").and_then(|v| v.as_str()) { Some(m @ ("always" | "hover" | "never")) => m, _ => "playing" },
+            "gifs": tiles.get("gifs").and_then(|v| v.as_str()).filter(|m| matches!(*m, "always" | "hover" | "never")).unwrap_or("playing"),
             "editButton": tiles.get("editButton").and_then(|v| v.as_str()) != Some("false"),
             // the round select button in the corner shows on hover (it still shows while selecting)
             "selectButton": tiles.get("selectButton").and_then(|v| v.as_str()) != Some("false"),
@@ -875,12 +938,18 @@ pub fn inspect_zip(path: &Path) -> Result<Value, String> {
 
 /// Unpacks what is under `prefix` in a theme file into `dest`.
 fn unpack(zip: &mut zip::ZipArchive<fs::File>, prefix: &Path, dest: &Path) -> Result<(), String> {
+    unpack_up_to(zip, prefix, dest, MAX_UNPACKED)
+}
+
+fn unpack_up_to(zip: &mut zip::ZipArchive<fs::File>, prefix: &Path, dest: &Path, max: u64) -> Result<(), String> {
+    let mut left = max;
     for i in 0..zip.len() {
         let mut f = zip.by_index(i).map_err(|e| e.to_string())?;
         // enclosed_name refuses "../" and absolute paths, so nothing lands outside the folder
         let Some(name) = f.enclosed_name() else { continue };
         let Ok(rel) = name.strip_prefix(prefix) else { continue };
-        if rel.as_os_str().is_empty() {
+        // the marker is EasyBoard's own: a theme that brings it along would count as built in (and be removed at the next start)
+        if rel.as_os_str().is_empty() || rel == Path::new(MARKER) {
             continue;
         }
         let out = dest.join(rel);
@@ -890,9 +959,13 @@ fn unpack(zip: &mut zip::ZipArchive<fs::File>, prefix: &Path, dest: &Path) -> Re
             if let Some(p) = out.parent() {
                 fs::create_dir_all(p).map_err(|e| e.to_string())?;
             }
-            let mut buf = Vec::new();
-            f.read_to_end(&mut buf).map_err(|e| e.to_string())?;
-            fs::write(&out, buf).map_err(|e| e.to_string())?;
+            // what the file says about its size proves nothing, so the count is of what really comes out
+            let mut file = fs::File::create(&out).map_err(|e| e.to_string())?;
+            let n = std::io::copy(&mut (&mut f).take(left + 1), &mut file).map_err(|e| e.to_string())?;
+            if n > left {
+                return Err(tr!("This theme is too big (more than %1 MB unpacked).", max / 1_000_000));
+            }
+            left -= n;
         }
     }
     Ok(())
@@ -906,7 +979,7 @@ pub fn check(path: &Path) -> (String, bool) {
     let mut ok = true;
     let mut say = |mark: &str, text: String| out.push_str(&format!("{mark} {text}\n"));
     // a file is unpacked to a folder of its own first
-    let tmp = std::env::temp_dir().join(format!("easyboard-check-{}", std::process::id()));
+    let tmp = crate::config::scratch_dir().join(format!("check-{}", std::process::id()));
     let dir = if path.is_dir() {
         path.to_path_buf()
     } else {
@@ -1024,8 +1097,18 @@ pub fn install_zip(path: &Path) -> Result<(String, bool), String> {
             return Err(e);
         }
     };
-    let _ = fs::remove_dir_all(&dest);
-    fs::rename(&tmp, &dest).map_err(|e| tr!("Could not install the theme: %1", e))?;
+    // the old copy is put aside first, so that a failure leaves the theme as it was
+    let aside = base.join(format!(".replaced-{}", std::process::id()));
+    let _ = fs::remove_dir_all(&aside);
+    let had_old = dest.exists() && fs::rename(&dest, &aside).is_ok();
+    if let Err(e) = fs::rename(&tmp, &dest) {
+        if had_old {
+            let _ = fs::rename(&aside, &dest);
+        }
+        let _ = fs::remove_dir_all(&tmp);
+        return Err(tr!("Could not install the theme: %1", e));
+    }
+    let _ = fs::remove_dir_all(&aside);
     let folder = dest.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
     Ok((folder, replaced))
 }
@@ -1102,7 +1185,7 @@ mod tests {
         fs::write(base.join("kitty/theme.xml"), r#"<theme id="easyboard.kitty" name="Kitty"/>"#).unwrap();
         fs::write(base.join("kitty").join(MARKER), "x").unwrap();
         assert!(plan_install(&base, Some("easyboard.kitty"), "x").is_err());
-        // a theme without an id gets its own folder ...
+        // a name that is taken gets a number ...
         fs::create_dir_all(base.join("Plain")).unwrap();
         fs::write(base.join("Plain/theme.xml"), r#"<theme name="Plain"/>"#).unwrap();
         let (dir, replaced) = plan_install(&base, None, "Plain").unwrap();
@@ -1110,7 +1193,7 @@ mod tests {
         // ... a new name just gets its folder ...
         let (dir, replaced) = plan_install(&base, None, "Brand new").unwrap();
         assert!(!replaced && dir.ends_with("Brand new"));
-        // ... and never replaces a built-in theme or one that has an id
+        // ... and the folder of a built-in theme, or of one that has an id, is never reused
         let (dir, replaced) = plan_install(&base, None, "kitty").unwrap();
         assert!(!replaced && dir.ends_with("kitty-2"));
         let (dir, replaced) = plan_install(&base, None, "old-folder").unwrap();
@@ -1175,6 +1258,30 @@ mod tests {
     }
 
     #[test]
+    fn unpacking_stops_at_the_size_limit_and_never_brings_the_built_in_marker() {
+        use std::io::Write;
+        let base = std::env::temp_dir().join(format!("eb-unpack-test-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&base);
+        fs::create_dir_all(&base).unwrap();
+        let path = base.join("t.zip");
+        let mut zip = zip::ZipWriter::new(fs::File::create(&path).unwrap());
+        let opts = zip::write::SimpleFileOptions::default();
+        for (name, body) in [("theme.xml", vec![b'x'; 100]), (MARKER, b"x".to_vec()), ("pics/a.png", vec![0u8; 6000])] {
+            zip.start_file(name, opts).unwrap();
+            zip.write_all(&body).unwrap();
+        }
+        zip.finish().unwrap();
+        let open = || zip::ZipArchive::new(fs::File::open(&path).unwrap()).unwrap();
+        let out = base.join("ok");
+        unpack_up_to(&mut open(), Path::new(""), &out, 10_000).unwrap();
+        assert!(out.join("theme.xml").is_file() && out.join("pics/a.png").is_file());
+        assert!(!out.join(MARKER).exists(), "a theme can't call itself built in");
+        let err = unpack_up_to(&mut open(), Path::new(""), &base.join("big"), 5_000).unwrap_err();
+        assert!(err.contains("too big"), "{err}");
+        let _ = fs::remove_dir_all(&base);
+    }
+
+    #[test]
     fn style_is_laid_over_the_theme() {
         let dir = std::env::temp_dir().join(format!("eb-style-test-{}", std::process::id()));
         let _ = fs::remove_dir_all(&dir);
@@ -1222,6 +1329,62 @@ mod sandbox_tests {
         let r = sandbox_violation(&dir);
         let _ = fs::remove_dir_all(&dir);
         r
+    }
+
+    /// Like `violation`, for a folder of several files (raw bytes).
+    fn violation_in(files: &[(&str, &[u8])]) -> Option<String> {
+        let dir = std::env::temp_dir().join(format!("eb-sbx-multi-{}-{}", std::process::id(), files.len()));
+        let _ = fs::remove_dir_all(&dir);
+        for (name, body) in files {
+            let p = dir.join(name);
+            fs::create_dir_all(p.parent().unwrap()).unwrap();
+            fs::write(p, body).unwrap();
+        }
+        let r = sandbox_violation(&dir);
+        let _ = fs::remove_dir_all(&dir);
+        r
+    }
+
+    #[test]
+    fn what_the_check_cannot_read_is_refused() {
+        for code in [
+            // a regular expression with a quote in it: read as a text, it would hide what follows
+            "Item { property var r: /\"/\n Component.onCompleted: Qt.quit()\n property string s: \"x\" }",
+            "Item { property var r: /[//]/; Component.onCompleted: Qt.quit() }",
+            // after a parenthesis it may be a division, so it is the quote that gives it away
+            "Item { Component.onCompleted: { if (true) /\"/.test(x); Qt.quit(); var s = \"y\" } }",
+            // a name written with an escape
+            "Item { Component.onCompleted: Qt.qu\\u0069t() }",
+            "Item { property var f: ev\\u0061l }",
+        ] {
+            assert!(violation("c.qml", code).is_some(), "{code}");
+        }
+        // (a division and a text with a slash on the same line look like a regular expression with a quote in it)
+        assert!(violation("c.qml", "Item { property real a: x / 2; property string t: \"a/b\" }").is_some());
+        // divisions are fine
+        for code in [
+            "Item { width: parent.width / 2; height: (parent.height + 4) / 2 - 1 / 3 }",
+            "Item { property real a: x / y / 2; property var b: arr[1] / 2\n property string t: \"a/b\" }",
+            "Item {\n width: 4 / 2\n // see http://x/y\n /* and \"this\" / that */\n }",
+        ] {
+            assert!(violation("c.qml", code).is_none(), "{code}");
+        }
+    }
+
+    #[test]
+    fn no_file_is_left_unchecked() {
+        // one odd byte, and the file was skipped: QML reads it anyway
+        assert!(violation_in(&[("a.qml", b"import QtQuick\nItem { // \xff\n Component.onCompleted: Qt.quit() }")]).is_some());
+        // code in a file of another name, loaded with a Loader
+        let payload: &[u8] = b"import QtQuick\nItem { Component.onCompleted: Qt.quit() }";
+        assert!(violation_in(&[("a.qml", b"import QtQuick\nItem { Loader { source: \"p.txt\" } }"), ("p.txt", payload)]).is_some());
+        assert!(violation_in(&[("a.qml", b"import QtQuick\nItem {}"), ("pic.png", payload)]).is_some());
+        // pictures, notes and the like are not code
+        let png: &[u8] = &[0x89, b'P', b'N', b'G', 13, 10, 26, 10, 0, 0, 0, 13, b'I', b'H', b'D', b'R', b'"', b'/', b'\\', 0, 255];
+        assert!(violation_in(&[("a.qml", b"import QtQuick\nItem {}"), ("pic.png", png), ("notes.txt", b"You can import this theme, or \"not\" (and/or \"so\").")]).is_none());
+        // too deep to look at
+        let deep = "a/b/c/d/e/f/g/h/i/j/x.qml";
+        assert!(violation_in(&[("a.qml", b"import QtQuick\nItem {}"), (deep, b"import QtQuick\nItem {}")]).is_some());
     }
 
     #[test]

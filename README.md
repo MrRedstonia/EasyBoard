@@ -182,7 +182,7 @@ easyboard -h, --help                               show help
 <summary><b>Build from source</b></summary>
 <br>
 
-You need Rust (stable), Qt 6.6 or newer and a C++17 compiler.
+You need Rust 1.88 or newer, Qt 6.6 or newer and a C++17 compiler.
 On Linux you also need `libpulse-dev` and `pactl` (from `pulseaudio-utils` or `pipewire-pulse`).
 
 ```

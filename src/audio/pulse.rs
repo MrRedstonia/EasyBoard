@@ -539,6 +539,7 @@ fn spawn_virtual_feed(mixer: Arc<Mixer>, mic: Option<String>, mic_feed: bool, st
             let mut sb = vec![0f32; CHUNK_FRAMES * 2];
             let mut out = vec![0f32; CHUNK_FRAMES * 2];
             let mut mb = vec![0u8; bytes_per_chunk as usize];
+            let mut mic_buf: Vec<f32> = Vec::with_capacity(CHUNK_FRAMES * 2);
             let f = |buf: &[u8], i: usize| f32::from_le_bytes(buf[i * 4..i * 4 + 4].try_into().unwrap());
             // one chunk of audio (512 frames: 10 2/3 ms) per step, when no microphone sets the pace
             let period = std::time::Duration::from_micros(CHUNK_FRAMES as u64 * 1_000_000 / 48_000);
@@ -552,33 +553,29 @@ fn spawn_virtual_feed(mixer: Arc<Mixer>, mic: Option<String>, mic_feed: bool, st
                     Ok(r) => r,
                     Err(e) => {
                         log::warn!("virtual input: cannot open the microphone: {e:?}");
-                        // the soundboard keeps going while the microphone is missing
-                        let until = std::time::Instant::now() + std::time::Duration::from_secs(2);
-                        let mut next = std::time::Instant::now();
-                        while std::time::Instant::now() < until && !stop.load(Ordering::SeqCst) {
-                            feed_once(&mixer, &mut sink, mic_out.as_mut(), &mut sb, &mut out, None);
-                            next += period;
-                            let now = std::time::Instant::now();
-                            if next > now { thread::sleep(next - now) } else { next = now }
-                        }
+                        feed_without_mic(&mixer, &mut sink, mic_out.as_mut(), &mut sb, &mut out, 2, &stop);
                         continue;
                     }
                 };
                 let mut next = std::time::Instant::now();
                 while !stop.load(Ordering::SeqCst) {
-                    let mic_samples = match &rec {
+                    let have_mic = match &rec {
                         Some(r) => {
                             if r.read(&mut mb).is_err() {
-                                break; // reopen the microphone
+                                // gone: the soundboard goes on for a moment, then the microphone is opened again
+                                feed_without_mic(&mixer, &mut sink, mic_out.as_mut(), &mut sb, &mut out, 1, &stop);
+                                break;
                             }
-                            Some((0..CHUNK_FRAMES * 2).map(|i| f(&mb, i)).collect::<Vec<f32>>())
+                            mic_buf.clear();
+                            mic_buf.extend((0..CHUNK_FRAMES * 2).map(|i| f(&mb, i)));
+                            true
                         }
-                        None => None,
+                        None => false,
                     };
-                    if let Some(m) = &mic_samples {
-                        super::hear::push(m);
+                    if have_mic {
+                        super::hear::push(&mic_buf);
                     }
-                    feed_once(&mixer, &mut sink, mic_out.as_mut(), &mut sb, &mut out, mic_samples.as_deref());
+                    feed_once(&mixer, &mut sink, mic_out.as_mut(), &mut sb, &mut out, have_mic.then_some(&mic_buf[..]));
                     if rec.is_none() {
                         next += period;
                         let now = std::time::Instant::now();
@@ -589,6 +586,19 @@ fn spawn_virtual_feed(mixer: Arc<Mixer>, mic: Option<String>, mic_feed: bool, st
             mixer.set_output_active(OUT_VIRTUAL, false);
         })
         .expect("spawn audio thread")
+}
+
+/// The soundboard keeps going for `secs` seconds while there is no microphone (it is missing, or just stopped).
+fn feed_without_mic(mixer: &Mixer, sink: &mut Feed, mut mic_out: Option<&mut Feed>, sb: &mut [f32], out: &mut [f32], secs: u64, stop: &AtomicBool) {
+    let period = std::time::Duration::from_micros(CHUNK_FRAMES as u64 * 1_000_000 / 48_000);
+    let until = std::time::Instant::now() + std::time::Duration::from_secs(secs);
+    let mut next = std::time::Instant::now();
+    while std::time::Instant::now() < until && !stop.load(Ordering::SeqCst) {
+        feed_once(mixer, sink, mic_out.as_deref_mut(), sb, out, None);
+        next += period;
+        let now = std::time::Instant::now();
+        if next > now { thread::sleep(next - now) } else { next = now }
+    }
 }
 
 /// One 10 ms step of `spawn_virtual_feed`.

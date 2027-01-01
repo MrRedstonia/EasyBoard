@@ -129,7 +129,7 @@ impl StreamDecoder {
 pub fn decode_file(path: &Path) -> Result<Decoded, String> {
     let mut d = StreamDecoder::open(path)?;
     // room for the whole file up front: a very long one would otherwise be copied again at every doubling
-    let mut out: Vec<f32> = Vec::with_capacity(probe_duration(path).map_or(0, |s| (s * d.rate as f64 * 2.0) as usize).min(1 << 30));
+    let mut out: Vec<f32> = Vec::with_capacity(probe_duration(path).map_or(0, |s| (s * d.rate as f64 * 2.0) as usize).min(1 << 26));
     while let Some(block) = d.next_block()? {
         out.extend_from_slice(&block);
     }

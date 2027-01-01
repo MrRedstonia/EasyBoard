@@ -49,7 +49,7 @@ pub fn list_playing() -> Vec<AudioApp> {
         .filter(|t| seen.insert(t.app.key.clone()))
         .map(|t| t.app)
         .collect();
-    out.sort_by_key(|a| a.name.to_lowercase());
+    out.sort_by_cached_key(|a| a.name.to_lowercase());
     out
 }
 
@@ -80,7 +80,7 @@ fn router() {
     // routed apps changed, or 10 seconds passed; where there are no change events, every time.
     let mut cached: Vec<Target> = Vec::new();
     let mut seen: (Option<u64>, Vec<String>) = (None, Vec::new());
-    let mut fetched = Instant::now() - Duration::from_secs(60);
+    let mut fetched = Instant::now().checked_sub(Duration::from_secs(60)).unwrap_or_else(Instant::now);
     loop {
         let wanted_list = WANTED.lock().clone();
         let wanted: HashSet<String> = wanted_list.iter().cloned().collect();

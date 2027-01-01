@@ -117,7 +117,7 @@ fn scan_custom(dir: &std::path::Path) -> Vec<(String, String)> {
         let name = file.get("_name").and_then(|n| n.as_str()).map(str::trim).filter(|n| !n.is_empty()).unwrap_or(code);
         found.push((code.to_string(), name.to_string()));
     }
-    found.sort_by_key(|(c, n)| (n.to_lowercase(), c.clone()));
+    found.sort_by_cached_key(|(c, n)| (n.to_lowercase(), c.clone()));
     found
 }
 
@@ -184,7 +184,7 @@ pub fn apply(setting: &str) {
     *CURRENT.lock().unwrap() = code;
     crate::fonts::apply(code);
     static SYNCED: std::sync::Once = std::sync::Once::new();
-    SYNCED.call_once(|| sync_folder(&lang_dir()));
+    SYNCED.call_once(|| sync_folder(&lang_dir(), env!("CARGO_PKG_VERSION")));
     // the built-in texts, and the user's own (lang/<code>.json in the data folder) over them
     let builtin = base_catalog(code).and_then(|j| by_source(j, code, false));
     let user = std::fs::read_to_string(lang_dir().join(format!("{code}.json"))).ok().and_then(|j| by_source(&j, code, true));
@@ -238,13 +238,19 @@ fn by_source(json: &str, code: &str, user: bool) -> Option<String> {
 }
 
 /// Puts the built-in languages into the languages folder: a file that is missing is written from the copy built into
-/// the program. A file that is there is the user's: the only thing done to it is adding the lines it does not have yet
-/// (texts new in this version) at the bottom. A file that cannot be read is left alone
-/// (its texts come from the built-in copy anyway).
-fn sync_folder(dir: &std::path::Path) {
+/// the program. A file that is there is the user's, and stays as it is, with two exceptions:
+/// * the lines it does not have yet (texts new in this version) are added at the bottom;
+/// * the first time a new `version` starts, a file whose texts differ from the built-in ones (changes of the user's,
+///   or texts reworded in the update) is copied to `backup/<the version that wrote it>/` and replaced by the new built-in file.
+///
+/// A file that cannot be read is left alone (its texts come from the built-in copy anyway).
+fn sync_folder(dir: &std::path::Path, version: &str) {
     if std::fs::create_dir_all(dir).is_err() {
         return;
     }
+    let marker = dir.join(".version");
+    let before = std::fs::read_to_string(&marker).ok().map(|v| v.trim().to_string());
+    let updated = before.as_deref() != Some(version);
     for (code, json) in CATALOGS {
         let file = dir.join(format!("{code}.json"));
         let Ok(current) = std::fs::read_to_string(&file) else {
@@ -254,6 +260,15 @@ fn sync_folder(dir: &std::path::Path) {
             continue;
         };
         let (Ok(mine), Ok(built_in)) = (serde_json::from_str::<BTreeMap<String, String>>(&current), serde_json::from_str::<BTreeMap<String, String>>(json)) else { continue };
+        if updated && mine.iter().any(|(id, text)| built_in.get(id).is_some_and(|b| b != text)) {
+            // (folders of versions before this one was kept are called "older")
+            let backup = dir.join("backup").join(before.as_deref().filter(|v| !v.is_empty()).unwrap_or("older"));
+            let saved = std::fs::create_dir_all(&backup).is_ok() && (backup.join(format!("{code}.json")).exists() || std::fs::write(backup.join(format!("{code}.json")), &current).is_ok());
+            if saved {
+                let _ = std::fs::write(file, json);
+            }
+            continue;
+        }
         let missing: Vec<_> = built_in.iter().filter(|(id, _)| !mine.contains_key(*id)).collect();
         let Some(end) = current.rfind('}').filter(|_| !missing.is_empty()) else { continue };
         let (body, tail) = current.split_at(end);
@@ -265,6 +280,9 @@ fn sync_folder(dir: &std::path::Path) {
         out.push('\n');
         out.push_str(tail);
         let _ = std::fs::write(file, out);
+    }
+    if updated {
+        let _ = std::fs::write(marker, version);
     }
 }
 
@@ -382,31 +400,60 @@ mod tests {
     fn the_languages_folder_is_filled_and_new_lines_are_added_at_the_bottom() {
         let dir = std::env::temp_dir().join(format!("easyboard-lang-test-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
-        sync_folder(&dir);
+        sync_folder(&dir, "1.0");
         let read = |name: &str| -> BTreeMap<String, String> { serde_json::from_str(&std::fs::read_to_string(dir.join(name)).unwrap()).unwrap() };
         assert_eq!(read("de_DE.json")["colors.red"], "Rot");
         assert_eq!(read("de_DE.json").len(), ids().len());
         assert_eq!(read("en_US.json")["colors.red"], "Red");
-        assert_eq!(std::fs::read_dir(&dir).unwrap().count(), LANGUAGES.len());
+        // (the version marker is no language)
+        assert_eq!(std::fs::read_dir(&dir).unwrap().flatten().filter(|e| e.path().extension().is_some_and(|x| x == "json")).count(), LANGUAGES.len());
         std::fs::write(dir.join("de_DE.json"), r#"{"colors.red": "Knallrot"}"#).unwrap();
         std::fs::remove_file(dir.join("fr_FR.json")).unwrap();
-        sync_folder(&dir);
+        sync_folder(&dir, "1.0");
         assert_eq!(read("fr_FR.json")["colors.red"], "Rouge");
-        // a file with only the user's lines gets the other lines at the bottom, after them, and keeps its own texts
+        // same version: a file with only the user's lines gets the other lines at the bottom, after them, and keeps its own texts
         let de = std::fs::read_to_string(dir.join("de_DE.json")).unwrap();
         assert!(de.starts_with("{\"colors.red\": \"Knallrot\"") && de.trim_end().ends_with('}'));
         assert_eq!(read("de_DE.json")["colors.red"], "Knallrot");
         assert_eq!(read("de_DE.json")["colors.blue"], "Blau");
         assert_eq!(read("de_DE.json").len(), ids().len());
+        assert!(!dir.join("backup").exists());
         // an empty file, and one that is not JSON
         std::fs::write(dir.join("it_IT.json"), "{}").unwrap();
         std::fs::write(dir.join("es_ES.json"), "{ not json").unwrap();
-        sync_folder(&dir);
+        sync_folder(&dir, "1.0");
         assert_eq!(read("it_IT.json").len(), ids().len());
         assert_eq!(std::fs::read_to_string(dir.join("es_ES.json")).unwrap(), "{ not json");
         let once = std::fs::read_to_string(dir.join("de_DE.json")).unwrap();
-        sync_folder(&dir);
+        sync_folder(&dir, "1.0");
         assert_eq!(std::fs::read_to_string(dir.join("de_DE.json")).unwrap(), once);
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn a_new_version_keeps_a_copy_of_files_that_differ_and_brings_the_built_in_texts() {
+        let dir = std::env::temp_dir().join(format!("easyboard-lang-update-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        sync_folder(&dir, "1.0");
+        let read = |name: &str| -> BTreeMap<String, String> { serde_json::from_str(&std::fs::read_to_string(dir.join(name)).unwrap()).unwrap() };
+        std::fs::write(dir.join("de_DE.json"), r#"{"colors.red": "Knallrot"}"#).unwrap();
+        // fr_FR is as it was written, de_AT is not a built-in language
+        std::fs::write(dir.join("de_AT.json"), r#"{"_name": "Österreichisch"}"#).unwrap();
+        sync_folder(&dir, "1.1");
+        assert_eq!(read("de_DE.json")["colors.red"], "Rot", "the built-in text is back");
+        assert_eq!(std::fs::read_to_string(dir.join("backup/1.0/de_DE.json")).unwrap(), r#"{"colors.red": "Knallrot"}"#);
+        assert!(!dir.join("backup/1.0/fr_FR.json").exists(), "a file that is the same needs no copy");
+        assert_eq!(std::fs::read_to_string(dir.join("de_AT.json")).unwrap(), r#"{"_name": "Österreichisch"}"#);
+        assert_eq!(std::fs::read_to_string(dir.join(".version")).unwrap(), "1.1");
+        // changed again within this version: nothing happens until the next one
+        std::fs::write(dir.join("de_DE.json"), r#"{"colors.red": "Feuerrot"}"#).unwrap();
+        sync_folder(&dir, "1.1");
+        assert_eq!(read("de_DE.json")["colors.red"], "Feuerrot");
+        // files from before the version was kept
+        std::fs::remove_file(dir.join(".version")).unwrap();
+        sync_folder(&dir, "1.2");
+        assert_eq!(read("de_DE.json")["colors.red"], "Rot");
+        assert!(dir.join("backup/older/de_DE.json").exists());
         let _ = std::fs::remove_dir_all(&dir);
     }
 

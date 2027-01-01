@@ -17,7 +17,8 @@ The Themes page links to the folder ("themes folder" in the text at the top).
   opens on the Themes page and asks if you want to install it.
 * Or click **+** on the Themes page (or drop the file onto the page) and choose an `.ebtheme` file. It holds
   `theme.xml` at the top or inside one folder. The theme is unpacked into the themes
-  folder; an installed theme with the same `id` is replaced by the new version.
+  folder; an installed theme with the same `id` is replaced by the new version. A theme that unpacks to
+  more than 200 MB is refused.
 * Or copy the theme's folder into the themes folder yourself. It shows up the next time you open the
   Themes page.
 
@@ -604,6 +605,17 @@ that EasyBoard puts in the slot. So:
   checks for these words in your QML and JavaScript files (comments and text don't count). Such a theme
   is still installed, but its code is left out and its card says why; turn the sandbox off if you need
   one of them.
+- **Code the check can't read for sure is refused too**, because a check that guesses can be fooled: a backslash
+  outside a text (a regular expression, or a name written with `\u`), a regular expression at all, and a slash
+  with a quote after it on the same line (division or regular expression?). Write a division and a text with a slash
+  on separate lines. Every file in the theme's folder that starts like QML (an `import` line) is checked, whatever
+  its name: QML can be loaded from any file. Folders nested more than 8 levels deep are refused, because the
+  check doesn't look that far down.
+- **The word check is a safety net, not the lock.** The sandbox itself keeps your files, the network and links
+  out of reach (a link a theme tries to open is dropped even when the check misses it). The check catches
+  mistakes and lazy attempts, and it can't be certain about everything a language as loose as JavaScript
+  allows. The sandbox gets stricter in later versions; until then, install themes from people you trust, as
+  you would any program.
 - **The sandbox does not stop** a theme from using a lot of processor time or memory.
 
 Prefer settings over code, and code that stays in the sandbox: everything `theme.xml` can do needs no code

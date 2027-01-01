@@ -245,10 +245,6 @@ extern "C" void easyboard_quit_app() {
     QMetaObject::invokeMethod(qApp, []() { QCoreApplication::quit(); }, Qt::QueuedConnection);
 }
 
-extern "C" void easyboard_set_window_icon(const char *path) {
-    QGuiApplication::setWindowIcon(QIcon(QString::fromUtf8(path)));
-}
-
 // Registers a font from the bytes of its file.
 extern "C" void easyboard_add_font(const unsigned char *data, unsigned long len) {
     QFontDatabase::addApplicationFontFromData(QByteArray(reinterpret_cast<const char *>(data), qsizetype(len)));
@@ -682,18 +678,6 @@ extern "C" bool easyboard_save_screenshot(const char *path) {
             if (q->isVisible())
                 return q->grabWindow().save(QString::fromUtf8(path));
     return false;
-}
-
-// Height the window manager adds around EasyBoard's window (title bar + bottom border), so the
-// minimum size can count the whole window. 0 while unknown (e.g. before the window is shown).
-extern "C" int easyboard_frame_height() {
-    for (QWindow *w : QGuiApplication::topLevelWindows()) {
-        if (qobject_cast<QQuickWindow *>(w) && w->isVisible()) {
-            const QMargins m = w->frameMargins();
-            return m.top() + m.bottom();
-        }
-    }
-    return 0;
 }
 
 // Themes: gives Qt's application palette the theme's colors ("role=#color;role=#color", see

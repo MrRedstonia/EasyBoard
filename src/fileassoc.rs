@@ -7,11 +7,11 @@
 //! * macOS: the app bundle declares the file type in its Info.plist (see build-app.sh); the open event arrives in cpp/shim.cpp.
 
 /// The mime type of a theme file (a zip archive with a theme.xml in it).
-#[allow(dead_code)]
+#[cfg(any(target_os = "linux", test))]
 pub const MIME_XML: &str = include_str!("../packaging/linux/easyboard-mime.xml");
 
 /// The user's own launcher: `exe` is what to run (the AppImage itself, when running from one).
-#[allow(dead_code)]
+#[cfg(any(target_os = "linux", test))]
 fn desktop_entry(exe: &str) -> String {
     format!(
         "[Desktop Entry]\nType=Application\nName=EasyBoard\nComment=Soundboard with a virtual microphone input\n\

@@ -57,7 +57,7 @@ fn sniff_image(head: &[u8]) -> &'static str {
     } else if head.len() >= 12 && &head[4..8] == b"ftyp" {
         // ISO media pictures: AVIF and HEIC/HEIF (judged by the brands listed in the header)
         let size = (u32::from_be_bytes([head[0], head[1], head[2], head[3]]) as usize).clamp(12, head.len());
-        let brands: Vec<&[u8]> = std::iter::once(&head[8..12]).chain(head[16.min(size)..size].chunks_exact(4)).collect();
+        let brands: Vec<&[u8]> = std::iter::once(&head[8..12]).chain(head[16.min(size)..size].as_chunks::<4>().0.iter().map(|c| &c[..])).collect();
         if brands.iter().any(|b| *b == b"avif" || *b == b"avis") {
             "avif"
         } else if brands.iter().any(|b| matches!(*b, b"heic" | b"heix" | b"heim" | b"heis" | b"hevc" | b"hevx" | b"mif1" | b"msf1")) {
@@ -85,7 +85,7 @@ pub fn fetch_image(url: &str) {
             use std::hash::{Hash, Hasher};
             let mut h = std::collections::hash_map::DefaultHasher::new();
             url.hash(&mut h);
-            let dir = std::env::temp_dir().join("easyboard-dropped");
+            let dir = crate::config::scratch_dir().join("dropped");
             let tmp = dir.join(format!("{:016x}.download", h.finish()));
             crate::library::fetch_to(&url, &tmp, None)?;
             let mut head = [0u8; 512];

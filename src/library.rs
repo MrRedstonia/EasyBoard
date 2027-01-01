@@ -233,7 +233,22 @@ fn clean_title(t: &str) -> String {
         .collect();
     let s = s.split_whitespace().collect::<Vec<_>>().join(" ");
     let s: String = s.chars().take(60).collect();
-    if s.is_empty() { "sound".into() } else { s }
+    if s.is_empty() {
+        return "sound".into();
+    }
+    // names Windows keeps for devices ("Con.mp3" can't be created there, whatever the extension)
+    let base = s.split('.').next().unwrap_or("").trim_end().to_ascii_uppercase();
+    let numbered = base.len() == 4 && (base.starts_with("COM") || base.starts_with("LPT")) && matches!(base.as_bytes()[3], b'1'..=b'9');
+    if numbered || matches!(base.as_str(), "CON" | "PRN" | "AUX" | "NUL") { format!("Sound {s}") } else { s }
+}
+
+/// Like `fetch_to`, for sounds of the library: only from MyInstants, and only over https.
+fn fetch_sound(url: &str, dest: &std::path::Path, progress: Option<&str>) -> Result<(), String> {
+    let host = url.strip_prefix("https://").map(|r| r.split(['/', '?', '#']).next().unwrap_or(""));
+    if !host.is_some_and(|h| h == "myinstants.com" || h.ends_with(".myinstants.com")) {
+        return Err(tr!("This sound isn't on MyInstants."));
+    }
+    fetch_to(url, dest, progress)
 }
 
 fn id_suffix(id: &str) -> String {
@@ -361,7 +376,7 @@ pub fn audio_files() -> Vec<std::path::PathBuf> {
     walk(&dir, &mut v);
     let tracked: std::collections::HashSet<String> = meta_load().into_iter().map(|m| m.filename).collect();
     v.retain(|p| p.parent() == Some(dir.as_path()) && p.file_name().and_then(|f| f.to_str()).map(|f| tracked.contains(f)).unwrap_or(false));
-    v.sort_by_key(|p| p.file_stem().and_then(|s| s.to_str()).unwrap_or("").to_lowercase());
+    v.sort_by_cached_key(|p| p.file_stem().and_then(|s| s.to_str()).unwrap_or("").to_lowercase());
     v
 }
 
@@ -421,7 +436,11 @@ pub(crate) fn fetch_to(url: &str, dest: &std::path::Path, progress: Option<&str>
         .call()
         .map_err(|e| tr!("Download failed: %1", e))?;
     let total = resp.header("Content-Length").and_then(|v| v.parse::<u64>().ok()).unwrap_or(0);
-    let mut reader = resp.into_reader().take(MAX_BYTES);
+    if total > MAX_BYTES {
+        return Err(tr!("This sound is too big to download (more than 25 MB)."));
+    }
+    // one byte more than allowed: a file that is cut off shows up as too long, instead of being saved as it is
+    let mut reader = resp.into_reader().take(MAX_BYTES + 1);
     let mut buf = Vec::new();
     let mut chunk = [0u8; 32 * 1024];
     loop {
@@ -433,6 +452,9 @@ pub(crate) fn fetch_to(url: &str, dest: &std::path::Path, progress: Option<&str>
         if let Some(k) = progress {
             PROGRESS.lock().get_or_insert_with(HashMap::new).insert(k.to_string(), (buf.len() as u64, total));
         }
+    }
+    if buf.len() as u64 > MAX_BYTES {
+        return Err(tr!("This sound is too big to download (more than 25 MB)."));
     }
     if buf.len() < 64 {
         return Err(tr!("The downloaded file was empty."));
@@ -456,7 +478,7 @@ pub fn download(id: &str, title: &str, mp3: &str) {
     }
     std::thread::spawn(move || {
         let dest = unique_path(&config::library_dir(), &clean_title(&title), &ext_of(&mp3));
-        let r = fetch_to(&mp3, &dest, Some(&id));
+        let r = fetch_sound(&mp3, &dest, Some(&id));
         PROGRESS.lock().get_or_insert_with(HashMap::new).remove(&id);
         let mut d = DOWNLOADS.lock();
         let m = d.get_or_insert_with(HashMap::new);
@@ -558,9 +580,9 @@ pub fn preview(id: &str, mp3: &str) {
     let (id, mp3) = (id.to_string(), absolute(mp3));
     start_preview(id.clone(), move || {
         // always the original from the web, never the downloaded (and maybe edited) copy
-        let p = std::env::temp_dir().join("easyboard-preview").join(format!("{}.mp3", id_suffix(&id)));
+        let p = crate::config::scratch_dir().join("preview").join(format!("{}.mp3", id_suffix(&id)));
         if !p.exists() {
-            if let Err(e) = fetch_to(&mp3, &p, None) {
+            if let Err(e) = fetch_sound(&mp3, &p, None) {
                 log::warn!("preview failed: {e}");
                 return None;
             }
@@ -688,7 +710,7 @@ pub fn revert(path: &str) {
             let stem = old.file_stem().and_then(|s| s.to_str()).unwrap_or("sound").to_string();
             unique_path(&config::library_dir(), &stem, &ext)
         };
-        match fetch_to(&absolute(&meta.file), &dest, None) {
+        match fetch_sound(&absolute(&meta.file), &dest, None) {
             Ok(()) => {
                 let new_file = dest.file_name().and_then(|f| f.to_str()).unwrap_or("").to_string();
                 if dest != old {
@@ -816,5 +838,54 @@ mod tests {
         assert!(status_message(503, r#"{"error":"busy","retry_after":30}"#).contains("busy"));
         assert_eq!(status_message(502, r#"{"message":"The sound service could not be reached."}"#), "The sound service could not be reached.");
         assert!(status_message(500, "not json").contains("500"));
+    }
+
+    #[test]
+    fn names_windows_keeps_for_devices_get_a_prefix() {
+        for (title, want) in [("Con", "Sound Con"), ("nul", "Sound nul"), ("Com1", "Sound Com1"), ("lpt9.x", "Sound lpt9.x"), ("Com0", "Com0"), ("Console", "Console"), ("Bruh", "Bruh")] {
+            assert_eq!(clean_title(title), want);
+        }
+    }
+
+    #[test]
+    fn sounds_only_come_from_myinstants_over_https() {
+        let dest = std::env::temp_dir().join("eb-never-written.mp3");
+        for url in ["http://www.myinstants.com/a.mp3", "https://evilmyinstants.com/a.mp3", "https://myinstants.com.evil.com/a.mp3", "https://myinstants.com@evil.com/a.mp3", "file:///etc/passwd", "https://example.com/?www.myinstants.com"] {
+            assert!(fetch_sound(url, &dest, None).unwrap_err().contains("MyInstants"), "{url}");
+        }
+    }
+
+    /// Serves `body` once on a local port (with a Content-Length only when `announce`), and returns its address.
+    fn serve_once(body: Vec<u8>, announce: bool) -> String {
+        use std::io::Write;
+        let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+        let url = format!("http://{}/s.mp3", listener.local_addr().unwrap());
+        std::thread::spawn(move || {
+            if let Ok((mut c, _)) = listener.accept() {
+                let mut seen = [0u8; 2048];
+                let _ = std::io::Read::read(&mut c, &mut seen);
+                let head = if announce { format!("HTTP/1.1 200 OK\r\nContent-Length: {}\r\nConnection: close\r\n\r\n", body.len()) } else { "HTTP/1.1 200 OK\r\nConnection: close\r\n\r\n".to_string() };
+                let _ = c.write_all(head.as_bytes());
+                let _ = c.write_all(&body);
+            }
+        });
+        url
+    }
+
+    #[test]
+    fn a_sound_over_the_size_limit_is_refused_not_cut_off() {
+        let dir = std::env::temp_dir().join(format!("eb-lib-test-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        let big = vec![7u8; MAX_BYTES as usize + 10];
+        for announce in [true, false] {
+            let dest = dir.join(format!("big-{announce}.mp3"));
+            let err = fetch_to(&serve_once(big.clone(), announce), &dest, None).unwrap_err();
+            assert!(err.contains("too big"), "{err}");
+            assert!(!dest.exists(), "a cut-off file was saved");
+        }
+        let dest = dir.join("ok.mp3");
+        fetch_to(&serve_once(vec![7u8; 4096], true), &dest, None).unwrap();
+        assert_eq!(std::fs::metadata(&dest).unwrap().len(), 4096);
+        let _ = std::fs::remove_dir_all(&dir);
     }
 }

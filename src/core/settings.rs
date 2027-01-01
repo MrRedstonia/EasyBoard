@@ -97,7 +97,7 @@ impl Core {
             // only when the sound server reported a change (and every 30 seconds to be safe), where
             // it reports changes; otherwise every time
             let mut seen = None;
-            let mut checked = Instant::now() - Duration::from_secs(60);
+            let mut checked = Instant::now().checked_sub(Duration::from_secs(60)).unwrap_or_else(Instant::now);   // (a PC that has run for under a minute has no such time)
             loop {
                 std::thread::sleep(Duration::from_millis(700));
                 let now = audio::changes();
@@ -251,9 +251,8 @@ impl Core {
             self.soft_muted.lock()[idx] = on;
         }
         self.apply_gains(true);
-        let now = on;
         let name = ["Personal volume", "Soundboard", "Microphone"][idx];
-        Ok(format!("{name} {}", if now { "muted" } else { "unmuted" }))
+        Ok(format!("{name} {}", if on { "muted" } else { "unmuted" }))
     }
 
     pub fn set_app_hotkeys(&self, stop_all: &str, loop_all: &str, mute_personal: &str, mute_sink: &str, mute_mic: &str) {

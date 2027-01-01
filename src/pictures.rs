@@ -35,7 +35,7 @@ pub fn displayable(src: &Path) -> Result<PathBuf, String> {
     src.hash(&mut h);
     meta.as_ref().map(|m| m.len()).hash(&mut h);
     meta.and_then(|m| m.modified().ok()).hash(&mut h);
-    let dir = std::env::temp_dir().join("easyboard-pictures");
+    let dir = crate::config::scratch_dir().join("pictures");
     std::fs::create_dir_all(&dir).map_err(|e| tr!("Could not convert the picture: %1", e))?;
     let dst = dir.join(format!("{:016x}.png", h.finish()));
     if dst.is_file() && readable(&dst) {

@@ -6,12 +6,18 @@ use interprocess::local_socket::{
     prelude::*, GenericFilePath, GenericNamespaced, ListenerOptions, Name, Stream,
 };
 use std::{
-    io::{self, BufRead, BufReader, Write},
+    io::{self, BufRead, BufReader, Read, Write},
     sync::{atomic::Ordering, Arc},
     thread,
 };
 
 fn socket_name() -> io::Result<Name<'static>> {
+    // Linux: a file in the user's own runtime folder, which nobody else can open. The abstract name used
+    // otherwise has no permissions at all: every user on the computer could send commands through it.
+    #[cfg(target_os = "linux")]
+    if let Some(dir) = std::env::var_os("XDG_RUNTIME_DIR").map(std::path::PathBuf::from).filter(|d| d.is_dir()) {
+        return dir.join("easyboard.sock").to_string_lossy().into_owned().to_fs_name::<GenericFilePath>();
+    }
     let user = std::env::var("USER")
         .or_else(|_| std::env::var("USERNAME"))
         .unwrap_or_default();
@@ -55,7 +61,8 @@ pub fn serve(core: Arc<Core>) -> io::Result<()> {
             thread::spawn(move || {
                 let mut reader = BufReader::new(conn);
                 let mut line = String::new();
-                if reader.read_line(&mut line).is_err() {
+                // no command is anywhere near this long
+                if (&mut reader).take(64 * 1024).read_line(&mut line).is_err() {
                     return;
                 }
                 let reply = match handle(&core, line.trim()) {

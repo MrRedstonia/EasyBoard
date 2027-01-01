@@ -7,6 +7,11 @@ use std::fs;
 use std::path::PathBuf;
 
 fn exe() -> Result<PathBuf, String> {
+    // an AppImage runs from a temporary mount that is gone after it ends: the entry has to start the AppImage file itself
+    #[cfg(target_os = "linux")]
+    if let Some(image) = std::env::var_os("APPIMAGE").map(PathBuf::from).filter(|p| p.is_file()) {
+        return Ok(image);
+    }
     std::env::current_exe().map_err(|e| e.to_string())
 }
 
@@ -94,4 +99,18 @@ pub fn set(enabled: bool, minimized: bool) -> Result<(), String> {
         args
     );
     fs::write(file, text).map_err(|e| e.to_string())
+}
+
+#[cfg(all(test, target_os = "linux"))]
+mod tests {
+    #[test]
+    fn an_appimage_starts_from_its_own_file() {
+        let image = std::env::temp_dir().join(format!("easyboard-autostart-test-{}.AppImage", std::process::id()));
+        std::fs::write(&image, "x").unwrap();
+        std::env::set_var("APPIMAGE", &image);
+        assert_eq!(super::exe().unwrap(), image);
+        std::env::remove_var("APPIMAGE");
+        assert_eq!(super::exe().unwrap(), std::env::current_exe().unwrap());
+        let _ = std::fs::remove_file(image);
+    }
 }

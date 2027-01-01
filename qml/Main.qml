@@ -27,6 +27,7 @@ ApplicationWindow {
             var w = backend.screenshotShow()
             if (w === "add") { win.page = "board"; editor.openNew() }
             else if (w === "hide" || w === "crash") win.hide()
+            else if (w === "settings-lost") configDialog.open()
             else if (w === "notes") { win.page = "settings"; notesShot.start() }
             else if (w === "sort") { win.page = "board"; board.openSortMenu() }
             else if (w === "edit" && win.sounds.length > 0) { win.page = "board"; editor.openEdit({ id: win.sounds[1].id, path: win.sounds[1].path, image: win.sounds[1].image, hotkey: win.sounds[1].hotkey, color: win.sounds[1].color, name: win.sounds[1].name, volume: win.sounds[1].volume, "loop": win.sounds[1]["loop"] }) }
@@ -114,6 +115,7 @@ ApplicationWindow {
         }
     }
     Component { id: ebTipComponent; EbTip {} }
+    Component { id: tipHolderComponent; Item {} }
     function styleToolTips() {
         if (!sharedTip) return
         var url = part("tooltip")
@@ -137,7 +139,7 @@ ApplicationWindow {
     }
     // the drawn tooltip is the background; an empty content item gives the tooltip its size
     function setTip(tip) {
-        var holder = Qt.createQmlObject('import QtQuick; Item {}', win)
+        var holder = tipHolderComponent.createObject(null)
         holder.implicitWidth = Qt.binding(function () { return tip.implicitWidth })
         holder.implicitHeight = Qt.binding(function () { return tip.implicitHeight })
         sharedTip.padding = 0
@@ -373,6 +375,7 @@ ApplicationWindow {
         interval: 700
         running: true
         onTriggered: {
+            if (backend.configWasUnreadable()) configDialog.open()
             var kind = backend.crashKind()
             if (kind === "") return
             crashWin = crashWindow.createObject(null)
@@ -1497,6 +1500,49 @@ ApplicationWindow {
                 Item { Layout.fillWidth: true }
                 EbButton { text: qsTr("Cancel"); onClicked: deleteDialog.close() }
                 EbButton { text: qsTr("Delete"); danger: true; accent: false; onClicked: win.confirmDelete() }
+            }
+        }
+    }
+
+    // ------------------------------------- settings file could not be read ----
+    Popup {
+        id: configDialog
+        parent: Overlay.overlay
+        anchors.centerIn: parent
+        modal: true
+        focus: true
+        width: 420
+        padding: 24
+        closePolicy: Popup.CloseOnEscape | Popup.CloseOnPressOutside
+        Overlay.modal: Rectangle { color: Qt.rgba(0, 0, 0, 0.5); radius: win.windowRadius }
+        enter: Transition { NumberAnimation { property: "opacity"; from: 0; to: 1; duration: 120 } }
+        background: EbPopupBackground { kind: "dialog" }
+        contentItem: ColumnLayout {
+            spacing: 14
+            EbLabel {
+                Layout.fillWidth: true
+                text: qsTr("Your settings could not be loaded")
+                font.pixelSize: 20
+                font.weight: Font.DemiBold
+                wrapMode: Text.Wrap
+            }
+            EbLabel {
+                Layout.fillWidth: true
+                wrapMode: Text.Wrap
+                opacity: 0.7
+                text: qsTr("EasyBoard could not read its settings file, so it started with fresh settings. The old file was kept in the config folder.")
+            }
+            RowLayout {
+                Layout.fillWidth: true
+                Layout.topMargin: 6
+                spacing: 8
+                Item { Layout.fillWidth: true }
+                EbButton { text: qsTr("Dismiss"); onClicked: configDialog.close() }
+                EbButton {
+                    text: qsTr("Open Config Folder")
+                    accent: true
+                    onClicked: { backend.openConfigFolder(); configDialog.close() }
+                }
             }
         }
     }

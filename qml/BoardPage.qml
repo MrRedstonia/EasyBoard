@@ -890,8 +890,6 @@ Item {
     // the board is a little brighter than the window around it
     // where the tile box ends on the right (page coordinates): the sound flyout lines up with it
     readonly property real gridRight: gridBg.x + gridBg.width
-    readonly property real gridTop: gridBg.y
-    readonly property real gridHeight: gridBg.height
     readonly property color boardBase: Window.window && Window.window.themed ? Qt.darker(palette.window, 1.12)
         : Window.window && Window.window.isDark ? Qt.lighter(palette.window, 1.4) : Qt.lighter(palette.window, 1.04)
     Rectangle {

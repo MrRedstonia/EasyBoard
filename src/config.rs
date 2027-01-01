@@ -1,7 +1,7 @@
 use directories::ProjectDirs;
 use rand::{distributions::Alphanumeric, Rng};
 use serde::{Deserialize, Serialize};
-use std::{fs, io, path::{Path, PathBuf}};
+use std::{fs, io, path::{Path, PathBuf}, sync::atomic::{AtomicBool, Ordering}};
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
 pub struct Sound {
@@ -279,22 +279,37 @@ pub fn images_dir() -> PathBuf { data_dir().join("images") }
 /// Where sounds downloaded from the Sound Library are stored.
 pub fn library_dir() -> PathBuf { data_dir().join("sounds") }
 /// The sound taken out of videos while the editor has them open (see fx::extract_audio): a cache, emptied at every start.
-pub fn video_audio_dir() -> PathBuf {
+pub fn video_audio_dir() -> PathBuf { scratch_dir().join("video-audio") }
+/// Room for files that only exist for a moment (downloads being installed, pictures being converted). Belongs to
+/// this user alone, unlike the shared temp folder on Linux, where another user could plant a link in its place.
+pub fn scratch_dir() -> PathBuf {
     ProjectDirs::from("com", "MrRedstonia", "EasyBoard")
-        .map(|d| d.cache_dir().join("video-audio"))
-        .unwrap_or_else(|| std::env::temp_dir().join("easyboard-video-audio"))
+        .map(|d| d.cache_dir().to_path_buf())
+        .unwrap_or_else(|| std::env::temp_dir().join("easyboard"))
 }
 pub fn config_file() -> PathBuf { config_dir().join("config.json") }
+
+/// Set when config.json could not be read at the start and was put aside.
+static UNREADABLE: AtomicBool = AtomicBool::new(false);
+/// True once after config.json could not be read (the window tells the user, once).
+pub fn take_unreadable() -> bool { UNREADABLE.swap(false, Ordering::SeqCst) }
 
 const OLD_BLUE: &str = "#0090ff";
 pub const NEW_BLUE: &str = "#0b74d1";
 
 impl Config {
     pub fn load() -> Self {
-        let mut cfg: Self = fs::read_to_string(config_file())
-            .ok()
-            .and_then(|s| serde_json::from_str(&s).ok())
-            .unwrap_or_default();
+        let mut cfg: Self = match fs::read_to_string(config_file()) {
+            Ok(text) => serde_json::from_str(&text).unwrap_or_else(|e| {
+                // not thrown away: the next save would overwrite it, and with it every sound
+                let kept = config_dir().join(format!("config.json.broken-{}", std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(0, |d| d.as_secs())));
+                log::warn!("config.json could not be read ({e}): kept as {}", kept.display());
+                let _ = fs::rename(config_file(), kept);
+                UNREADABLE.store(true, Ordering::SeqCst);
+                Self::default()
+            }),
+            Err(_) => Self::default(),
+        };
         // the "blue" tile color became a little darker
         for s in cfg.sounds.iter_mut() {
             if s.color.as_deref().map(|c| c.eq_ignore_ascii_case(OLD_BLUE)).unwrap_or(false) {
@@ -315,10 +330,17 @@ impl Config {
     }
 
     pub fn save(&self) -> io::Result<()> {
-        fs::create_dir_all(config_dir())?;
-        let tmp = config_dir().join("config.json.tmp");
-        fs::write(&tmp, serde_json::to_vec_pretty(self).unwrap())?;
-        fs::rename(tmp, config_file())
+        let written = (|| {
+            fs::create_dir_all(config_dir())?;
+            let tmp = config_dir().join("config.json.tmp");
+            fs::write(&tmp, serde_json::to_vec_pretty(self).unwrap())?;
+            fs::rename(tmp, config_file())
+        })();
+        // many callers leave the result alone: at least the log says when the settings didn't reach the disk
+        if let Err(e) = &written {
+            log::warn!("config.json could not be saved: {e}");
+        }
+        written
     }
 
     /// True when at least one routed app is switched on (Linux: the mic feed then has to run).

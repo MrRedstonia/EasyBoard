@@ -20,11 +20,11 @@ use std::{
     time::{Duration, Instant, SystemTime, UNIX_EPOCH},
 };
 
-// Decoded sounds kept ready to play (f32 stereo: about 23 MB per minute of audio); the least recently
-// played ones are dropped beyond this and decoded again when needed.
 mod editor;
 mod settings;
 
+// Decoded sounds kept ready to play (f32 stereo: about 23 MB per minute of audio); the least recently
+// played ones are dropped beyond this and decoded again when needed.
 const CACHE_LIMIT_BYTES: usize = 64 * 1024 * 1024;
 
 static CORE: OnceLock<Arc<Core>> = OnceLock::new();
@@ -662,10 +662,7 @@ impl Core {
         let Some(spec) = spec else {
             return Ok(format!("{name} volume is {}%", (current * 100.0).round()));
         };
-        let num = spec.trim_end_matches('%');
-        let value: f32 = num.parse().map_err(|_| format!("'{spec}' is not a number"))?;
-        let new = if num.starts_with('+') || num.starts_with('-') { current * 100.0 + value } else { value };
-        let new = new.clamp(0.0, 150.0) / 100.0;
+        let new = new_volume(spec, current * 100.0)?;
         {
             let mut c = self.cfg.lock();
             match name {
@@ -675,7 +672,6 @@ impl Core {
             }
             let _ = c.save();
         }
-        {}
         self.apply_gains(true);
         self.bump();
         Ok(format!("{name} volume set to {}%", (new * 100.0).round()))
@@ -720,9 +716,9 @@ impl Core {
     fn sort_sounds(&self, v: &mut Vec<Sound>, mode: &str) {
         let id_key = |s: &Sound| (s.id.parse::<u32>().unwrap_or(u32::MAX), s.id.clone());
         match mode {
-            "az" => v.sort_by_key(|s| s.name.to_lowercase()),
+            "az" => v.sort_by_cached_key(|s| s.name.to_lowercase()),
             "za" => {
-                v.sort_by_key(|s| s.name.to_lowercase());
+                v.sort_by_cached_key(|s| s.name.to_lowercase());
                 v.reverse();
             }
             "id_asc" => v.sort_by_key(id_key),
@@ -852,7 +848,7 @@ impl Core {
                 c.bytes -= old.data.bytes();
             }
         }
-        self.durations.lock().clear();
+        self.durations.lock().remove(path);
         self.bump();
     }
 
@@ -863,6 +859,36 @@ impl Core {
     pub fn report(&self, msg: String) {
         log::warn!("{msg}");
         *self.last_message.lock() = msg;
+    }
+}
+
+/// "40", "+10" or "-5%" as the new volume (1.0 = 100%), from the current one in percent.
+fn new_volume(spec: &str, current_percent: f32) -> Result<f32, String> {
+    let num = spec.trim_end_matches('%');
+    // (not "nan" or "inf": a volume that isn't a number can't be saved)
+    let value: f32 = num.parse().ok().filter(|v: &f32| v.is_finite()).ok_or_else(|| format!("'{spec}' is not a number"))?;
+    let new = if num.starts_with('+') || num.starts_with('-') { current_percent + value } else { value };
+    Ok(new.clamp(0.0, 150.0) / 100.0)
+}
+
+#[cfg(test)]
+mod volume_tests {
+    use super::new_volume;
+
+    #[test]
+    fn a_volume_is_set_raised_or_lowered_within_bounds() {
+        assert_eq!(new_volume("40", 80.0), Ok(0.4));
+        assert_eq!(new_volume("40%", 80.0), Ok(0.4));
+        assert_eq!(new_volume("+10", 80.0), Ok(0.9));
+        assert_eq!(new_volume("-30", 20.0), Ok(0.0));
+        assert_eq!(new_volume("500", 80.0), Ok(1.5));
+    }
+
+    #[test]
+    fn something_that_is_not_a_number_is_refused() {
+        for spec in ["nan", "NaN", "inf", "-inf", "+inf", "abc", "", "%"] {
+            assert!(new_volume(spec, 50.0).is_err(), "{spec}");
+        }
     }
 }
 

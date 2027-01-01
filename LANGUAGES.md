@@ -56,8 +56,9 @@ Open the file of the language in a text editor, change the text of a line, save,
 
 - Keep the `%1`, `%2` in a text: EasyBoard puts names and numbers there.
 - A text that is missing from a file is taken from the built-in translation, so a file can hold only your changes.
-- A file you delete or break is replaced by the built-in one, written again at the next start.
-- When EasyBoard is updated, the texts that are new in that version are added to the bottom of your files. The lines that are there are never changed, so a text that was reworded in an update only shows after you delete the file.
+- A file you delete is written again at the next start. A file that is broken (not valid JSON) is ignored: the built-in texts are used, and the file is left as it is so you can fix it.
+- When EasyBoard is updated, a built-in file that differs from the new built-in one (your changes, or texts that were reworded) is copied to `lang/backup/<old version>/` (for example `backup/0.4.0/`) and replaced by the new built-in file. Copy your changes back from the backup if you want to keep them. Files you added yourself, and files of other languages like `de_AT.json`, are never touched.
+- Texts that are new in a version are added to the bottom of your files.
 
 ### Making your own language
 
